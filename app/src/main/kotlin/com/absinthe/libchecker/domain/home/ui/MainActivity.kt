@@ -9,10 +9,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -67,6 +69,7 @@ import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class MainActivity :
   BaseActivity<ActivityMainBinding>(),
@@ -360,6 +363,10 @@ class MainActivity :
     val appTitle = LCAppUtils.buildAppTitle(this).toString().trimEnd()
     val compactLayout = binding.navView is FloatingBottomNavigationView
     binding.appbar.setLibCheckerContent(appearanceSettings) {
+      val surfaceColor = MiuixTheme.colorScheme.surface.toArgb()
+      SideEffect {
+        binding.root.setBackgroundColor(surfaceColor)
+      }
       val navigation by homeViewModel.navigation.collectAsStateWithLifecycle()
       val toolbarLoading by appSync.toolbarLoading.collectAsStateWithLifecycle(initialValue = false)
       val subpage = navigation.subpage

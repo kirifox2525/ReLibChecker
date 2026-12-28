@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="miuix_background">#FFFFFF</color>
-  <color name="miuix_window_background">#FFFFFF</color>
+  <color name="miuix_background">#F7F7F7</color>
+  <color name="miuix_window_background">#F7F7F7</color>
   <color name="miuix_background_floating">#FFFFFF</color>
-  <color name="miuix_surface">#FFFFFF</color>
+  <color name="miuix_surface">#F7F7F7</color>
   <color name="miuix_surface_container">#FFFFFF</color>
   <color name="miuix_secondary_container">#F0F0F0</color>
   <color name="miuix_primary">#3482FF</color>
