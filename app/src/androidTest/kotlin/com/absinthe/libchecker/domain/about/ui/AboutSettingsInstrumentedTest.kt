@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -99,19 +100,9 @@ class AboutSettingsInstrumentedTest {
 
     launchSettings().use { scenario ->
       scenario.openAbout()
-      val position = index + 1 // The first row contains the app information.
-      scenario.await {
-        (it.settingsPage() as? AboutFragment)?.binding?.root?.adapter?.itemCount == libraries.size + 1
-      }
-      scenario.onActivity {
-        val list = (it.settingsPage() as AboutFragment).binding.root
-        assertTrue(list.canScrollVertically(1))
-        list.scrollToPosition(position)
-      }
-      scenario.await {
-        (it.settingsPage() as AboutFragment).binding.root.findViewHolderForAdapterPosition(position)?.itemView?.isShown == true
-      }
-      compose.onNodeWithTag(library.uniqueId).performClick()
+      compose.onNodeWithTag("about_open_source_licenses").assertIsDisplayed().performClick()
+      compose.onNodeWithTag("about_licenses_list").assertIsDisplayed().performScrollToNode(hasTestTag(library.uniqueId))
+      compose.onNodeWithTag(library.uniqueId).assertIsDisplayed().performClick()
       compose.onNodeWithText(context.getString(R.string.about_website)).assertIsDisplayed().assertHasClickAction()
       scenario.await {
         WindowInspectorCompat.getGlobalWindowViews().any { window ->
@@ -123,36 +114,13 @@ class AboutSettingsInstrumentedTest {
   }
 
   @Test
-  fun draggingAtTheOuterEdgeFastScrollsPastTheInsetLicenseCards() {
+  fun openSourceLicensesSheetDisplaysAndDismissesCleanly() {
     launchSettings().use { scenario ->
       scenario.openAbout()
-      scenario.await {
-        val list = (it.settingsPage() as AboutFragment).binding.root
-        list.findViewHolderForAdapterPosition(1)?.itemView?.isLaidOut == true && list.canScrollVertically(1)
-      }
-      scenario.onActivity {
-        val list = (it.settingsPage() as AboutFragment).binding.root
-        val row = requireNotNull(list.findViewHolderForAdapterPosition(1)).itemView
-        val inset = list.resources.getDimensionPixelSize(R.dimen.normal_padding)
-        assertEquals(inset, row.left)
-        assertEquals(list.width - inset, row.right)
-        val edge = if (list.layoutDirection == View.LAYOUT_DIRECTION_RTL) 1f else list.width - 1f
-        val start = SystemClock.uptimeMillis()
-        fun touch(action: Int, y: Float) {
-          val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, edge, y, 0)
-          list.dispatchTouchEvent(event)
-          event.recycle()
-        }
-        val bottom = (list.height - list.paddingBottom - 1).toFloat()
-        touch(MotionEvent.ACTION_DOWN, list.height / 3f)
-        touch(MotionEvent.ACTION_MOVE, list.height / 2f)
-        touch(MotionEvent.ACTION_MOVE, bottom)
-        touch(MotionEvent.ACTION_UP, bottom)
-      }
-      scenario.await {
-        val list = (it.settingsPage() as AboutFragment).binding.root
-        (list.layoutManager as LinearLayoutManager).findLastVisibleItemPosition() >= requireNotNull(list.adapter).itemCount * 3 / 4
-      }
+      compose.onNodeWithTag("about_open_source_licenses").assertIsDisplayed().performClick()
+      compose.onNodeWithTag("about_licenses_list").assertIsDisplayed()
+      scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+      compose.onNodeWithTag("about_open_source_licenses").assertIsDisplayed()
     }
   }
 
@@ -175,7 +143,6 @@ class AboutSettingsInstrumentedTest {
     val single = multiple.copy(uniqueId = "with-one-license", licenses = setOf(apache))
     launchSettings().use { scenario ->
       scenario.openAbout()
-      scenario.await { ((it.settingsPage() as AboutFragment).binding.root.adapter?.itemCount ?: 0) > 1 }
       compose.onNodeWithTag("about_version").assertIsDisplayed()
       val sample = mutableStateOf(multiple)
       lateinit var preview: ComposeView
@@ -222,14 +189,9 @@ class AboutSettingsInstrumentedTest {
       label(namedLicense.name).assertDoesNotExist()
       scenario.onActivity { activity ->
         (preview.parent as ViewGroup).removeView(preview)
-        val list = (activity.settingsPage() as AboutFragment).binding.root
-        list.scrollToPosition(requireNotNull(list.adapter).itemCount - 1)
       }
-      scenario.await {
-        val list = (it.settingsPage() as AboutFragment).binding.root
-        list.findViewHolderForAdapterPosition(0) == null &&
-          list.findViewHolderForAdapterPosition(requireNotNull(list.adapter).itemCount - 1)?.itemView?.isShown == true
-      }
+      compose.onNodeWithTag("about_open_source_licenses").assertIsDisplayed().performClick()
+      compose.onNodeWithTag("about_licenses_list").assertIsDisplayed()
     }
   }
 
@@ -241,27 +203,15 @@ class AboutSettingsInstrumentedTest {
       scenario.onActivity { it.setBlurDesignEnabled(true) }
       scenario.openAbout()
       scenario.await {
-        val list = (it.settingsPage() as AboutFragment).binding.root
-        val bar = it.findViewById<View>(R.id.appbar)
-        list.paddingTop >= bar.height && list.canScrollVertically(1) &&
-          !underlap.getBoolean(it.findViewById<View>(R.id.container))
+        it.hasExpectedAboutNavigation() && !underlap.getBoolean(it.findViewById<View>(R.id.container))
       }
-      scenario.onActivity { (it.settingsPage() as AboutFragment).binding.root.scrollBy(0, 500) }
-      scenario.await {
-        it.hasExpectedAboutNavigation() && underlap.getBoolean(it.findViewById<View>(R.id.container)) &&
-          !it.isAppbarLifted
-      }
-      scenario.onActivity { (it.settingsPage() as AboutFragment).binding.root.scrollToPosition(0) }
-      scenario.await { !underlap.getBoolean(it.findViewById<View>(R.id.container)) }
       scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
       scenario.await {
         val list = (it.settingsPage() as? SettingsFragment)?.listView
         list?.canScrollVertically(-1) == true && underlap.getBoolean(it.findViewById<View>(R.id.container))
       }
       scenario.onActivity { it.setBlurDesignEnabled(false) }
-      scenario.openAbout()
       scenario.await { !it.findViewById<BlurCoordinatorLayout>(R.id.container).blurEnabled }
-      scenario.onActivity { (it.settingsPage() as AboutFragment).binding.root.scrollBy(0, 500) }
       scenario.await { it.isAppbarLifted }
     }
   }

@@ -5,16 +5,30 @@ import android.widget.TextView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,65 +36,234 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.absinthe.libchecker.BuildConfig
 import com.absinthe.libchecker.R
+import com.absinthe.libchecker.constant.URLManager
 import com.absinthe.libchecker.ui.components.AppIcon
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.mikepenz.aboutlibraries.entity.Library
-import top.yukonga.miuix.kmp.basic.SmallTitle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
-internal fun AboutHeader(
-  loading: Boolean,
-  empty: Boolean,
-  developers: () -> Unit,
-  contributors: () -> Unit,
-  credits: () -> Unit
+internal fun AboutScreen(
+  libraries: List<Library>?,
+  showLicensesSheet: Boolean,
+  message: AboutMessage?,
+  topInset: Dp,
+  listState: LazyListState = rememberLazyListState(),
+  onScrolledChange: (Boolean) -> Unit,
+  onOpenUrl: (String) -> Unit,
+  onDevelopers: () -> Unit,
+  onContributors: () -> Unit,
+  onCredits: () -> Unit,
+  onShowLicenses: (Boolean) -> Unit,
+  onSelectLibrary: (Library) -> Unit,
+  onDismissMessage: () -> Unit
 ) {
   val colors = MiuixTheme.colorScheme
-  Column(
-    Modifier.fillMaxWidth().padding(top = 20.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(8.dp)
+  val backdrop = if (isRuntimeShaderSupported()) rememberLayerBackdrop(backgroundColor = colors.surface) else null
+
+  LaunchedEffect(listState) {
+    snapshotFlow { listState.canScrollBackward }
+      .distinctUntilChanged()
+      .collect(onScrolledChange)
+  }
+
+  Scaffold(
+    modifier = Modifier.fillMaxSize(),
+    containerColor = colors.surface,
+    contentWindowInsets = WindowInsets(0)
   ) {
-    AppIcon(R.mipmap.ic_launcher, size = LcSize.detailIcon)
-    Text(stringResource(R.string.app_name), style = MiuixTheme.textStyles.title2)
-    Text(
-      stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-      modifier = Modifier.testTag("about_version"),
-      color = colors.onSurfaceSecondary
-    )
-    Text(
-      stringResource(R.string.about_info),
-      modifier = Modifier.padding(horizontal = LcSize.pageInset, vertical = 8.dp),
-      textAlign = TextAlign.Center,
-      color = colors.onSurfaceSecondary
-    )
-    FlowRow(
-      horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-      verticalArrangement = Arrangement.spacedBy(8.dp)
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+      contentAlignment = Alignment.TopCenter
     ) {
-      TextButton(text = stringResource(R.string.about_devs), onClick = developers)
-      TextButton(text = stringResource(R.string.about_contribs), onClick = contributors)
-      TextButton(text = stringResource(R.string.about_credits), onClick = credits)
+      val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+      LazyColumn(
+        state = listState,
+        modifier = Modifier
+          .fillMaxSize()
+          .widthIn(max = 840.dp)
+          .testTag("about_list"),
+        contentPadding = PaddingValues(
+          start = LcSize.pageInset,
+          end = LcSize.pageInset,
+          top = topInset + 24.dp,
+          bottom = navBottom + 24.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+      ) {
+        item(key = "header") {
+          AboutHeroHeader()
+        }
+        item(key = "links") {
+          Card(modifier = Modifier.fillMaxWidth()) {
+            ArrowPreference(
+              title = "GitHub",
+              endActions = {
+                Text(
+                  text = "LibChecker/LibChecker",
+                  fontSize = MiuixTheme.textStyles.body2.fontSize,
+                  color = colors.onSurfaceVariantActions
+                )
+              },
+              onClick = { onOpenUrl(URLManager.GITHUB_REPO_PAGE) }
+            )
+            ArrowPreference(
+              title = "Telegram",
+              endActions = {
+                Text(
+                  text = "@libcheckerr",
+                  fontSize = MiuixTheme.textStyles.body2.fontSize,
+                  color = colors.onSurfaceVariantActions
+                )
+              },
+              onClick = { onOpenUrl(URLManager.TELEGRAM_GROUP) }
+            )
+          }
+        }
+        item(key = "team") {
+          Card(modifier = Modifier.fillMaxWidth()) {
+            ArrowPreference(
+              title = stringResource(R.string.about_devs),
+              onClick = onDevelopers
+            )
+            ArrowPreference(
+              title = stringResource(R.string.about_contribs),
+              onClick = onContributors
+            )
+            ArrowPreference(
+              title = stringResource(R.string.about_credits),
+              onClick = onCredits
+            )
+          }
+        }
+        item(key = "licenses") {
+          Card(modifier = Modifier.fillMaxWidth()) {
+            ArrowPreference(
+              title = stringResource(R.string.about_libraries),
+              modifier = Modifier.testTag("about_open_source_licenses"),
+              endActions = {
+                libraries?.takeIf { it.isNotEmpty() }?.let { list ->
+                  Text(
+                    text = list.size.toString(),
+                    fontSize = MiuixTheme.textStyles.body2.fontSize,
+                    color = colors.onSurfaceVariantActions
+                  )
+                }
+              },
+              onClick = { onShowLicenses(true) }
+            )
+          }
+        }
+      }
     }
-    SmallTitle(
-      text = stringResource(R.string.about_libraries),
-      modifier = Modifier.fillMaxWidth(),
-      insideMargin = PaddingValues(start = LcSize.pageInset, top = 12.dp)
+
+    GlassBottomSheet(
+      backdrop = backdrop,
+      show = showLicensesSheet,
+      title = stringResource(R.string.about_libraries),
+      onDismissRequest = { onShowLicenses(false) },
+      insideMargin = DpSize(0.dp, 0.dp)
+    ) { innerPadding ->
+      val sheetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+      val items = libraries.orEmpty()
+      LazyColumn(
+        modifier = Modifier.fillMaxWidth().testTag("about_licenses_list"),
+        contentPadding = PaddingValues(
+          start = LcSize.pageInset,
+          end = LcSize.pageInset,
+          top = innerPadding.calculateTopPadding() + 8.dp,
+          bottom = innerPadding.calculateBottomPadding() + sheetBottom + 16.dp
+        )
+      ) {
+        if (items.isEmpty()) {
+          item(key = "empty") {
+            Box(
+              modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+              contentAlignment = Alignment.Center
+            ) {
+              Text(
+                text = stringResource(if (libraries == null) R.string.loading else R.string.about_libraries_unavailable),
+                color = colors.onSurfaceSecondary
+              )
+            }
+          }
+        } else {
+          itemsIndexed(items, key = { _, lib -> lib.uniqueId }) { index, library ->
+            LibraryRow(
+              library = library,
+              first = index == 0,
+              last = index == items.lastIndex,
+              onClick = { onSelectLibrary(library) }
+            )
+          }
+        }
+      }
+    }
+
+    message?.let { current ->
+      AboutMessageDialog(
+        message = current,
+        openWebsite = onOpenUrl,
+        dismiss = onDismissMessage
+      )
+    }
+  }
+}
+
+@Composable
+private fun AboutHeroHeader() {
+  val colors = MiuixTheme.colorScheme
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(top = 12.dp, bottom = 12.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(6.dp)
+  ) {
+    AppIcon(R.mipmap.ic_launcher, size = 84.dp)
+    Spacer(Modifier.height(4.dp))
+    Text(
+      text = stringResource(R.string.app_name),
+      color = colors.onSurface,
+      fontWeight = FontWeight.Bold,
+      fontSize = 28.sp
     )
-    if (empty) {
-      Text(stringResource(if (loading) R.string.loading else R.string.about_libraries_unavailable))
-    }
+    Text(
+      text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+      modifier = Modifier.testTag("about_version"),
+      fontSize = 14.sp,
+      color = colors.onSurfaceVariantSummary
+    )
+    Text(
+      text = stringResource(R.string.about_info),
+      modifier = Modifier.padding(horizontal = LcSize.pageInset, vertical = 6.dp),
+      textAlign = TextAlign.Center,
+      fontSize = 14.sp,
+      color = colors.onSurfaceSecondary
+    )
   }
 }
 
