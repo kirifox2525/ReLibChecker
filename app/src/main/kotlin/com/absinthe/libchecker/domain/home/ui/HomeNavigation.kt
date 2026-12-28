@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +29,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
@@ -53,6 +53,12 @@ import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.All
+import top.yukonga.miuix.kmp.icon.symbol.AppData
+import top.yukonga.miuix.kmp.icon.symbol.AppSettings
+import top.yukonga.miuix.kmp.icon.symbol.Camera2
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal fun HomeNavigationHost.installHomeNavigation(
@@ -81,7 +87,6 @@ internal fun HomeNavigation(
   refract: Boolean,
   padSidebar: Boolean,
   glassRailState: GlassNavigationRailState?,
-  statisticsIcon: Int,
   onSelect: (HomeDestination) -> Unit,
   onRecent: (HomeDestination) -> Unit
 ) {
@@ -90,7 +95,6 @@ internal fun HomeNavigation(
       destination = destination,
       backdrop = backdrop,
       state = glassRailState,
-      statisticsIcon = statisticsIcon,
       onSelect = onSelect
     )
   } else if (rail) {
@@ -107,7 +111,7 @@ internal fun HomeNavigation(
           NavigationRailItem(
             selected = destination == page,
             onClick = { onSelect(page) },
-            icon = page.icon(statisticsIcon),
+            icon = page.icon(),
             label = page.label(),
             modifier = page.tabModifier(onRecent)
           )
@@ -115,7 +119,7 @@ internal fun HomeNavigation(
       }
     }
   } else if (floating && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-    HomeGlassNavigation(destination, mini, backdrop, refract, statisticsIcon, onSelect, onRecent)
+    HomeGlassNavigation(destination, mini, backdrop, refract, onSelect, onRecent)
   } else if (floating) {
     FloatingNavigationBar(
       modifier = Modifier.fillMaxWidth().height(if (mini) 56.dp else 64.dp).testTag("home_floating"),
@@ -128,7 +132,7 @@ internal fun HomeNavigation(
             FloatingNavigationBarItem(
               selected = destination == page,
               onClick = { onSelect(page) },
-              icon = page.icon(statisticsIcon),
+              icon = page.icon(),
               label = page.label(),
               modifier = page.tabModifier(onRecent)
             )
@@ -145,7 +149,7 @@ internal fun HomeNavigation(
                 NavigationBarItem(
                   selected = destination == page,
                   onClick = { onSelect(page) },
-                  icon = page.icon(statisticsIcon),
+                  icon = page.icon(),
                   label = page.label(),
                   modifier = page.tabModifier(onRecent)
                 )
@@ -156,14 +160,13 @@ internal fun HomeNavigation(
       }
     }
   } else {
-    HomeBarItems(destination, statisticsIcon, onSelect, onRecent, divider = backdrop == null)
+    HomeBarItems(destination, onSelect, onRecent, divider = backdrop == null)
   }
 }
 
 @Composable
 private fun HomeBarItems(
   destination: HomeDestination,
-  statisticsIcon: Int,
   onSelect: (HomeDestination) -> Unit,
   onRecent: (HomeDestination) -> Unit,
   divider: Boolean,
@@ -180,7 +183,7 @@ private fun HomeBarItems(
         NavigationBarItem(
           selected = destination == page,
           onClick = { onSelect(page) },
-          icon = page.icon(statisticsIcon),
+          icon = page.icon(),
           label = page.label(),
           modifier = page.tabModifier(onRecent)
         )
@@ -201,14 +204,14 @@ internal val HomeDestination.labelRes get() = when (this) {
 internal fun HomeDestination.label() = stringResource(labelRes)
 
 @Composable
-internal fun HomeDestination.icon(statisticsIcon: Int) = ImageVector.vectorResource(
+internal fun HomeDestination.icon(): ImageVector = remember(this) {
   when (this) {
-    HomeDestination.APP_LIST -> R.drawable.ic_app_list
-    HomeDestination.STATISTICS -> statisticsIcon
-    HomeDestination.SNAPSHOT -> R.drawable.ic_snapshot
-    HomeDestination.SETTINGS -> R.drawable.ic_settings
+    HomeDestination.APP_LIST -> MiuixIcons.Symbol.All.toImageVector()
+    HomeDestination.STATISTICS -> MiuixIcons.Symbol.AppData.toImageVector()
+    HomeDestination.SNAPSHOT -> MiuixIcons.Symbol.Camera2.toImageVector()
+    HomeDestination.SETTINGS -> MiuixIcons.Symbol.AppSettings.toImageVector()
   }
-)
+}
 
 @Composable
 private fun HomeDestination.tabModifier(onRecent: (HomeDestination) -> Unit): Modifier {

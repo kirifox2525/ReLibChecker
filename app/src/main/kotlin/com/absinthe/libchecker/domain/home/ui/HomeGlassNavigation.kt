@@ -26,7 +26,6 @@ internal fun HomeGlassNavigation(
   mini: Boolean,
   backdrop: Backdrop?,
   refract: Boolean,
-  statisticsIcon: Int,
   onSelect: (HomeDestination) -> Unit,
   onRecent: (HomeDestination) -> Unit
 ) {
@@ -34,7 +33,7 @@ internal fun HomeGlassNavigation(
   GlassNavigationBar(
     items = HomeDestination.entries.map { page ->
       val label = page.label()
-      GlassNavigationItem(icon = page.icon(statisticsIcon), label = label.takeUnless { mini }, contentDescription = label)
+      GlassNavigationItem(icon = page.icon(), label = label.takeUnless { mini }, contentDescription = label)
     },
     selectedIndex = destination.ordinal,
     onSelect = { onSelect(HomeDestination.entries[it]) },
@@ -61,13 +60,12 @@ internal fun HomeGlassRail(
   destination: HomeDestination,
   backdrop: Backdrop?,
   state: GlassNavigationRailState,
-  statisticsIcon: Int,
   onSelect: (HomeDestination) -> Unit
 ) {
   GlassNavigationRail(
     items = HomeDestination.entries.map { page ->
       val label = page.label()
-      GlassNavigationItem(icon = page.icon(statisticsIcon), label = label, contentDescription = label)
+      GlassNavigationItem(icon = page.icon(), label = label, contentDescription = label)
     },
     selectedIndex = destination.ordinal,
     onSelect = { onSelect(HomeDestination.entries[it]) },
