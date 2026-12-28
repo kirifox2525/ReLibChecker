@@ -40,9 +40,9 @@ import com.absinthe.libchecker.domain.home.ui.MainActivity
 import com.absinthe.libchecker.domain.settings.ui.SettingsContainerFragment
 import com.absinthe.libchecker.domain.settings.ui.SettingsFragment
 import com.absinthe.libchecker.view.app.BlurCoordinatorLayout
+import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
+import com.absinthe.libchecker.view.app.HomeNavigationHost
 import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.android.material.navigation.NavigationBarView
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.entity.License
@@ -69,25 +69,21 @@ class AboutSettingsInstrumentedTest {
       scenario.recreate()
       scenario.await { it.settingsPage() is AboutFragment && it.toolbarShowsAbout() && it.hasExpectedAboutNavigation() }
       compose.onNodeWithText(context.getString(R.string.settings_about)).assertIsDisplayed()
-      scenario.onActivity { activity ->
-        val toolbar = activity.findViewById<Toolbar>(R.id.toolbar)
-        val up = toolbar.children.filterIsInstance<ImageButton>().single { it.drawable === toolbar.navigationIcon }
-        assertTrue(up.performClick())
-      }
+      compose.onNodeWithTag("home_nav_back").assertIsDisplayed().performClick()
       scenario.await {
-        it.settingsPage() is SettingsFragment && it.findViewById<Toolbar>(R.id.toolbar).navigationIcon == null &&
+        it.settingsPage() is SettingsFragment && !it.showsTopBarBack &&
           it.findViewById<View>(R.id.nav_view).isShown
       }
       scenario.openAbout()
       scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
       scenario.await { it.settingsPage() is SettingsFragment && it.findViewById<View>(R.id.nav_view).isShown }
       scenario.openAbout()
-      scenario.onActivity { it.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_app_list }
+      scenario.onActivity { it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_app_list }
       scenario.await {
-        it.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId == R.id.navigation_app_list &&
-          it.findViewById<Toolbar>(R.id.toolbar).navigationIcon == null
+        it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId == R.id.navigation_app_list &&
+          !it.showsTopBarBack
       }
-      scenario.onActivity { it.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_settings }
+      scenario.onActivity { it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_settings }
       scenario.await { it.settingsPage() is SettingsFragment && it.findViewById<View>(R.id.nav_view).isShown }
     }
   }
@@ -246,14 +242,14 @@ class AboutSettingsInstrumentedTest {
       scenario.openAbout()
       scenario.await {
         val list = (it.settingsPage() as AboutFragment).binding.root
-        val bar = it.findViewById<AppBarLayout>(R.id.appbar)
+        val bar = it.findViewById<View>(R.id.appbar)
         list.paddingTop >= bar.height && list.canScrollVertically(1) &&
-          bar.background.alpha == 0 && !underlap.getBoolean(it.findViewById<View>(R.id.container))
+          !underlap.getBoolean(it.findViewById<View>(R.id.container))
       }
       scenario.onActivity { (it.settingsPage() as AboutFragment).binding.root.scrollBy(0, 500) }
       scenario.await {
         it.hasExpectedAboutNavigation() && underlap.getBoolean(it.findViewById<View>(R.id.container)) &&
-          !it.findViewById<AppBarLayout>(R.id.appbar).isLifted
+          !it.isAppbarLifted
       }
       scenario.onActivity { (it.settingsPage() as AboutFragment).binding.root.scrollToPosition(0) }
       scenario.await { !underlap.getBoolean(it.findViewById<View>(R.id.container)) }
@@ -266,7 +262,7 @@ class AboutSettingsInstrumentedTest {
       scenario.openAbout()
       scenario.await { !it.findViewById<BlurCoordinatorLayout>(R.id.container).blurEnabled }
       scenario.onActivity { (it.settingsPage() as AboutFragment).binding.root.scrollBy(0, 500) }
-      scenario.await { it.findViewById<AppBarLayout>(R.id.appbar).isLifted }
+      scenario.await { it.isAppbarLifted }
     }
   }
 
@@ -277,12 +273,12 @@ class AboutSettingsInstrumentedTest {
     ?.childFragmentManager?.findFragmentById(R.id.settings_content)?.takeIf { it.isResumed }
 
   private fun MainActivity.hasExpectedAboutNavigation(): Boolean {
-    val navigation = findViewById<NavigationBarView>(R.id.nav_view)
-    return if (navigation is BottomNavigationView) navigation.visibility == View.GONE else navigation.isShown
+    val navigation = findViewById<HomeNavigationHost>(R.id.nav_view)
+    return if (navigation is FloatingBottomNavigationView) navigation.visibility == View.GONE else navigation.isShown
   }
 
   private fun MainActivity.toolbarShowsAbout(): Boolean {
-    return findViewById<Toolbar>(R.id.toolbar).navigationIcon != null
+    return showsTopBarBack
   }
 
   private fun ActivityScenario<MainActivity>.openAbout() {
@@ -301,7 +297,7 @@ class AboutSettingsInstrumentedTest {
     compose.onNodeWithTag(Constants.PREF_ABOUT).performClick()
     await { it.settingsPage() is AboutFragment && it.toolbarShowsAbout() && it.hasExpectedAboutNavigation() }
     compose.onNodeWithText(context.getString(R.string.settings_about)).assertIsDisplayed()
-    onActivity { assertEquals(R.id.navigation_settings, it.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId) }
+    onActivity { assertEquals(R.id.navigation_settings, it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId) }
   }
 
   private fun ActivityScenario<MainActivity>.await(condition: (MainActivity) -> Boolean) {

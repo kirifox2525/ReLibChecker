@@ -4,9 +4,6 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -45,6 +42,7 @@ import com.absinthe.libchecker.ui.components.EmptyState
 import com.absinthe.libchecker.ui.components.ErrorState
 import com.absinthe.libchecker.ui.components.LoadingState
 import com.absinthe.libchecker.ui.home.AppListHost
+import com.absinthe.libchecker.ui.home.HomeTopBarAction
 import com.absinthe.libchecker.ui.home.RecentVisitItem
 import com.absinthe.libchecker.ui.home.installRecentVisitDrag
 import com.absinthe.libchecker.ui.navigation.launchDetailPage
@@ -111,7 +109,7 @@ class AppListFragment : BaseListControllerFragment<FragmentAppListBinding>() {
         if (AntiShakeUtils.isInvalidClick(view)) {
           return@setOnItemClickListener
         }
-        suppressImeOnNextSearchRestore = searchDelegate.expanded
+        suppressImeOnNextSearchRestore = isSearchExpanded
         activity?.launchDetailPage(appSync.currentAppItem(it.getItem(position)))
       }
       it.stateView =
@@ -142,7 +140,7 @@ class AppListFragment : BaseListControllerFragment<FragmentAppListBinding>() {
         appSync.onListDisplayed()
         flip(VF_LIST)
         isListReady = true
-        searchDelegate.onSearchResultsApplied(state.rows.highlightText, state.items.isEmpty())
+        onSearchResultsApplied(state.rows.highlightText, state.items.isEmpty())
       },
       onRowsDisplayed = appListViewModel::onRowsDisplayed,
       onFeedbackHandled = appSync::onFeedbackHandled
@@ -232,7 +230,7 @@ class AppListFragment : BaseListControllerFragment<FragmentAppListBinding>() {
     binding.list.updateAppListBottomSpace()
     if (appSync.initializing) {
       flip(VF_INIT)
-      removeMenuProviderPreservingSearch()
+      suppressTopBarPreservingSearch()
     }
   }
 
@@ -311,23 +309,29 @@ class AppListFragment : BaseListControllerFragment<FragmentAppListBinding>() {
     }
   }
 
-  override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-    menuInflater.inflate(R.menu.app_list_menu, menu)
-    bindSearch(menu, appListViewModel.searchQuery.value, suppressImeOnNextSearchRestore)
+  override val retainedSearchQuery: String
+    get() = appListViewModel.searchQuery.value
+
+  override fun consumeSuppressImeOnSearchRestore(): Boolean {
+    val suppress = suppressImeOnNextSearchRestore
     suppressImeOnNextSearchRestore = false
+    return suppress
   }
 
-  override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-    when (menuItem.itemId) {
-      R.id.advanced -> {
+  override fun buildTopBarActions(): List<HomeTopBarAction> = listOf(
+    HomeTopBarAction(
+      id = R.id.advanced,
+      iconRes = R.drawable.ic_menu,
+      contentDescriptionRes = R.string.advanced_menu,
+      testTag = "home_action_advanced",
+      onClick = {
         val manager = requireActivity().supportFragmentManager
         if (manager.findFragmentByTag(advancedMenuTag) == null) {
           AdvancedMenuBSDFragment().show(manager, advancedMenuTag)
         }
       }
-    }
-    return true
-  }
+    )
+  )
 
   override fun refreshAtTop() {
     if (appSync.isFirstLaunch) {
@@ -347,7 +351,7 @@ class AppListFragment : BaseListControllerFragment<FragmentAppListBinding>() {
           renderer?.invalidate()
           if (isListReady || binding.vfContainer.displayedChild != VF_INIT) {
             isListReady = false
-            removeMenuProviderPreservingSearch()
+            suppressTopBarPreservingSearch()
             flip(VF_INIT)
           }
           binding.initView.setProgress(state.progress, true)
@@ -371,7 +375,7 @@ class AppListFragment : BaseListControllerFragment<FragmentAppListBinding>() {
           is AppListSyncCoordinator.Effect.PackageListLoadFailed -> {
             flip(VF_LIST)
             if (it.initializing) {
-              restoreListMenu()
+              restoreTopBar()
               updateItems()
             }
             context?.showToast(R.string.package_list_load_failed)
@@ -379,7 +383,7 @@ class AppListFragment : BaseListControllerFragment<FragmentAppListBinding>() {
 
           AppListSyncCoordinator.Effect.ShowApps -> Unit
 
-          AppListSyncCoordinator.Effect.Initialized -> restoreListMenu()
+          AppListSyncCoordinator.Effect.Initialized -> restoreTopBar()
 
           AppListSyncCoordinator.Effect.Idle -> {
             initializeHarmonyIfNeeded(::initApps)
@@ -424,7 +428,7 @@ class AppListFragment : BaseListControllerFragment<FragmentAppListBinding>() {
       Timber.d("flip to $page")
       binding.vfContainer.displayedChild = page
     }
-    searchDelegate.setVisible(page != VF_INIT)
+    setSearchVisible(page != VF_INIT)
   }
 
   private fun initApps() {
@@ -433,7 +437,7 @@ class AppListFragment : BaseListControllerFragment<FragmentAppListBinding>() {
     hasInitializedItems = true
     flip(VF_INIT)
     activity?.let {
-      removeMenuProviderPreservingSearch()
+      suppressTopBarPreservingSearch()
       appSync.initItems()
     }
   }

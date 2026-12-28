@@ -115,7 +115,6 @@ abstract class BaseActivity<VB : ViewBinding> :
   open fun onApplyContentWindowInsets() {
     binding.root.applySystemBarsPadding(left = true, right = true)
     binding.root.findViewById<View>(R.id.appbar)?.applySystemBarsPadding(top = true)
-    binding.root.findViewById<View>(R.id.progress_horizontal)?.applySystemBarsMargin(top = true)
   }
 
   open fun onApplyUserThemeResource(theme: Resources.Theme, isDecorView: Boolean) {

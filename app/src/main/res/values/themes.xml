@@ -16,8 +16,6 @@
     <item name="toolbarStyle">@style/App.Widget.M3E.Toolbar.Surface</item>
     <item name="toolbarSurfaceStyle">@style/App.Widget.M3E.Toolbar.Surface</item>
     <item name="collapsingToolbarLayoutMediumStyle">@style/App.Widget.M3E.CollapsingToolbar.Medium</item>
-    <item name="bottomNavigationStyle">@style/App.Widget.M3E.BottomNavigationView</item>
-    <item name="navigationRailStyle">@style/App.Widget.M3E.NavigationRailView</item>
     <item name="linearProgressIndicatorStyle">@style/App.Widget.M3E.LinearProgressIndicator</item>
     <item name="circularProgressIndicatorStyle">@style/App.Widget.M3E.CircularProgressIndicator</item>
     <item name="loadingIndicatorStyle">@style/App.Widget.M3E.LoadingIndicator.Contained</item>

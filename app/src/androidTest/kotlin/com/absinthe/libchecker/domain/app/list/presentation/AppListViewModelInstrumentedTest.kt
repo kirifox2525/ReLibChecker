@@ -256,7 +256,7 @@ class AppListViewModelInstrumentedTest {
       scenario.awaitList { activity, adapter ->
         val state = activity.getViewModel<AppListViewModel>().uiState.value as? AppListUiState.Content
         state != null && state.items.isNotEmpty() && state.preparedCount == state.items.size &&
-          adapter.renderState === state.rows && activity.findViewById<Toolbar>(R.id.toolbar).menu.findItem(R.id.search)?.isVisible == true
+          adapter.renderState === state.rows && activity.topBarPageConfig.search?.visible == true
       }
       lateinit var query: String
       scenario.onActivity { activity ->
@@ -265,13 +265,13 @@ class AppListViewModelInstrumentedTest {
         val target = InstrumentationRegistry.getArguments().getString("searchPackage")
         query = target ?: rows.first().packageName
         assertTrue("Package must be visible before filtering: $query", rows.any { it.packageName == query })
-        val item = activity.findViewById<Toolbar>(R.id.toolbar).menu.findItem(R.id.search)
-        item.expandActionView()
-        (item.actionView as ListSearchView).edit(query)
+        val search = requireNotNull(activity.topBarPageConfig.search)
+        search.onExpandedChange(true)
+        search.onQueryChange(query)
       }
       fun matches(activity: MainActivity, adapter: AppAdapter): Boolean {
-        val item = activity.findViewById<Toolbar>(R.id.toolbar).menu.findItem(R.id.search) ?: return false
-        return item.isActionViewExpanded && (item.actionView as? ListSearchView)?.query?.toString() == query &&
+        val search = activity.topBarPageConfig.search ?: return false
+        return search.expanded && search.query == query &&
           activity.getViewModel<AppListViewModel>().searchQuery.value == query &&
           adapter.data.any { it.packageName == query } &&
           adapter.data.all { it.packageName.contains(query, true) || it.label.contains(query, true) }
@@ -281,13 +281,12 @@ class AppListViewModelInstrumentedTest {
       scenario.awaitList(::matches)
 
       scenario.onActivity { activity ->
-        val item = activity.findViewById<Toolbar>(R.id.toolbar).menu.findItem(R.id.search)
-        (item.actionView as ListSearchView).edit("")
+        requireNotNull(activity.topBarPageConfig.search).onQueryChange("")
       }
       scenario.recreate()
       scenario.awaitList { activity, adapter ->
-        val item = activity.findViewById<Toolbar>(R.id.toolbar).menu.findItem(R.id.search)
-        item?.isActionViewExpanded == true && (item.actionView as ListSearchView).query.isEmpty() &&
+        val search = activity.topBarPageConfig.search
+        search?.expanded == true && search.query.isEmpty() &&
           adapter.data.isNotEmpty() && adapter.highlightText.isEmpty()
       }
     }

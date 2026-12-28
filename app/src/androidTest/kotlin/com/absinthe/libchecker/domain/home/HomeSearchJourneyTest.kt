@@ -44,12 +44,9 @@ class HomeSearchJourneyTest {
     ActivityScenario.launch(MainActivity::class.java).use { scenario ->
       awaitInitialList(target)
       scenario.onActivity { home ->
-        val search = home.binding.toolbar.menu.findItem(R.id.search)
-        assertTrue(search.expandActionView())
-        (search.actionView as ListSearchView).apply {
-          edit(target)
-          clearFocus()
-        }
+        val search = requireNotNull(home.topBarPageConfig.search)
+        search.onExpandedChange(true)
+        search.onQueryChange(target)
       }
       await("Search did not display $target") { matchingRow(target) != null }
       var top = 0
@@ -82,9 +79,7 @@ class HomeSearchJourneyTest {
     try {
       ActivityScenario.launch(MainActivity::class.java).use { scenario ->
         awaitInitialList(instrumentation.targetContext.packageName)
-        scenario.onActivity { home ->
-          assertTrue(home.binding.toolbar.menu.performIdentifierAction(R.id.advanced, 0))
-        }
+        compose.onNodeWithTag("home_action_advanced").assertIsDisplayed().performClick()
         fun option(label: Int) = compose.onNodeWithTag("app_option_$label").performScrollTo()
         option(R.string.adv_sort_by_time).performClick()
         option(R.string.adv_sort_by_time).assertIsSelected()
@@ -122,12 +117,9 @@ class HomeSearchJourneyTest {
           val last = list.findViewHolderForAdapterPosition(checkNotNull(list.adapter).itemCount - 1) ?: return@await false
           !list.isComputingLayout && last.itemView.bottom <= home.appListVisibleBottom(list)
         }
+        compose.onNodeWithTag("home_action_search").assertIsDisplayed().performClick()
         scenario.onActivity { home ->
-          val toolbar = home.binding.toolbar
-          val search = checkNotNull(toolbar.findViewById<View>(R.id.search))
-          assertTrue("Toolbar search must remain visible", search.isShown)
-          assertTrue(search.performClick())
-          assertTrue(toolbar.menu.findItem(R.id.search).isActionViewExpanded)
+          assertTrue(home.isSearchExpanded)
         }
       }
     } finally {
@@ -150,7 +142,7 @@ class HomeSearchJourneyTest {
           lastAdvance = SystemClock.uptimeMillis()
         }
         val adapter = home?.appList()?.adapter as? AppAdapter
-        val searchVisible = home?.binding?.toolbar?.menu?.findItem(R.id.search)?.isVisible == true
+        val searchVisible = home?.topBarPageConfig?.search?.visible == true
         ready = searchVisible && adapter?.data?.any { it.packageName == target } == true
         status = "resumed=${home != null}, progress=$progress, rows=${adapter?.itemCount}, searchVisible=$searchVisible"
       }
@@ -166,8 +158,8 @@ class HomeSearchJourneyTest {
 
   private fun matchingRow(target: String): View? {
     val home = resumed<MainActivity>() ?: return null
-    val search = home.binding.toolbar.menu.findItem(R.id.search) ?: return null
-    if (!search.isActionViewExpanded || (search.actionView as ListSearchView).query != target) return null
+    val search = home.topBarPageConfig.search ?: return null
+    if (!search.expanded || search.query != target) return null
     val list = home.appList() ?: return null
     val adapter = list.adapter as? AppAdapter ?: return null
     if (adapter.data.any { !it.packageName.contains(target) } || list.isComputingLayout || list.isAnimating) return null

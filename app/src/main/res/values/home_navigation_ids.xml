@@ -1,0 +1,6 @@
+<resources>
+  <item name="navigation_app_list" type="id" />
+  <item name="navigation_classify" type="id" />
+  <item name="navigation_snapshot" type="id" />
+  <item name="navigation_settings" type="id" />
+</resources>

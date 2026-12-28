@@ -34,7 +34,7 @@ import com.absinthe.libchecker.ui.base.bindSettingsListAppBar
 import com.absinthe.libchecker.ui.preference.buildPreferenceItemRenderState
 import com.absinthe.libchecker.ui.preference.findPreferencePosition
 import com.absinthe.libchecker.utils.Telemetry
-import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import rikka.widget.borderview.BorderRecyclerView
@@ -198,7 +198,7 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
     var systemBarBottomInset = 0
 
     fun updateBottomPadding() {
-      val bottomNavigationView = appNavigationView as? BottomNavigationView
+      val bottomNavigationView = appNavigationView as? FloatingBottomNavigationView
       val bottomNavigationHeight = bottomNavigationView
         ?.height
         ?.takeIf { it > 0 }

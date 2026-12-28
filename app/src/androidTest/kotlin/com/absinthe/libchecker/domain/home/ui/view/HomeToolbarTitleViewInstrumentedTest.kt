@@ -29,7 +29,7 @@ import com.absinthe.libchecker.domain.home.homeTab
 import com.absinthe.libchecker.domain.home.model.HomeToolbarTitleState
 import com.absinthe.libchecker.domain.home.presentation.HomeDestination
 import com.absinthe.libchecker.domain.home.ui.MainActivity
-import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -88,21 +88,21 @@ class HomeToolbarTitleViewInstrumentedTest {
       tab.assertIsSelected()
     }
     compose.waitUntil(30000) {
-      compose.runOnIdle { home.binding.toolbar.menu.findItem(R.id.search)?.isVisible == true }
+      compose.runOnIdle { home.topBarPageConfig.search?.visible == true }
     }
     compose.runOnIdle {
       assertEquals(false, home.binding.viewpager.isUserInputEnabled)
-      home.binding.toolbar.menu.findItem(R.id.search).expandActionView()
     }
+    compose.onNodeWithTag("home_action_search").assertIsDisplayed().performClick()
     val field = compose.onNodeWithTag("home_search")
     field.assertIsDisplayed().performTextReplacement("android")
     assertEquals("android", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
-    val title = compose.onNodeWithTag("home_title")
-    if (home.binding.navView is BottomNavigationView) {
+    val title = compose.onNodeWithTag("home_title_bar")
+    if (home.binding.navView is FloatingBottomNavigationView) {
       compose.waitUntil(5_000) { !title.isDisplayed() }
     }
-    compose.runOnIdle { home.binding.toolbar.collapseActionView() }
+    compose.runOnIdle { home.collapseTopBarSearch() }
     field.assertDoesNotExist()
-    if (home.binding.navView is BottomNavigationView) compose.waitUntil(5_000) { title.isDisplayed() }
+    if (home.binding.navView is FloatingBottomNavigationView) compose.waitUntil(5_000) { title.isDisplayed() }
   }
 }

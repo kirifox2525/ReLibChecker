@@ -40,7 +40,7 @@ import com.absinthe.libchecker.domain.rules.RuleCatalog
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import com.absinthe.libchecker.ui.home.RecentVisitItem
 import com.absinthe.libchecker.utils.OsUtils
-import com.google.android.material.navigation.NavigationBarView
+import com.absinthe.libchecker.view.app.HomeNavigationHost
 import kotlin.math.abs
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -544,10 +544,10 @@ class RecentVisitsInstrumentedTest {
       val baseline = checkNotNull(instrumentation.uiAutomation.takeScreenshot()).copy(Bitmap.Config.ARGB_8888, false)
       var selectedItemId = 0
       instrumentation.runOnMainSync {
-        val nav = activity.findViewById<NavigationBarView>(R.id.nav_view)
+        val nav = activity.findViewById<HomeNavigationHost>(R.id.nav_view)
         selectedItemId = nav.selectedItemId
-        for (index in 0 until nav.menu.size()) {
-          assertNull(nav.findViewById<View>(nav.menu.getItem(index).itemId).tooltipText)
+        for (id in nav.destinations) {
+          assertNull(nav.findViewById<View>(id).tooltipText)
         }
         assertTrue(activity.findViewById<View>(R.id.navigation_classify).performLongClick())
         popup = activity.popup()
@@ -565,7 +565,7 @@ class RecentVisitsInstrumentedTest {
       val opened = checkNotNull(instrumentation.uiAutomation.takeScreenshot()).copy(Bitmap.Config.ARGB_8888, false)
       assertNavigationUnchanged(baseline, opened, navigationBounds)
       instrumentation.runOnMainSync {
-        val nav = activity.findViewById<NavigationBarView>(R.id.nav_view)
+        val nav = activity.findViewById<HomeNavigationHost>(R.id.nav_view)
         val anchor = activity.findViewById<View>(R.id.navigation_classify)
         val downTime = SystemClock.uptimeMillis()
         fun dispatch(action: Int, x: Float) {

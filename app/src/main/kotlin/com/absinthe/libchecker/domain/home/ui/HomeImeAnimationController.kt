@@ -15,7 +15,6 @@ import androidx.lifecycle.LifecycleOwner
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.utils.OsUtils
 import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
-import com.google.android.material.bottomnavigation.BottomNavigationView
 import java.util.WeakHashMap
 import kotlin.math.roundToInt
 
@@ -163,7 +162,7 @@ internal class HomeImeAnimationController(
 
   fun visibleBottom(view: View): Int {
     val insets = currentInsets ?: ViewCompat.getRootWindowInsets(root) ?: return view.height
-    return visibleBottom(view, insets, navigation is BottomNavigationView && navigation.isShown)
+    return visibleBottom(view, insets, navigation is FloatingBottomNavigationView && navigation.isShown)
   }
 
   private fun visibleBottom(view: View, insets: WindowInsetsCompat, includeNavigation: Boolean): Int {

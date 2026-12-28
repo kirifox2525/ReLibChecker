@@ -32,12 +32,13 @@ import com.absinthe.libchecker.ui.base.ListSearchView
 import com.absinthe.libchecker.ui.base.ThemeTransitionController
 import com.absinthe.libchecker.view.app.BlurCoordinatorLayout
 import com.absinthe.libchecker.view.app.FloatingNavigationBar
-import com.google.android.material.navigation.NavigationBarView
+import com.absinthe.libchecker.view.app.HomeNavigationHost
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
@@ -203,7 +204,7 @@ class AppearanceSettingsNavigationInstrumentedTest {
           Constants.PREF_FLOATING_NAV_BAR
         ).forEach { assertNotNull(appearance.findPreference<Preference>(it)) }
         assertNull(appearance.findPreference<Preference>(Constants.PREF_SNAPSHOT_KEEP))
-        assertNotNull(activity.findViewById<Toolbar>(R.id.toolbar).navigationIcon)
+        assertTrue(activity.showsTopBarBack)
       }
 
       val original = appearanceSettings.isFloatingNavBar
@@ -224,8 +225,8 @@ class AppearanceSettingsNavigationInstrumentedTest {
         appearanceSettings.isFloatingNavBar = original
       }
       scenario.onActivity { activity ->
-        assertNotNull(activity.findViewById<Toolbar>(R.id.toolbar).navigationIcon)
-        assertEquals(R.id.navigation_settings, activity.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId)
+        assertTrue(activity.showsTopBarBack)
+        assertEquals(R.id.navigation_settings, activity.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId)
         activity.onBackPressedDispatcher.onBackPressed()
       }
       scenario.await { it.currentSettings() is SettingsFragment && it.currentSettings()?.listView?.childCount != 0 }
@@ -234,18 +235,18 @@ class AppearanceSettingsNavigationInstrumentedTest {
         val layout = root.listView.layoutManager as LinearLayoutManager
         assertEquals(firstPosition, layout.findFirstVisibleItemPosition())
         assertEquals(firstTop, requireNotNull(layout.findViewByPosition(firstPosition)).top)
-        assertNull(activity.findViewById<Toolbar>(R.id.toolbar).navigationIcon)
+        assertFalse(activity.showsTopBarBack)
         activity.settingsContainer().openAppearance()
       }
       scenario.await { it.currentSettings() is AppearanceSettingsFragment }
-      scenario.onActivity { it.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_app_list }
+      scenario.onActivity { it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_app_list }
       scenario.await {
-        it.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId == R.id.navigation_app_list &&
-          it.findViewById<Toolbar>(R.id.toolbar).navigationIcon == null
+        it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId == R.id.navigation_app_list &&
+          !it.showsTopBarBack
       }
-      scenario.onActivity { it.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_settings }
+      scenario.onActivity { it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_settings }
       scenario.await { it.currentSettings() is SettingsFragment && it.currentSettings()?.isResumed == true }
-      scenario.onActivity { assertNull(it.binding.toolbar.navigationIcon) }
+      scenario.onActivity { assertFalse(it.showsTopBarBack) }
     }
   }
 
@@ -256,7 +257,7 @@ class AppearanceSettingsNavigationInstrumentedTest {
     ActivityScenario.launch<MainActivity>(intent).use { scenario ->
       scenario.await { it.currentSettings() is SettingsFragment }
       scenario.onActivity { activity ->
-        val nav = activity.binding.navView as NavigationBarView
+        val nav = activity.binding.navView as HomeNavigationHost
         nav.selectedItemId = R.id.navigation_classify
         nav.selectedItemId = R.id.navigation_snapshot
         nav.selectedItemId = R.id.navigation_app_list
@@ -270,13 +271,13 @@ class AppearanceSettingsNavigationInstrumentedTest {
       scenario.recreate()
       scenario.await { activeList(it)?.canScrollVertically(1) == true }
       scenario.onActivity { activity ->
-        val nav = activity.binding.navView as NavigationBarView
+        val nav = activity.binding.navView as HomeNavigationHost
         assertEquals(R.id.navigation_app_list, nav.selectedItemId)
         requireNotNull(activeList(activity)).scrollBy(0, 800)
       }
       scenario.await { activeList(it)?.canScrollVertically(-1) == true }
       scenario.onActivity { activity ->
-        val nav = activity.binding.navView as NavigationBarView
+        val nav = activity.binding.navView as HomeNavigationHost
         repeat(2) { nav.selectedItemId = R.id.navigation_app_list }
       }
       scenario.await { activeList(it)?.canScrollVertically(-1) == false }
@@ -290,7 +291,7 @@ class AppearanceSettingsNavigationInstrumentedTest {
     ActivityScenario.launch<MainActivity>(intent).use { scenario ->
       scenario.await { it.supportFragmentManager.fragments.any { page -> page is AppListFragment && page.isResumed } }
       scenario.onActivity { activity ->
-        val nav = activity.binding.navView as NavigationBarView
+        val nav = activity.binding.navView as HomeNavigationHost
         nav.selectedItemId = R.id.navigation_classify
         assertEquals(R.id.navigation_classify, nav.selectedItemId)
         InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, Intent(activity.intent))
@@ -304,12 +305,12 @@ class AppearanceSettingsNavigationInstrumentedTest {
   @Test
   fun doubleTapKeepsEmptySearchVisibleDuringRefresh() {
     ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-      scenario.await { it.binding.toolbar.menu.findItem(R.id.search)?.isVisible == true }
+      scenario.await { it.topBarPageConfig.search?.visible == true }
       val query = "lc_no_matching_result_7d529"
       scenario.onActivity { activity ->
-        val search = activity.binding.toolbar.menu.findItem(R.id.search)
-        search.expandActionView()
-        (search.actionView as ListSearchView).edit(query)
+        val search = requireNotNull(activity.topBarPageConfig.search)
+        search.onExpandedChange(true)
+        search.onQueryChange(query)
       }
       fun page(activity: MainActivity) = activity.supportFragmentManager.fragments.filterIsInstance<AppListFragment>().single()
       scenario.await { activity ->
@@ -323,7 +324,7 @@ class AppearanceSettingsNavigationInstrumentedTest {
           coordinator.effect.first { it == AppListSyncCoordinator.Effect.Idle }
           refreshed.countDown()
         }
-        val nav = activity.binding.navView as NavigationBarView
+        val nav = activity.binding.navView as HomeNavigationHost
         repeat(2) { nav.selectedItemId = R.id.navigation_app_list }
       }
       scenario.onActivity { assertTrue("Refresh hid the empty search result", page(it).binding.list.isShown) }

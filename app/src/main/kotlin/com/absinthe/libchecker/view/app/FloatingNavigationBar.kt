@@ -5,7 +5,6 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import com.google.android.material.navigation.NavigationBarView
 import kotlin.math.abs
 
 interface FloatingNavigationBar {
@@ -16,7 +15,7 @@ interface FloatingNavigationBar {
 }
 
 /** Input only. Miuix owns all visible selection and press feedback. */
-internal class NavigationDragController(private val host: NavigationBarView, private val vertical: Boolean) {
+internal class NavigationDragController(private val host: HomeNavigationHost, private val vertical: Boolean) {
   private val touchSlop = ViewConfiguration.get(host.context).scaledTouchSlop
   private val bounds = Rect()
   private var startX = 0f
@@ -58,8 +57,7 @@ internal class NavigationDragController(private val host: NavigationBarView, pri
           suppress()
           return true
         }
-        for (index in 0 until host.menu.size()) {
-          val id = host.menu.getItem(index).itemId
+        for (id in host.destinations) {
           val item = host.findViewById<View>(id) ?: continue
           bounds.set(0, 0, item.width, item.height)
           host.offsetDescendantRectToMyCoords(item, bounds)

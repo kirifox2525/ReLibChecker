@@ -35,10 +35,10 @@ import com.absinthe.libchecker.domain.settings.repository.NavigationEffect
 import com.absinthe.libchecker.utils.OsUtils
 import com.absinthe.libchecker.view.app.BlurCoordinatorLayout
 import com.absinthe.libchecker.view.app.FloatingNavigationBar
+import com.absinthe.libchecker.view.app.HomeNavigationHost
 import com.absinthe.libchecker.view.drawable.setG2Shape
 import com.google.android.material.R as MaterialR
 import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.navigation.NavigationBarView
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.hypot
 import org.junit.Assert.assertEquals
@@ -90,13 +90,13 @@ class FloatingNavigationPreferenceInstrumentedTest {
       activity = host
       assertTrue(
         waitUntil(instrumentation) {
-          host.findViewById<NavigationBarView>(R.id.nav_view).isLaidOut
+          host.findViewById<HomeNavigationHost>(R.id.nav_view).isLaidOut
         }
       )
       instrumentation.waitForIdleSync()
       instrumentation.runOnMainSync {
         assertTrue(host.settingsFragment() == null)
-        val nav = host.findViewById<NavigationBarView>(R.id.nav_view)
+        val nav = host.findViewById<HomeNavigationHost>(R.id.nav_view)
         assertEquals(R.id.navigation_app_list, nav.selectedItemId)
         nav.selectedItemId = R.id.navigation_settings
       }
@@ -125,6 +125,7 @@ class FloatingNavigationPreferenceInstrumentedTest {
   fun floatingLibraryBarShowsTheSameFourTabsAsClassic() {
     for (floating in listOf(false, true)) {
       withNavigation(floating) { _, _ ->
+        compose.waitUntil(10_000) { HomeDestination.entries.all { compose.homeTab(it).isDisplayed() } }
         for (tab in HomeDestination.entries) {
           compose.homeTab(tab).assertIsDisplayed()
         }
@@ -139,8 +140,6 @@ class FloatingNavigationPreferenceInstrumentedTest {
     instrumentation.runOnMainSync {
       val context = androidx.appcompat.view.ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
       val nav = com.absinthe.libchecker.view.app.FloatingBottomNavigationView(context)
-      nav.inflateMenu(R.menu.bottom_nav_menu)
-      nav.labelVisibilityMode = NavigationBarView.LABEL_VISIBILITY_LABELED
       val density = context.resources.displayMetrics.density
       val widthSpec = View.MeasureSpec.makeMeasureSpec((400 * density).toInt(), View.MeasureSpec.EXACTLY)
       val heightSpec = View.MeasureSpec.makeMeasureSpec((200 * density).toInt(), View.MeasureSpec.AT_MOST)
@@ -233,7 +232,7 @@ class FloatingNavigationPreferenceInstrumentedTest {
     }
   }
 
-  private fun withNavigation(floating: Boolean, block: (MainActivity, NavigationBarView) -> Unit) {
+  private fun withNavigation(floating: Boolean, block: (MainActivity, HomeNavigationHost) -> Unit) {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val original = appearanceSettings.isFloatingNavBar
     try {
@@ -242,7 +241,7 @@ class FloatingNavigationPreferenceInstrumentedTest {
       val intent = Intent(instrumentation.targetContext, MainActivity::class.java).setAction(Intent.ACTION_APPLICATION_PREFERENCES)
       ActivityScenario.launch<MainActivity>(intent).use { scenario ->
         lateinit var activity: MainActivity
-        lateinit var bar: NavigationBarView
+        lateinit var bar: HomeNavigationHost
         scenario.onActivity {
           activity = it
           bar = it.findViewById(R.id.nav_view)
@@ -302,7 +301,7 @@ class FloatingNavigationPreferenceInstrumentedTest {
       assertTrue(
         "AppBar did not lift after scrolling settings",
         waitUntil(instrumentation) {
-          launchedActivity.findViewById<AppBarLayout>(R.id.appbar).isLifted
+          launchedActivity.isAppbarLifted
         }
       )
 
@@ -390,7 +389,7 @@ class FloatingNavigationPreferenceInstrumentedTest {
       val initialActivity = instrumentation.waitForMonitorWithTimeout(initialMonitor, 10_000L) as MainActivity
       activity = initialActivity
       instrumentation.runOnMainSync {
-        initialActivity.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_settings
+        initialActivity.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_settings
       }
       openAppearance(instrumentation, initialActivity)
       assertTrue(waitUntil(instrumentation) { initialActivity.floatingNavigationPreferenceVisible() })
@@ -508,12 +507,10 @@ class FloatingNavigationPreferenceInstrumentedTest {
     val deadline = SystemClock.uptimeMillis() + 1_000L
     while (SystemClock.uptimeMillis() < deadline) {
       instrumentation.runOnMainSync {
-        val appbar = activity.findViewById<AppBarLayout>(R.id.appbar)
         val recyclerView = activity.settingsRecyclerView()
-        isLifted.set(appbar.isLifted)
+        isLifted.set(activity.isAppbarLifted)
         state =
           "after ${SystemClock.uptimeMillis() - startedAt} ms; " +
-          "liftOnScroll=${appbar.isLiftOnScroll}; " +
           "container=${activity.findViewById<View>(R.id.container).javaClass.simpleName}; " +
           "canScrollUp=${recyclerView?.canScrollVertically(-1)}; " +
           "children=${recyclerView?.childCount}; layoutRequested=${recyclerView?.isLayoutRequested}"
@@ -534,7 +531,6 @@ class FloatingNavigationPreferenceInstrumentedTest {
     val deadline = SystemClock.uptimeMillis() + 1_000L
     while (SystemClock.uptimeMillis() < deadline) {
       instrumentation.runOnMainSync {
-        val appbar = activity.findViewById<AppBarLayout>(R.id.appbar)
         val container = activity.findViewById<View>(R.id.container)
         val underlaps = (container as? BlurCoordinatorLayout)?.let {
           BlurCoordinatorLayout::class.java.getDeclaredField("contentUnderlapsAppbar").run {
@@ -542,10 +538,10 @@ class FloatingNavigationPreferenceInstrumentedTest {
             getBoolean(it)
           }
         }
-        remainsRaised.set(appbar.isLifted || underlaps == true)
+        remainsRaised.set(activity.isAppbarLifted || underlaps == true)
         state =
           "after ${SystemClock.uptimeMillis() - startedAt} ms; " +
-          "lifted=${appbar.isLifted}; underlaps=$underlaps; container=${container.javaClass.simpleName}"
+          "lifted=${activity.isAppbarLifted}; underlaps=$underlaps; container=${container.javaClass.simpleName}"
       }
       assertTrue("$message ($state)", remainsRaised.get())
       SystemClock.sleep(16L)

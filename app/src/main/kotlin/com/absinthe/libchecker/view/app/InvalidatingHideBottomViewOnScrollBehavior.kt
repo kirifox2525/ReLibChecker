@@ -3,16 +3,15 @@ package com.absinthe.libchecker.view.app
 import android.view.View
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import com.google.android.material.behavior.HideBottomViewOnScrollBehavior
-import com.google.android.material.bottomnavigation.BottomNavigationView
 
 @Suppress("DEPRECATION")
 internal class InvalidatingHideBottomViewOnScrollBehavior(
   private val canScroll: () -> Boolean = { true }
-) : HideBottomViewOnScrollBehavior<BottomNavigationView>() {
+) : HideBottomViewOnScrollBehavior<FloatingBottomNavigationView>() {
 
   override fun onStartNestedScroll(
     coordinatorLayout: CoordinatorLayout,
-    child: BottomNavigationView,
+    child: FloatingBottomNavigationView,
     directTargetChild: View,
     target: View,
     axes: Int,
@@ -21,7 +20,7 @@ internal class InvalidatingHideBottomViewOnScrollBehavior(
 
   override fun onNestedScroll(
     coordinatorLayout: CoordinatorLayout,
-    child: BottomNavigationView,
+    child: FloatingBottomNavigationView,
     target: View,
     dxConsumed: Int,
     dyConsumed: Int,
@@ -35,18 +34,18 @@ internal class InvalidatingHideBottomViewOnScrollBehavior(
     super.onNestedScroll(coordinatorLayout, child, target, dxConsumed, dyConsumed, dxUnconsumed, dyUnconsumed, type, consumed)
   }
 
-  override fun slideUp(child: BottomNavigationView, animate: Boolean) {
+  override fun slideUp(child: FloatingBottomNavigationView, animate: Boolean) {
     super.slideUp(child, animate)
     invalidateParentDuringAnimation(child, animate)
   }
 
-  override fun slideDown(child: BottomNavigationView, animate: Boolean) {
+  override fun slideDown(child: FloatingBottomNavigationView, animate: Boolean) {
     if (!canScroll()) return
     super.slideDown(child, animate)
     invalidateParentDuringAnimation(child, animate)
   }
 
-  private fun invalidateParentDuringAnimation(child: BottomNavigationView, animate: Boolean) {
+  private fun invalidateParentDuringAnimation(child: FloatingBottomNavigationView, animate: Boolean) {
     val parent = child.parent as? View ?: return
     if (animate) {
       child.animate().setUpdateListener { parent.invalidate() }

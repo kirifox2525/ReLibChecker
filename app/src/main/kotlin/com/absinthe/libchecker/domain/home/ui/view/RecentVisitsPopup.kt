@@ -50,8 +50,8 @@ import com.absinthe.libchecker.utils.extensions.activity
 import com.absinthe.libchecker.utils.extensions.dpToDimension
 import com.absinthe.libchecker.utils.extensions.getColorByAttr
 import com.absinthe.libchecker.view.app.FloatingNavigationBar
+import com.absinthe.libchecker.view.app.FloatingNavigationRailView
 import com.absinthe.libchecker.view.drawable.setG2Shape
-import com.google.android.material.navigationrail.NavigationRailView
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -65,7 +65,7 @@ class RecentVisitsPopup(
   private val onRemove: (RecentVisitItem) -> Unit
 ) : PopupWindow(host.context) {
   private val context = host.context
-  private val sideNavigation = navigation is NavigationRailView
+  private val sideNavigation = navigation is FloatingNavigationRailView
   private val overlay = FrameLayout(context)
   private val backdrop = BackdropView()
   private val surface = BalloonView(context)
@@ -606,7 +606,7 @@ class RecentVisitsPopup(
           navX + navigation.width - inset,
           navY + navigation.height - inset,
           (navigation.height / 2f - inset) * floatingProgress,
-          cornerSmoothing = if (navigation is com.google.android.material.bottomnavigation.BottomNavigationView) 0f else null
+          cornerSmoothing = if (navigation is com.absinthe.libchecker.view.app.FloatingBottomNavigationView) 0f else null
         )
         contentClip.addPath(navigationCutout)
       } else {

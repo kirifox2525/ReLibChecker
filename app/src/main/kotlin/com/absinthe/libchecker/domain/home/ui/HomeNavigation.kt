@@ -2,24 +2,19 @@ package com.absinthe.libchecker.domain.home.ui
 
 import android.os.Build
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.StringRes
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -46,40 +41,31 @@ import com.absinthe.libchecker.domain.home.presentation.HomeDestination
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
-import com.google.android.material.navigation.NavigationBarView
-import com.google.android.material.navigationrail.NavigationRailView
+import com.absinthe.libchecker.view.app.FloatingNavigationRailView
+import com.absinthe.libchecker.view.app.HomeNavigationHost
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
-import top.yukonga.miuix.kmp.basic.FloatingToolbar
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
+import top.yukonga.miuix.kmp.basic.LocalNavigationBarDisplayMode
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarDisplayMode
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
-import top.yukonga.miuix.kmp.basic.TabRow
-import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Sidebar
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-// The native menu remains only as a measurement and recent-visit anchor.
-internal fun NavigationBarView.installHomeNavigation(
+internal fun HomeNavigationHost.installHomeNavigation(
   appearance: AppearanceSettingsRepository,
   content: @Composable () -> Unit
 ) {
-  val anchors = findViewById<View>(R.id.navigation_app_list).parent as ViewGroup
-  anchors.visibility = View.INVISIBLE
-  anchors.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
   val bar = ComposeView(context)
   bar.setLibCheckerContent(appearance, content)
   addView(
     bar,
     FrameLayout.LayoutParams(
       ViewGroup.LayoutParams.MATCH_PARENT,
-      if (this is NavigationRailView) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT,
+      if (this is FloatingNavigationRailView) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT,
       Gravity.CENTER
     )
   )
@@ -94,26 +80,25 @@ internal fun HomeNavigation(
   backdrop: Backdrop?,
   refract: Boolean,
   padSidebar: Boolean,
-  toggleSidebar: () -> Unit,
+  glassRailState: GlassNavigationRailState?,
   statisticsIcon: Int,
   onSelect: (HomeDestination) -> Unit,
   onRecent: (HomeDestination) -> Unit
 ) {
-  if (rail) {
+  if (rail && padSidebar && glassRailState != null) {
+    HomeGlassRail(
+      destination = destination,
+      backdrop = backdrop,
+      state = glassRailState,
+      statisticsIcon = statisticsIcon,
+      onSelect = onSelect
+    )
+  } else if (rail) {
     NavigationRail(
       modifier = Modifier.fillMaxSize().then(if (floating) Modifier.clip(RoundedCornerShape(LcSize.cardRadius)) else Modifier),
-      expanded = padSidebar,
-      header = if (padSidebar) {
-        (
-          {
-            Box(Modifier.fillMaxWidth().padding(start = 12.dp)) { SidebarButton(true, toggleSidebar) }
-          }
-          )
-      } else {
-        null
-      },
+      expanded = false,
       color = if (floating) MiuixTheme.colorScheme.surfaceContainer else MiuixTheme.colorScheme.surface,
-      showDivider = false,
+      showDivider = !floating,
       defaultWindowInsetsPadding = false,
       minWidth = 0.dp
     ) {
@@ -137,7 +122,38 @@ internal fun HomeNavigation(
       defaultWindowInsetsPadding = false,
       showDivider = true
     ) {
-      HomeBarItems(destination, statisticsIcon, onSelect, onRecent, divider = false, mini = mini)
+      if (mini) {
+        HomeDestination.entries.forEach { page ->
+          key(page) {
+            FloatingNavigationBarItem(
+              selected = destination == page,
+              onClick = { onSelect(page) },
+              icon = page.icon(statisticsIcon),
+              label = page.label(),
+              modifier = page.tabModifier(onRecent)
+            )
+          }
+        }
+      } else {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          CompositionLocalProvider(LocalNavigationBarDisplayMode provides NavigationBarDisplayMode.IconAndText) {
+            HomeDestination.entries.forEach { page ->
+              key(page) {
+                NavigationBarItem(
+                  selected = destination == page,
+                  onClick = { onSelect(page) },
+                  icon = page.icon(statisticsIcon),
+                  label = page.label(),
+                  modifier = page.tabModifier(onRecent)
+                )
+              }
+            }
+          }
+        }
+      }
     }
   } else {
     HomeBarItems(destination, statisticsIcon, onSelect, onRecent, divider = backdrop == null)
@@ -154,7 +170,7 @@ private fun HomeBarItems(
   mini: Boolean = false
 ) {
   NavigationBar(
-    color = Color.Transparent,
+    color = if (divider) MiuixTheme.colorScheme.surface else Color.Transparent,
     showDivider = divider,
     defaultWindowInsetsPadding = false,
     mode = if (mini) NavigationBarDisplayMode.IconOnly else NavigationBarDisplayMode.IconAndText
@@ -258,56 +274,5 @@ internal fun Modifier.recentRegions(inset: Dp, onRecent: (HomeDestination) -> Un
         } while (event.changes.any { it.pressed })
       }
     }
-  }
-}
-
-@Composable
-internal fun PadTopNavigation(
-  destination: HomeDestination,
-  toggleSidebar: () -> Unit,
-  onSelect: (HomeDestination) -> Unit,
-  onRecent: (HomeDestination) -> Unit
-) {
-  FloatingToolbar(
-    modifier = Modifier.width(460.dp),
-    outSidePadding = PaddingValues(),
-    shadowElevation = 0.dp,
-    showDivider = true
-  ) {
-    Row(Modifier.padding(end = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-      SidebarButton(false, toggleSidebar)
-      Box(Modifier.weight(1f).recentRegions(0.dp, onRecent)) {
-        MiuixTheme(colors = MiuixTheme.colorScheme.copy(outline = Color.Transparent)) {
-          TabRow(
-            tabs = HomeDestination.entries.map { it.label() },
-            selectedTabIndex = destination.ordinal,
-            onTabSelected = { onSelect(HomeDestination.entries[it]) },
-            modifier = Modifier.testTag("home_top_tabs"),
-            colors = TabRowDefaults.tabRowColors(
-              backgroundColor = Color.Transparent,
-              contentColor = MiuixTheme.colorScheme.onSurface,
-              selectedBackgroundColor = MiuixTheme.colorScheme.secondaryContainer
-            ),
-            height = 42.dp,
-            minWidth = 76.dp,
-            maxWidth = 132.dp,
-            cornerRadius = 24.dp,
-            itemSpacing = 0.dp
-          )
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun SidebarButton(expanded: Boolean, toggle: () -> Unit) {
-  IconButton(onClick = toggle, modifier = Modifier.size(LcSize.minTouch), minWidth = LcSize.minTouch, minHeight = LcSize.minTouch) {
-    Icon(
-      painter = rememberSymbolPainter(MiuixIcons.Symbol.Sidebar),
-      contentDescription = stringResource(if (expanded) R.string.collapse_home_sidebar else R.string.expand_home_sidebar),
-      modifier = Modifier.size(24.dp),
-      tint = MiuixTheme.colorScheme.onSurface
-    )
   }
 }

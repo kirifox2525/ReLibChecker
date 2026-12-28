@@ -34,9 +34,9 @@ import com.absinthe.libchecker.domain.statistics.reference.ui.EXTRA_REF_NAME
 import com.absinthe.libchecker.domain.statistics.reference.ui.EXTRA_REF_TYPE
 import com.absinthe.libchecker.domain.statistics.reference.ui.LibReferenceActivity
 import com.absinthe.libchecker.utils.extensions.getColorByAttr
+import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
+import com.absinthe.libchecker.view.app.HomeNavigationHost
 import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.android.material.navigation.NavigationBarView
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -118,7 +118,7 @@ class BlurRenderingInstrumentedTest {
   @Test
   fun translatedNavigationSamplesTheBackdropAtItsVisiblePosition() = withActivity { activity ->
     lateinit var container: BlurCoordinatorLayout
-    lateinit var nav: BottomNavigationView
+    lateinit var nav: FloatingBottomNavigationView
     instrumentation.runOnMainSync {
       container = BlurCoordinatorLayout(activity, contentViewId = R.id.vf_container)
       val content = object : View(activity) {
@@ -129,7 +129,7 @@ class BlurRenderingInstrumentedTest {
         }
       }.apply { id = R.id.vf_container }
       container.addView(content, CoordinatorLayout.LayoutParams(-1, -1))
-      nav = BottomNavigationView(activity).apply { id = R.id.nav_view }
+      nav = FloatingBottomNavigationView(activity).apply { id = R.id.nav_view }
       container.addView(nav, CoordinatorLayout.LayoutParams(-1, 160).apply { gravity = Gravity.BOTTOM })
       container.setBlurEnabled(true)
       activity.setContentView(container)
@@ -237,7 +237,7 @@ class BlurRenderingInstrumentedTest {
         withActivity { activity ->
           instrumentation.runOnMainSync { activity.setBlurDesignEnabled(true) }
           SystemClock.sleep(1500)
-          val nav = activity.findViewById<NavigationBarView>(R.id.nav_view)
+          val nav = activity.findViewById<HomeNavigationHost>(R.id.nav_view)
           for ((page, id) in listOf("home" to R.id.navigation_app_list, "settings" to R.id.navigation_settings, "home-return" to R.id.navigation_app_list)) {
             instrumentation.runOnMainSync { nav.selectedItemId = id }
             SystemClock.sleep(1000)

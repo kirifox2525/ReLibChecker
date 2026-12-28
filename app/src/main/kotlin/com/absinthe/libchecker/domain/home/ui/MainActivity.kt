@@ -5,25 +5,19 @@ import android.content.pm.PackageManager
 import android.graphics.PointF
 import android.net.Uri
 import android.os.Bundle
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewTreeObserver
-import androidx.appcompat.widget.Toolbar
-import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewGroupCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.doOnAttach
-import androidx.core.view.doOnDetach
-import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
@@ -39,18 +33,18 @@ import com.absinthe.libchecker.domain.app.detail.navigation.EXTRA_PACKAGE_NAME
 import com.absinthe.libchecker.domain.app.detail.ui.AppDetailActivity
 import com.absinthe.libchecker.domain.app.list.presentation.AppListViewModel
 import com.absinthe.libchecker.domain.app.sync.AppListSyncCoordinator
-import com.absinthe.libchecker.domain.home.model.HomeToolbarTitleState
 import com.absinthe.libchecker.domain.home.presentation.HomeDestination
 import com.absinthe.libchecker.domain.home.presentation.HomeNavigationState
 import com.absinthe.libchecker.domain.home.presentation.HomeViewModel
 import com.absinthe.libchecker.domain.home.presentation.RecentVisitsViewModel
-import com.absinthe.libchecker.domain.home.ui.view.HomeToolbarTitle
 import com.absinthe.libchecker.domain.snapshot.backup.ui.SnapshotBackupBottomSheetDialogFragment
 import com.absinthe.libchecker.domain.statistics.reference.repository.LibReferenceSettingsRepository
 import com.absinthe.libchecker.ui.base.BaseActivity
 import com.absinthe.libchecker.ui.base.IAppBarContainer
 import com.absinthe.libchecker.ui.base.ListInsetsHost
 import com.absinthe.libchecker.ui.home.AppListHost
+import com.absinthe.libchecker.ui.home.HomeTopBarHost
+import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
 import com.absinthe.libchecker.ui.home.INavViewContainer
 import com.absinthe.libchecker.ui.home.RecentVisitItem
 import com.absinthe.libchecker.ui.home.StatisticsHost
@@ -60,18 +54,14 @@ import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.LCAppUtils
 import com.absinthe.libchecker.utils.Telemetry
 import com.absinthe.libchecker.utils.extensions.addBackStateHandler
-import com.absinthe.libchecker.utils.extensions.doOnMainThreadIdle
 import com.absinthe.libchecker.utils.extensions.isKeyboardShowing
 import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
 import com.absinthe.libchecker.view.app.FloatingNavigationBar
-import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.android.material.navigation.NavigationBarView
+import com.absinthe.libchecker.view.app.HomeNavigationHost
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -84,7 +74,8 @@ class MainActivity :
   StatisticsHost,
   INavViewContainer,
   ListInsetsHost,
-  IAppBarContainer {
+  IAppBarContainer,
+  HomeTopBarHost {
 
   private var pendingRestoreUri: Uri? = null
   private val fragmentLifecycleCallbacks =
@@ -121,7 +112,31 @@ class MainActivity :
   }
 
   private var previewDestination by mutableStateOf<HomeDestination?>(null)
-  private var statisticsIcon by mutableStateOf(R.drawable.ic_reference_list)
+  internal var statisticsIcon by mutableStateOf(R.drawable.ic_reference_list)
+    private set
+  private var loading by mutableStateOf(false)
+  internal var topBarPageConfig by mutableStateOf(HomeTopBarPageConfig())
+    private set
+  internal val isAppbarLifted: Boolean get() = appearance.appBar.isLifted
+  internal val isSearchExpanded: Boolean get() = topBarPageConfig.search?.let { it.visible && it.expanded } == true
+  internal val showsTopBarBack: Boolean get() = homeViewModel.navigation.value.subpage != null
+
+  override fun updateTopBarPage(config: HomeTopBarPageConfig) {
+    topBarPageConfig = config
+  }
+
+  override fun clearTopBarPage() {
+    topBarPageConfig = HomeTopBarPageConfig()
+  }
+
+  internal fun collapseTopBarSearch() {
+    val search = topBarPageConfig.search ?: return
+    if (!search.expanded) return
+    if (search.query.isNotEmpty()) {
+      search.onQueryChange("")
+    }
+    search.onExpandedChange(false)
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -204,16 +219,10 @@ class MainActivity :
 
   override fun onPause() {
     recentVisits.dismiss()
-    saveToolbarMenuState()
-    super.onPause()
-  }
-
-  private fun saveToolbarMenuState() {
-    if (!isBindingInitialized()) {
-      return
+    if (isBindingInitialized()) {
+      homeViewModel.saveSearch(isSearchExpanded)
     }
-    val searchItem = binding.toolbar.menu?.findItem(R.id.search)
-    homeViewModel.saveSearch(binding.toolbar.hasExpandedActionView() && searchItem?.isActionViewExpanded == true)
+    super.onPause()
   }
 
   override fun showNavigationView() = appearance.showNavigationView()
@@ -222,12 +231,12 @@ class MainActivity :
 
   override fun showProgressBar() {
     Timber.d("showProgressBar")
-    binding.progressHorizontal.show()
+    loading = true
   }
 
   override fun hideProgressBar() {
     Timber.d("hideProgressBar")
-    binding.progressHorizontal.hide()
+    loading = false
   }
 
   override fun scheduleAppbarLiftingStatus(isLifted: Boolean) = appearance.appBar.updateAppbarContentUnderlap(isLifted)
@@ -250,14 +259,14 @@ class MainActivity :
 
   override fun updateStatisticsIcon(treemap: Boolean) {
     statisticsIcon = if (treemap) R.drawable.ic_reference_treemap else R.drawable.ic_reference_list
-    (binding.navView as NavigationBarView).menu.findItem(R.id.navigation_classify).setIcon(statisticsIcon)
   }
 
   private fun selectPage(page: HomeDestination) {
     homeViewModel.select(page)
-    val navigation = binding.navView as NavigationBarView
-    navigation.menu.findItem(page.navigationItemId).isChecked = true
+    val navigation = binding.navView as HomeNavigationHost
+    navigation.reflectSelection(page.navigationItemId)
     previewDestination = null
+    appearance.appBar.resetScrollCollapse()
   }
 
   private fun tapPage(page: HomeDestination) {
@@ -268,45 +277,46 @@ class MainActivity :
   }
 
   private fun initView() {
-    val navView = binding.navView as NavigationBarView
+    val navView = binding.navView as HomeNavigationHost
     updateStatisticsIcon(referenceSettings.treemapEnabled)
-    setSupportActionBar(binding.toolbar)
-    binding.toolbar.isBackInvokedCallbackEnabled = false
 
     binding.apply {
       (container as ViewGroup).bringChildToFront(binding.appbar)
       pages = HomePagerController(this@MainActivity, viewpager, appearance, ::selectPage) { page ->
+        navView.reflectSelection(page.navigationItemId)
         previewDestination = page
       }
 
       navView.apply {
-        if (this is BottomNavigationView) {
+        if (this is FloatingBottomNavigationView) {
           appearance.attachBehavior(this)
         }
         requestLayout()
-        setOnItemSelectedListener {
-          HomeDestination.fromNavigationItemId(it.itemId)?.let { destination ->
-            tapPage(destination)
-            true
-          } ?: false
-        }
+        onSelect = { id -> HomeDestination.fromNavigationItemId(id)?.let(::tapPage) }
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
       }
     }
 
     recentVisits.bind(navView)
     navView.installHomeNavigation(appearanceSettings) {
-      if (appearance.navigation.compactPad) return@installHomeNavigation
       val state by homeViewModel.navigation.collectAsStateWithLifecycle()
+      val railState = appearance.navigation.glassRailState
+      if (railState != null) {
+        LaunchedEffect(railState, appearance.navigation.useFloatingItems) {
+          snapshotFlow { railState.progress }.collect { progress ->
+            appearance.navigation.updatePadContentReservedWidth(progress)
+          }
+        }
+      }
       HomeNavigation(
         destination = previewDestination ?: state.destination,
         backdrop = appearance.navigation.stockBackdrop,
         refract = appearance.navigation.useRefraction,
-        rail = navView !is BottomNavigationView,
+        rail = navView !is FloatingBottomNavigationView,
         floating = appearance.navigation.useFloatingItems,
         mini = (navView as? FloatingBottomNavigationView)?.mini == true,
         padSidebar = appearance.navigation.pad && appearance.navigation.useFloatingItems,
-        toggleSidebar = { appearance.navigation.showSidebar(false) },
+        glassRailState = railState,
         statisticsIcon = statisticsIcon,
         onSelect = ::tapPage,
         onRecent = { page ->
@@ -318,11 +328,11 @@ class MainActivity :
 
     onBackPressedDispatcher.addBackStateHandler(
       lifecycleOwner = this,
-      enabledState = { binding.toolbar.hasExpandedActionView() && !isKeyboardShowing() },
-      handler = { binding.toolbar.collapseActionView() }
+      enabledState = { isSearchExpanded && !isKeyboardShowing() },
+      handler = ::collapseTopBarSearch
     )
     appearance.bind(navView)
-    setupToolbarTitle()
+    setupTopBar()
     lifecycleScope.launch {
       repeatOnLifecycle(Lifecycle.State.STARTED) {
         appearanceSettings.appearanceValues.collectLatest { settings ->
@@ -347,73 +357,54 @@ class MainActivity :
     }
   }
 
-  private fun setupToolbarTitle() {
-    supportActionBar?.title = null
-    binding.toolbar.title = null
-    val title = LCAppUtils.buildAppTitle(this).toString().trimEnd()
-    val compactTitle = binding.navView is BottomNavigationView
-    val view = ComposeView(this).apply {
-      setLibCheckerContent(appearanceSettings) {
-        val navigation by homeViewModel.navigation.collectAsStateWithLifecycle()
-        val loading by appSync.toolbarLoading.collectAsStateWithLifecycle(initialValue = false)
-        val subpage = navigation.subpage
-        if (appearance.navigation.compactPad && subpage == null) {
-          PadTopNavigation(
-            previewDestination ?: navigation.destination,
-            toggleSidebar = { appearance.navigation.showSidebar(true) },
-            onSelect = ::tapPage,
-            onRecent = { page ->
-              binding.navView.doOnNextLayout {
-                recentVisits.showRecentVisits(it.findViewById(page.navigationItemId), page == HomeDestination.STATISTICS)
-              }
-              appearance.navigation.showSidebar(true)
-            }
-          )
-        } else {
-          HomeToolbarTitle(
-            HomeToolbarTitleState(subpage?.let { getString(it.title) } ?: title, subpage == null && loading),
-            showBuildLabel = subpage == null,
-            modifier = if (compactTitle) Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp) else Modifier,
-            large = compactTitle && subpage == null
-          )
-        }
+  private fun setupTopBar() {
+    val appTitle = LCAppUtils.buildAppTitle(this).toString().trimEnd()
+    val compactLayout = binding.navView is FloatingBottomNavigationView
+    binding.appbar.setLibCheckerContent(appearanceSettings) {
+      val navigation by homeViewModel.navigation.collectAsStateWithLifecycle()
+      val toolbarLoading by appSync.toolbarLoading.collectAsStateWithLifecycle(initialValue = false)
+      val subpage = navigation.subpage
+      val glassRailState = appearance.navigation.glassRailState
+      val useGlassSidebar = appearance.navigation.pad && appearance.navigation.useFloatingItems && glassRailState != null
+      val titleAlpha: () -> Float = if (useGlassSidebar && subpage == null) {
+        { glassRailState.progress }
+      } else {
+        { 1f }
       }
-    }
-    if (compactTitle) {
-      binding.appbar.addView(
-        view,
-        AppBarLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-      )
-      val toolbar = binding.toolbar
-      view.doOnAttach {
-        val observer = toolbar.viewTreeObserver
-        val searchLayout = ViewTreeObserver.OnGlobalLayoutListener {
-          view.isVisible = !toolbar.hasExpandedActionView()
-        }
-        observer.addOnGlobalLayoutListener(searchLayout)
-        view.doOnDetach {
-          if (observer.isAlive) observer.removeOnGlobalLayoutListener(searchLayout)
-        }
+      val centerObstructionStart = if (useGlassSidebar && !glassRailState.expanded && glassRailState.collapsedWidth > 0.dp) {
+        glassRailState.collapsedStart
+      } else {
+        Dp.Unspecified
       }
-    } else {
-      binding.toolbar.addView(
-        view,
-        Toolbar.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
-          gravity = if (appearance.navigation.pad) Gravity.CENTER else Gravity.START or Gravity.CENTER_VERTICAL
-        }
+      HomeTopBar(
+        title = subpage?.let { getString(it.title) } ?: appTitle,
+        showBuildLabel = subpage == null,
+        toolbarLoading = subpage == null && toolbarLoading,
+        progressLoading = loading,
+        showBack = subpage != null,
+        expandable = compactLayout && subpage == null,
+        blurActive = appearance.appBar.blurActive,
+        isLifted = appearance.appBar.isLifted,
+        backdrop = appearance.navigation.stockBackdrop,
+        titleAlpha = titleAlpha,
+        centerObstructionStart = centerObstructionStart,
+        topAppBarState = appearance.appBar.topAppBarState,
+        pageConfig = if (subpage == null) topBarPageConfig else HomeTopBarPageConfig(),
+        onNavigateUp = { onBackPressedDispatcher.onBackPressed() }
       )
     }
   }
 
   private fun renderNavigation(state: HomeNavigationState) {
-    val bottomNav = binding.navView as? BottomNavigationView
+    val bottomNav = binding.navView as? FloatingBottomNavigationView
     if (bottomNav != null) {
       val show = state.showBottomNavigation
       if (show && !bottomNav.isVisible) appearance.revealNavigation()
       bottomNav.isVisible = show
     }
-    supportActionBar?.setDisplayHomeAsUpEnabled(state.subpage != null)
-    binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+    if (state.destination == HomeDestination.SETTINGS) {
+      clearTopBarPage()
+    }
   }
 
   override fun onResume() {
@@ -458,11 +449,6 @@ class MainActivity :
       }.launchIn(lifecycleScope)
 
       initializeIfNeeded()
-      initProgress.map { it != null }.distinctUntilChanged().onEach { initializing ->
-        doOnMainThreadIdle {
-          if (initializing) hideNavigationView() else showNavigationView()
-        }
-      }.launchIn(lifecycleScope)
     }
   }
 }

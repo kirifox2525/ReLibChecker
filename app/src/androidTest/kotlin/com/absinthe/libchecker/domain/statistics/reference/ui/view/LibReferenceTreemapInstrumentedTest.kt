@@ -37,7 +37,7 @@ import com.absinthe.libchecker.domain.statistics.reference.ui.LibReferenceFragme
 import com.absinthe.libchecker.domain.statistics.reference.ui.LibReferenceMenuBSDFragment
 import com.absinthe.libchecker.ui.app.BottomSheetRecyclerView
 import com.absinthe.libchecker.ui.base.ThemeTransitionController
-import com.google.android.material.navigation.NavigationBarView
+import com.absinthe.libchecker.view.app.HomeNavigationHost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -454,7 +454,7 @@ class LibReferenceTreemapInstrumentedTest {
     for (treemap in listOf(true, false)) {
       ActivityScenario.launch(MainActivity::class.java).use { scenario ->
         scenario.onActivity { activity ->
-          activity.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_classify
+          activity.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_classify
           activity.supportFragmentManager.executePendingTransactions()
         }
         val deadline = SystemClock.uptimeMillis() + 30_000
@@ -469,7 +469,7 @@ class LibReferenceTreemapInstrumentedTest {
         assertTrue("Reference page did not settle", ready)
         scenario.onActivity { activity ->
           val fragment = checkNotNull(findReference(activity.supportFragmentManager))
-          fragment.onMenuItemSelected(PopupMenu(activity, fragment.requireView()).menu.add(0, R.id.filter, 0, ""))
+          activity.topBarPageConfig.actions.first { it.id == R.id.filter }.onClick()
           activity.supportFragmentManager.executePendingTransactions()
           val menu = activity.supportFragmentManager.findFragmentByTag(AdvancedMenuBSDFragment::class.java.name) as LibReferenceMenuBSDFragment
           val button = menu.root.findViewById<View>(R.id.lib_reference_display_mode)
@@ -479,7 +479,7 @@ class LibReferenceTreemapInstrumentedTest {
         }
       }
       ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-        scenario.onActivity { it.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_classify }
+        scenario.onActivity { it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_classify }
         val deadline = SystemClock.uptimeMillis() + 30_000
         var ready = false
         while (!ready && SystemClock.uptimeMillis() < deadline) {
@@ -505,7 +505,7 @@ class LibReferenceTreemapInstrumentedTest {
       return null
     }
     ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-      scenario.onActivity { it.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_classify }
+      scenario.onActivity { it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_classify }
       fun awaitReady(check: (LibReferenceFragment) -> Boolean) {
         val deadline = SystemClock.uptimeMillis() + 30_000
         while (SystemClock.uptimeMillis() < deadline) {
@@ -521,7 +521,7 @@ class LibReferenceTreemapInstrumentedTest {
       awaitReady { it.binding.vfContainer.displayedChild != 0 }
       scenario.onActivity { activity ->
         val fragment = checkNotNull(findReference(activity.supportFragmentManager))
-        fragment.onMenuItemSelected(PopupMenu(activity, fragment.requireView()).menu.add(0, R.id.filter, 0, ""))
+        activity.topBarPageConfig.actions.first { it.id == R.id.filter }.onClick()
         activity.supportFragmentManager.executePendingTransactions()
         val menu = activity.supportFragmentManager.findFragmentByTag(AdvancedMenuBSDFragment::class.java.name) as LibReferenceMenuBSDFragment
         val button = menu.root.findViewById<View>(R.id.lib_reference_display_mode)
@@ -538,7 +538,7 @@ class LibReferenceTreemapInstrumentedTest {
       try {
         for (mode in listOf(AppCompatDelegate.MODE_NIGHT_YES, AppCompatDelegate.MODE_NIGHT_NO)) {
           scenario.onActivity { activity ->
-            activity.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_settings
+            activity.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_settings
           }
           InstrumentationRegistry.getInstrumentation().waitForIdleSync()
           scenario.onActivity { activity -> ThemeTransitionController.applyNightMode(activity, mode) }
@@ -554,7 +554,7 @@ class LibReferenceTreemapInstrumentedTest {
           assertTrue("Theme change did not settle", applied)
           InstrumentationRegistry.getInstrumentation().waitForIdleSync()
           scenario.onActivity { activity ->
-            activity.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_classify
+            activity.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_classify
           }
           awaitReady { it.binding.treemap.isShown && it.binding.treemap.height > 0 }
         }
@@ -592,13 +592,13 @@ class LibReferenceTreemapInstrumentedTest {
     lateinit var fragment: LibReferenceFragment
     fun toggle(toTreemap: Boolean) {
       instrumentation.runOnMainSync {
-        fragment.onMenuItemSelected(PopupMenu(activity, fragment.requireView()).menu.add(0, R.id.filter, 0, ""))
+        activity.topBarPageConfig.actions.first { it.id == R.id.filter }.onClick()
         activity.supportFragmentManager.executePendingTransactions()
         val menu = activity.supportFragmentManager.findFragmentByTag(AdvancedMenuBSDFragment::class.java.name) as LibReferenceMenuBSDFragment
         val button = menu.root.findViewById<View>(R.id.lib_reference_display_mode)
         val action = activity.getString(if (toTreemap) R.string.lib_reference_switch_to_treemap else R.string.lib_reference_switch_to_list)
         if (button.contentDescription == action) button.performClick()
-        val actual = activity.findViewById<NavigationBarView>(R.id.nav_view).menu.findItem(R.id.navigation_classify).icon!!.toBitmap(24, 24)
+        val actual = activity.getDrawable(activity.statisticsIcon)!!.toBitmap(24, 24)
         val expected = activity.getDrawable(if (toTreemap) R.drawable.ic_reference_treemap else R.drawable.ic_reference_list)!!.toBitmap(24, 24)
         for (y in 0 until 24) {
           for (x in 0 until 24) {
@@ -611,7 +611,7 @@ class LibReferenceTreemapInstrumentedTest {
     }
     try {
       instrumentation.runOnMainSync {
-        activity.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_classify
+        activity.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_classify
       }
       awaitState {
         val found = findReference(activity.supportFragmentManager)
@@ -653,11 +653,11 @@ class LibReferenceTreemapInstrumentedTest {
       }
       instrumentation.runOnMainSync {
         fragment.binding.treemap.addOnLayoutChangeListener(sizeListener)
-        activity.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_settings
+        activity.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_settings
       }
       instrumentation.waitForIdleSync()
       instrumentation.runOnMainSync {
-        activity.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_classify
+        activity.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_classify
       }
       instrumentation.waitForIdleSync()
       awaitState { fragment.binding.treemap.isShown }
@@ -710,13 +710,13 @@ class LibReferenceTreemapInstrumentedTest {
         val nav = activity.findViewById<View>(R.id.nav_view)
         nav.getLocationOnScreen(chromeLocation)
         if (nav.width > nav.height) assertTrue("Tree ends above navigation", treeLocation[1] + tree.height <= chromeLocation[1])
-        val item = activity.findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar).menu.findItem(R.id.search)
-        (item.actionView as com.absinthe.libchecker.ui.base.ListSearchView).edit("libchecker-no-such-reference-917263")
+        val search = requireNotNull(activity.topBarPageConfig.search)
+        search.onExpandedChange(true)
+        search.onQueryChange("libchecker-no-such-reference-917263")
       }
       awaitState { fragment.binding.treemapEmpty.isShown }
       instrumentation.runOnMainSync {
-        val item = activity.findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar).menu.findItem(R.id.search)
-        (item.actionView as com.absinthe.libchecker.ui.base.ListSearchView).edit("")
+        requireNotNull(activity.topBarPageConfig.search).onQueryChange("")
       }
       awaitState { fragment.binding.treemap.isShown && !fragment.binding.treemapEmpty.isShown }
       // Search intentionally resets the data set. Verify position retention on a pure mode switch.

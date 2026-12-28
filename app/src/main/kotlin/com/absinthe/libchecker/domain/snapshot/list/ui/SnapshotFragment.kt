@@ -14,9 +14,6 @@ import android.text.style.ClickableSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -58,6 +55,7 @@ import com.absinthe.libchecker.services.ShootService
 import com.absinthe.libchecker.ui.base.BaseActivity
 import com.absinthe.libchecker.ui.base.BaseAlertDialogBuilder
 import com.absinthe.libchecker.ui.base.BaseListControllerFragment
+import com.absinthe.libchecker.ui.home.HomeTopBarAction
 import com.absinthe.libchecker.ui.home.INavViewContainer
 import com.absinthe.libchecker.utils.OsUtils
 import com.absinthe.libchecker.utils.Telemetry
@@ -100,8 +98,7 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
   private var renderer: SnapshotListRenderer? = null
 
   private lateinit var requestPermissionLauncher: ActivityResultLauncher<String>
-  private var saveItem: MenuItem? = null
-  private var advancedItem: MenuItem? = null
+  private var actionsVisible = false
   private val advancedMenuTag = SnapshotMenuBSDFragment::class.java.name
 
   override fun init() {
@@ -246,7 +243,7 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     val listRenderer = SnapshotListRenderer(adapter, scope, ::renderDashboard) { rows ->
       emptyView.text.setText(if (viewModel.uiState.value.timestamp == 0L) R.string.snapshot_no_snapshot else R.string.snapshot_empty_list_title)
       renderControls(viewModel.uiState.value)
-      searchDelegate.onSearchResultsApplied(rows.renderState.highlightText, rows.items.isEmpty())
+      onSearchResultsApplied(rows.renderState.highlightText, rows.items.isEmpty())
       scope.launch {
         delay(250)
         if (isResumed && !binding.list.canScrollVertically(-1)) {
@@ -317,8 +314,7 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     binding.list.itemAnimator = null
     renderer = null
     isListReady = false
-    saveItem = null
-    advancedItem = null
+    actionsVisible = false
     super.onDestroyView()
   }
 
@@ -327,71 +323,84 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     binding.list.layoutManager = createListScreenLayoutManager(newConfig)
   }
 
-  override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-    menuInflater.inflate(R.menu.snapshot_menu, menu)
-    saveItem = menu.findItem(R.id.save)
-    advancedItem = menu.findItem(R.id.advanced)
-    bindSearch(menu, viewModel.uiState.value.query)
-    renderControls(viewModel.uiState.value)
-  }
+  override val retainedSearchQuery: String
+    get() = viewModel.uiState.value.query
 
-  override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-    val context = (this.context as? BaseActivity<*>) ?: return false
-    if (menuItem.itemId == R.id.save) {
-      if (!isListReady || viewModel.uiState.value.busy) {
-        return false
-      }
-      val previous = viewModel.uiState.value.dropTarget
-      fun computeNewSnapshot(dropPrevious: Boolean = false) {
-        (context as INavViewContainer).showNavigationView()
-        ShootService.request(context, previous.takeIf { dropPrevious })
+  override fun buildTopBarActions(): List<HomeTopBarAction> = listOf(
+    HomeTopBarAction(
+      id = R.id.save,
+      iconRes = R.drawable.ic_outline_save,
+      contentDescriptionRes = R.string.snapshot_btn_save_current,
+      testTag = "home_action_save",
+      visible = actionsVisible,
+      onClick = ::onSaveSnapshotClick
+    ),
+    HomeTopBarAction(
+      id = R.id.advanced,
+      iconRes = R.drawable.ic_menu,
+      contentDescriptionRes = R.string.advanced_menu,
+      testTag = "home_action_advanced",
+      visible = actionsVisible,
+      onClick = ::onAdvancedSnapshotClick
+    )
+  )
 
-        if (OsUtils.atLeastT()) {
-          if (ContextCompat.checkSelfPermission(
-              context,
-              Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-          ) {
-            if (!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
-              requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+  private fun onSaveSnapshotClick() {
+    val context = (this.context as? BaseActivity<*>) ?: return
+    if (!isListReady || viewModel.uiState.value.busy) {
+      return
+    }
+    val previous = viewModel.uiState.value.dropTarget
+    fun computeNewSnapshot(dropPrevious: Boolean = false) {
+      (context as INavViewContainer).showNavigationView()
+      ShootService.request(context, previous.takeIf { dropPrevious })
+
+      if (OsUtils.atLeastT()) {
+        if (ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+          ) != PackageManager.PERMISSION_GRANTED
+        ) {
+          if (!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
           }
         }
-
-        Telemetry.recordEvent(
-          Constants.Event.SNAPSHOT_CLICK,
-          mapOf("Action" to "Click to Save")
-        )
       }
 
-      when (val plan = viewModel.buildSnapshotCapturePlan()) {
-        is SnapshotCapturePlan.Capture -> computeNewSnapshot(plan.dropPrevious)
-
-        is SnapshotCapturePlan.ConfirmKeepPrevious -> {
-          BaseAlertDialogBuilder(context)
-            .setTitle(R.string.dialog_title_keep_previous_snapshot)
-            .setMessage(buildSnapshotSchemeDialogContent(context, plan.bridgeUri))
-            .setPositiveButton(R.string.btn_keep) { _, _ ->
-              computeNewSnapshot(false)
-            }
-            .setNegativeButton(R.string.btn_drop) { _, _ ->
-              computeNewSnapshot(true)
-            }
-            .setNeutralButton(android.R.string.cancel, null)
-            .show()
-            .findViewById<TextView>(android.R.id.message)
-            ?.movementMethod = LinkMovementMethod.getInstance()
-        }
-
-        SnapshotCapturePlan.NoAction -> Unit
-      }
-    } else if (menuItem.itemId == R.id.advanced) {
-      val manager = parentFragmentManager
-      if (isListReady && !viewModel.uiState.value.busy && !manager.isStateSaved && manager.findFragmentByTag(advancedMenuTag) == null) {
-        SnapshotMenuBSDFragment().show(manager, advancedMenuTag)
-      }
+      Telemetry.recordEvent(
+        Constants.Event.SNAPSHOT_CLICK,
+        mapOf("Action" to "Click to Save")
+      )
     }
-    return true
+
+    when (val plan = viewModel.buildSnapshotCapturePlan()) {
+      is SnapshotCapturePlan.Capture -> computeNewSnapshot(plan.dropPrevious)
+
+      is SnapshotCapturePlan.ConfirmKeepPrevious -> {
+        BaseAlertDialogBuilder(context)
+          .setTitle(R.string.dialog_title_keep_previous_snapshot)
+          .setMessage(buildSnapshotSchemeDialogContent(context, plan.bridgeUri))
+          .setPositiveButton(R.string.btn_keep) { _, _ ->
+            computeNewSnapshot(false)
+          }
+          .setNegativeButton(R.string.btn_drop) { _, _ ->
+            computeNewSnapshot(true)
+          }
+          .setNeutralButton(android.R.string.cancel, null)
+          .show()
+          .findViewById<TextView>(android.R.id.message)
+          ?.movementMethod = LinkMovementMethod.getInstance()
+      }
+
+      SnapshotCapturePlan.NoAction -> Unit
+    }
+  }
+
+  private fun onAdvancedSnapshotClick() {
+    val manager = parentFragmentManager
+    if (isListReady && !viewModel.uiState.value.busy && !manager.isStateSaved && manager.findFragmentByTag(advancedMenuTag) == null) {
+      SnapshotMenuBSDFragment().show(manager, advancedMenuTag)
+    }
   }
 
   private fun buildSnapshotSchemeDialogContent(context: Context, scheme: String): CharSequence {
@@ -458,9 +467,9 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     val child = resolveSnapshotDisplayedChild(isListReady, state.busy)
     val enabled = child == VF_LIST
     allowRefreshing = enabled
-    saveItem?.isVisible = enabled
-    advancedItem?.isVisible = enabled
-    searchDelegate.setVisible(enabled)
+    actionsVisible = enabled
+    setSearchVisible(enabled)
+    publishTopBar()
     if (!enabled) binding.loading.setProgress(state.progress, state.progress > 1)
     if (binding.vfContainer.displayedChild == child) return
     if (enabled) binding.list.scrollToPosition(0)

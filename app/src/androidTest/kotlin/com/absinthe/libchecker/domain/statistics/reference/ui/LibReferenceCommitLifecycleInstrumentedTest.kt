@@ -19,7 +19,7 @@ import com.absinthe.libchecker.domain.statistics.reference.presentation.LibRefer
 import com.absinthe.libchecker.domain.statistics.reference.presentation.LibReferenceViewModel
 import com.absinthe.libchecker.domain.statistics.reference.ui.adapter.LibReferenceAdapter
 import com.absinthe.libchecker.domain.statistics.reference.usecase.ComputeLibReferenceUseCase
-import com.google.android.material.navigation.NavigationBarView
+import com.absinthe.libchecker.view.app.HomeNavigationHost
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineStart
@@ -46,7 +46,7 @@ class LibReferenceCommitLifecycleInstrumentedTest {
   fun tabChangeSkipsSnapshotWhoseViewWasDestroyed() {
     ActivityScenario.launch(MainActivity::class.java).use { scenario ->
       scenario.onActivity {
-        it.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_snapshot
+        it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_snapshot
       }
       val deadline = SystemClock.uptimeMillis() + 30_000
       var ready = false
@@ -190,7 +190,7 @@ class LibReferenceCommitLifecycleInstrumentedTest {
     val updatedReferences = listOf(reference("new"))
     ActivityScenario.launch(MainActivity::class.java).use { scenario ->
       scenario.onActivity {
-        it.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_classify
+        it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_classify
         it.supportFragmentManager.executePendingTransactions()
       }
       val deadline = SystemClock.uptimeMillis() + 30_000

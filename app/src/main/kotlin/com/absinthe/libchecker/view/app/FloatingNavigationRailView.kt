@@ -4,12 +4,11 @@ import android.content.Context
 import android.util.AttributeSet
 import android.view.MotionEvent
 import androidx.compose.ui.platform.ComposeView
-import com.google.android.material.navigationrail.NavigationRailView
 
 class FloatingNavigationRailView @JvmOverloads constructor(
   context: Context,
   attrs: AttributeSet? = null
-) : NavigationRailView(context, attrs),
+) : HomeNavigationHost(context, attrs, vertical = true),
   FloatingNavigationBar {
   private val drag = NavigationDragController(this, vertical = true)
   internal var sidebar = false

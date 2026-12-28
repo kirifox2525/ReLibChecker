@@ -31,8 +31,8 @@ import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepo
 import com.absinthe.libchecker.utils.extensions.addBackStateHandler
 import com.absinthe.libchecker.utils.extensions.isKeyboardShowing
 import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
+import com.absinthe.libchecker.view.app.HomeNavigationHost
 import com.absinthe.libchecker.view.app.InvalidatingHideBottomViewOnScrollBehavior
-import com.google.android.material.navigation.NavigationBarView
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
@@ -85,7 +85,6 @@ class HomeImeNavigationInstrumentedTest {
         scenario.onActivity { activity ->
           nav = FloatingBottomNavigationView(activity).apply {
             layoutDirection = direction
-            inflateMenu(R.menu.bottom_nav_menu)
             isFloating = true
             setFloatingProgress(1f)
           }
@@ -157,19 +156,8 @@ class HomeImeNavigationInstrumentedTest {
   }
 
   private fun tapSearch(activity: MainActivity) {
-    val toolbar = activity.findViewById<Toolbar>(R.id.toolbar)
-    val search = toolbar.findViewById<View>(R.id.search)
-    val bounds = Rect().also(search::getDrawingRect)
-    toolbar.offsetDescendantRectToMyCoords(search, bounds)
-    val time = SystemClock.uptimeMillis()
-    for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-      val event = MotionEvent.obtain(time, time, action, bounds.exactCenterX(), bounds.exactCenterY(), 0)
-      try {
-        assertTrue(toolbar.dispatchTouchEvent(event))
-      } finally {
-        event.recycle()
-      }
-    }
+    val search = requireNotNull(activity.topBarPageConfig.search)
+    search.onExpandedChange(true)
   }
 
   @Test
@@ -193,7 +181,7 @@ class HomeImeNavigationInstrumentedTest {
           it.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT &&
             it.findViewById<View>(R.id.nav_view) is FloatingBottomNavigationView
         }
-        scenario.onActivity { it.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId = R.id.navigation_app_list }
+        scenario.onActivity { it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_app_list }
         fun findList(view: View): RecyclerView? {
           if (view is RecyclerView && view.id == android.R.id.list && view.getGlobalVisibleRect(android.graphics.Rect())) return view
           if (view is ViewGroup) for (index in 0 until view.childCount) findList(view.getChildAt(index))?.let { return it }
@@ -201,8 +189,8 @@ class HomeImeNavigationInstrumentedTest {
         }
         for ((source, target) in listOf(R.id.navigation_app_list to R.id.navigation_snapshot, R.id.navigation_snapshot to R.id.navigation_app_list)) {
           awaitState("Search unavailable") {
-            it.findViewById<NavigationBarView>(R.id.nav_view).selectedItemId == source &&
-              it.findViewById<Toolbar>(R.id.toolbar).menu.findItem(R.id.search)?.isVisible == true &&
+            it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId == source &&
+              it.topBarPageConfig.search?.visible == true &&
               findList(it.window.decorView) != null
           }
           SystemClock.sleep(600)
@@ -251,7 +239,7 @@ class HomeImeNavigationInstrumentedTest {
             assertTrue("Mini navigation is materially narrower", nav.width < normalWidth * 0.8)
             assertTrue("Mini navigation is shorter", nav.height < normalHeight)
             assertTrue("Keep a 48dp touch target", nav.height >= 48 * density - 1)
-            assertEquals(4, nav.menu.size())
+            assertEquals(4, nav.destinations.size)
             val position = IntArray(2)
             nav.getLocationOnScreen(position)
             assertTrue("Search keyboard is visible", it.isKeyboardShowing())
@@ -313,7 +301,7 @@ class HomeImeNavigationInstrumentedTest {
         awaitState("Landscape navigation unavailable") {
           it.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
             it.findViewById<View>(R.id.nav_view) !is FloatingBottomNavigationView &&
-            it.findViewById<Toolbar>(R.id.toolbar).menu.findItem(R.id.search)?.isVisible == true
+            it.topBarPageConfig.search?.visible == true
         }
         scenario.onActivity { tapSearch(it) }
         awaitState("Landscape keyboard did not open") {

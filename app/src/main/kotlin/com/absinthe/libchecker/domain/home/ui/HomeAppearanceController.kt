@@ -8,9 +8,9 @@ import com.absinthe.libchecker.domain.settings.repository.AppearanceSettings
 import com.absinthe.libchecker.domain.settings.repository.NavigationEffect
 import com.absinthe.libchecker.utils.OsUtils
 import com.absinthe.libchecker.view.app.BlurCoordinatorLayout
+import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
+import com.absinthe.libchecker.view.app.HomeNavigationHost
 import com.absinthe.libchecker.view.app.InvalidatingHideBottomViewOnScrollBehavior
-import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.android.material.navigation.NavigationBarView
 
 internal class HomeAppearanceController(private val binding: ActivityMainBinding, initial: AppearanceSettings) {
   private var effect = initial.navigationEffect
@@ -31,19 +31,19 @@ internal class HomeAppearanceController(private val binding: ActivityMainBinding
     updateUnderlap = { appBar.updateAppbarContentUnderlap() }
   )
 
-  fun attachBehavior(view: BottomNavigationView) {
+  fun attachBehavior(view: FloatingBottomNavigationView) {
     (view.layoutParams as CoordinatorLayout.LayoutParams).behavior = navViewBehavior
   }
 
   fun revealNavigation() {
-    (binding.navView as? BottomNavigationView)?.let { navViewBehavior.slideUp(it, false) }
+    (binding.navView as? FloatingBottomNavigationView)?.let { navViewBehavior.slideUp(it, false) }
   }
 
   fun invalidateBackdrop() {
     blurContainer?.invalidate()
   }
 
-  fun bind(navView: NavigationBarView) {
+  fun bind(navView: HomeNavigationHost) {
     // Apply floating nav bar config before blur design replaces the background with transparency.
     navigation.initFloatingNavBar(navView)
     imeController = HomeImeAnimationController(
@@ -59,7 +59,7 @@ internal class HomeAppearanceController(private val binding: ActivityMainBinding
   }
 
   private fun applyNavigationEffect() {
-    if (!OsUtils.atLeastT() || binding.navView !is BottomNavigationView) return
+    if (!OsUtils.atLeastT() || binding.navView !is FloatingBottomNavigationView) return
     val container = blurContainer ?: return
     container.setNavigationEffect(effect?.let { it != NavigationEffect.OFF }, effect == NavigationEffect.GLASS)
     navigation.updateBackdrop()
@@ -88,12 +88,12 @@ internal class HomeAppearanceController(private val binding: ActivityMainBinding
 
   fun showNavigationView() {
     if (imeController?.miniActive == true) return
-    (binding.navView as? BottomNavigationView)?.let { navViewBehavior.slideUp(it) }
+    (binding.navView as? FloatingBottomNavigationView)?.let { navViewBehavior.slideUp(it) }
   }
 
   fun hideNavigationView() {
     if (imeController?.miniActive == true) return
-    (binding.navView as? BottomNavigationView)?.let { navViewBehavior.slideDown(it) }
+    (binding.navView as? FloatingBottomNavigationView)?.let { navViewBehavior.slideDown(it) }
   }
 
   fun setBlurDesignEnabled(enabled: Boolean) {

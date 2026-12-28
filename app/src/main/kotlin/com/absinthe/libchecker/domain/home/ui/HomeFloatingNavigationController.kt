@@ -1,7 +1,6 @@
 package com.absinthe.libchecker.domain.home.ui
 
 import android.animation.ValueAnimator
-import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.getValue
@@ -11,7 +10,6 @@ import androidx.core.animation.addListener
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
-import androidx.core.view.doOnNextLayout
 import androidx.core.view.updatePadding
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.absinthe.libchecker.R
@@ -20,12 +18,11 @@ import com.absinthe.libchecker.view.app.BlurCoordinatorLayout
 import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
 import com.absinthe.libchecker.view.app.FloatingNavigationBar
 import com.absinthe.libchecker.view.app.FloatingNavigationRailView
-import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.android.material.motion.MotionUtils
-import com.google.android.material.navigation.NavigationBarView
-import com.google.android.material.navigationrail.NavigationRailView
+import com.absinthe.libchecker.view.app.HomeNavigationHost
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
 
 internal class HomeFloatingNavigationController(
   private val binding: ActivityMainBinding,
@@ -36,17 +33,15 @@ internal class HomeFloatingNavigationController(
 ) {
   private val blurContainer get() = backdrop()
   private val resources get() = binding.root.resources
-  private var originalNavBackground: Drawable? = null
   var stockBackdrop by mutableStateOf<Backdrop?>(null)
     private set
   var useRefraction by mutableStateOf(false)
     private set
 
   fun updateBackdrop() {
-    val navView = binding.navView as NavigationBarView
+    val navView = binding.navView as HomeNavigationHost
     stockBackdrop = blurContainer?.floatingNavigationBackdrop.takeIf { isNavigationBackgroundManagedByBlur(navView) }
     useRefraction = blurContainer?.navigationGlassRequested == true
-    reconcileNavigationBackground(navView)
   }
   private var floatingNavBarAnimator: ValueAnimator? = null
   private var floatingNavProgress: Float = 0f
@@ -57,18 +52,26 @@ internal class HomeFloatingNavigationController(
     private set
 
   val pad = binding.navView is FloatingNavigationRailView && resources.configuration.smallestScreenWidthDp >= 600
-  var sidebarExpanded by mutableStateOf(false)
-    private set
+  val glassRailState = if (pad) GlassNavigationRailState(initialExpanded = false) else null
+  val sidebarExpanded get() = glassRailState?.expanded == true
   val compactPad get() = pad && useFloatingItems && !sidebarExpanded
 
   fun showSidebar(expanded: Boolean) {
-    if (!pad || expanded == sidebarExpanded) return
-    sidebarExpanded = expanded
-    val rail = binding.navView as FloatingNavigationRailView
-    if (rail.isAttachedToWindow) applyFloatingNavProgress(rail, floatingNavProgress)
+    val state = glassRailState ?: return
+    if (state.expanded == expanded) return
+    state.expanded = expanded
+    updatePadContentReservedWidth(if (expanded) 1f else 0f)
   }
 
-  private var originalLabelVisibilityMode: Int = NavigationBarView.LABEL_VISIBILITY_AUTO
+  fun updatePadContentReservedWidth(progress: Float) {
+    if (!pad || !useFloatingItems) return
+    val density = resources.displayMetrics.density
+    val expandedStart = ((GlassNavigationRailDefaults.Margin.value + GlassNavigationRailDefaults.ExpandedWidth.value) * density * progress).roundToInt()
+    val container = blurContainer ?: binding.container
+    if (container.paddingStart != expandedStart) {
+      container.setPaddingRelative(expandedStart, container.paddingTop, container.paddingEnd, container.paddingBottom)
+    }
+  }
 
   fun dispose() {
     floatingNavBarAnimator?.cancel()
@@ -80,28 +83,17 @@ internal class HomeFloatingNavigationController(
 
   fun setFloatingNavBarEnabled(enabled: Boolean) {
     floatingNavEnabled = enabled
-    val navView = binding.navView as? NavigationBarView ?: return
+    val navView = binding.navView as? HomeNavigationHost ?: return
     (navView as? FloatingNavigationBar)?.isFloating = enabled
     val targetProgress = if (enabled) 1f else 0f
     if (floatingNavProgress == targetProgress && floatingNavBarAnimator == null) return
 
     floatingNavBarAnimator?.cancel()
     val startProgress = floatingNavProgress
-    val duration = MotionUtils.resolveThemeDuration(
-      binding.root.context,
-      com.google.android.material.R.attr.motionDurationLong2,
-      500
-    ).toLong()
-    val interpolator = MotionUtils.resolveThemeInterpolator(
-      binding.root.context,
-      com.google.android.material.R.attr.motionEasingEmphasizedInterpolator,
-      FastOutSlowInInterpolator()
-    )
-
     var cancelled = false
     floatingNavBarAnimator = ValueAnimator.ofFloat(startProgress, targetProgress).apply {
-      this.duration = duration
-      this.interpolator = interpolator
+      duration = 500L
+      interpolator = FastOutSlowInInterpolator()
       addUpdateListener { animator ->
         val progress = animator.animatedValue as Float
         applyFloatingNavProgress(navView, progress)
@@ -110,7 +102,6 @@ internal class HomeFloatingNavigationController(
         onEnd = {
           if (!cancelled) {
             floatingNavBarAnimator = null
-            reconcileNavigationBackground(navView)
             navView.doOnLayout { updateUnderlap() }
           }
         },
@@ -123,20 +114,13 @@ internal class HomeFloatingNavigationController(
     }
   }
 
-  private fun isNavigationBackgroundManagedByBlur(navView: NavigationBarView): Boolean = navView is BottomNavigationView && blurContainer?.navigationBlurEnabled == true
+  private fun isNavigationBackgroundManagedByBlur(navView: HomeNavigationHost): Boolean = navView is FloatingBottomNavigationView && blurContainer?.navigationBlurEnabled == true
 
-  private fun reconcileNavigationBackground(navView: NavigationBarView) {
-    val background = originalNavBackground.takeIf { navView is BottomNavigationView && !useFloatingItems && stockBackdrop == null }
-    if (navView.background !== background) navView.background = background
-  }
-
-  fun initFloatingNavBar(navView: NavigationBarView) {
+  fun initFloatingNavBar(navView: HomeNavigationHost) {
     when (navView) {
-      is BottomNavigationView -> fixBottomNavigationViewInsets(navView)
-      is NavigationRailView -> fixNavigationRailInsets(navView)
+      is FloatingBottomNavigationView -> fixBottomNavigationViewInsets(navView)
+      is FloatingNavigationRailView -> fixNavigationRailInsets(navView)
     }
-    originalLabelVisibilityMode = navView.labelVisibilityMode
-    originalNavBackground = navView.background
     navView.elevation = 0f
     navView.bringToFront()
     (navView as? FloatingNavigationBar)?.isFloating = floatingNavEnabled
@@ -146,48 +130,29 @@ internal class HomeFloatingNavigationController(
         if (right - left != oldRight - oldLeft) navView.updateFloatingMargins(floatingNavProgress)
       }
     }
-    if (floatingNavEnabled && !navView.isLaidOut && !pad) {
-      applyFloatingNavProgress(navView, 0f)
-      navView.doOnLayout {
-        navView.post {
-          navView.doOnNextLayout { applyFloatingNavProgress(navView, targetProgress) }
-        }
-      }
-    } else {
-      applyFloatingNavProgress(navView, targetProgress)
-      if (navView !is BottomNavigationView) {
-        navView.doOnLayout { applyFloatingNavProgress(navView, targetProgress) }
-      }
+    applyFloatingNavProgress(navView, targetProgress)
+    if (navView is FloatingNavigationRailView) {
+      navView.doOnLayout { applyFloatingNavProgress(navView, targetProgress) }
     }
   }
 
-  private fun applyFloatingNavProgress(view: NavigationBarView, progress: Float) {
+  private fun applyFloatingNavProgress(view: HomeNavigationHost, progress: Float) {
     floatingNavProgress = progress
     useFloatingItems = progress > 0.5f
-    reconcileNavigationBackground(view)
     if (pad && view is FloatingNavigationRailView) {
       view.sidebar = useFloatingItems
-      view.visibility = if (compactPad) View.INVISIBLE else View.VISIBLE
+      view.visibility = View.VISIBLE
       if (useFloatingItems) {
-        layoutPadSidebar(view)
+        layoutPadGlassOverlay(view)
         return
       }
     }
     (view as? FloatingNavigationBar)?.setFloatingProgress(progress)
-    val targetLabelVisibility = if (useFloatingItems) {
-      NavigationBarView.LABEL_VISIBILITY_UNLABELED
-    } else {
-      originalLabelVisibilityMode
-    }
-    if (view.labelVisibilityMode != targetLabelVisibility) {
-      view.labelVisibilityMode = targetLabelVisibility
-    }
-
     val maxHorizontalMargin = resources.getDimensionPixelSize(R.dimen.floating_nav_bar_margin_horizontal)
     val density = resources.displayMetrics.density
     val lp = view.layoutParams as? ViewGroup.MarginLayoutParams
 
-    if (view is BottomNavigationView) {
+    if (view is FloatingBottomNavigationView) {
       ViewCompat.getRootWindowInsets(view)?.let {
         systemBarBottomInset = it.getInsets(WindowInsetsCompat.Type.systemBars()).bottom.coerceAtLeast(0)
       }
@@ -198,16 +163,14 @@ internal class HomeFloatingNavigationController(
         extraBottomSpacing = (8 * density).roundToInt()
       )
       if (lp != null) {
-        (view as? FloatingBottomNavigationView)?.updateFloatingMargins(progress)
+        view.updateFloatingMargins(progress)
         lp.bottomMargin = geometry.bottomMargin
       }
       view.updatePadding(bottom = geometry.bottomPadding)
-    } else if (view is NavigationRailView && lp != null) {
+    } else if (view is FloatingNavigationRailView && lp != null) {
       val clampedProgress = progress.coerceIn(0f, 1f)
       val margin = (maxHorizontalMargin * clampedProgress).roundToInt()
-      val normalWidth = resources.getDimensionPixelSize(
-        com.google.android.material.R.dimen.m3expressive_nav_rail_min_width
-      )
+      val normalWidth = (80 * resources.displayMetrics.density).roundToInt()
       val floatingWidth = resources.getDimensionPixelSize(R.dimen.floating_nav_rail_width)
       val parentHeight = (view.parent as? View)?.height ?: 0
       val insets = ViewCompat.getRootWindowInsets(view)?.getInsets(
@@ -227,12 +190,10 @@ internal class HomeFloatingNavigationController(
         container.paddingBottom
       )
       if (parentHeight > 0) {
-        val itemHeight = floatingNavigationRailItemHeight(view)
-        val itemSpacing = resources.getDimensionPixelSize(
-          com.google.android.material.R.dimen.m3expressive_nav_rail_item_spacing
-        )
+        val itemHeight = floatingNavigationRailItemHeight()
+        val itemSpacing = (4 * resources.displayMetrics.density).roundToInt()
         val floatingHeight = calculateFloatingNavigationRailHeight(
-          itemCount = view.menu.size(),
+          itemCount = view.destinations.size,
           itemHeight = itemHeight,
           itemSpacing = itemSpacing,
           railWidth = floatingWidth,
@@ -252,11 +213,7 @@ internal class HomeFloatingNavigationController(
     refreshIme()
   }
 
-  /**
-   * 覆盖掉 BottomNavigationView 内部的 OnApplyWindowInsetsListener 并避免其被软键盘顶起来
-   * @see BottomNavigationView.applyWindowInsets
-   */
-  private fun fixBottomNavigationViewInsets(view: BottomNavigationView) {
+  private fun fixBottomNavigationViewInsets(view: FloatingBottomNavigationView) {
     ViewCompat.setOnApplyWindowInsetsListener(view) { _, windowInsets ->
       // 这里不直接使用 windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars())
       // 因为它的结果可能受到 insets 传播链上层某环节的影响，出现了错误的 navigationBarsInsets
@@ -269,29 +226,21 @@ internal class HomeFloatingNavigationController(
     }
   }
 
-  private fun layoutPadSidebar(view: FloatingNavigationRailView) {
-    val density = resources.displayMetrics.density
-    val gap = (12 * density).roundToInt()
+  private fun layoutPadGlassOverlay(view: FloatingNavigationRailView) {
     val lp = view.layoutParams as ViewGroup.MarginLayoutParams
-    val insets = ViewCompat.getRootWindowInsets(view)?.getInsets(
-      WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-    )
-    val start = if (view.layoutDirection == View.LAYOUT_DIRECTION_RTL) insets?.right else insets?.left
-    lp.marginStart = (start ?: 0) + gap
-    lp.topMargin = (insets?.top ?: 0) + gap
-    lp.bottomMargin = (insets?.bottom ?: 0) + gap
-    lp.width = (minOf(252f, resources.configuration.screenWidthDp * 0.34f) * density).roundToInt()
-    lp.height = 0 // Match both constraints, inside the system bars.
+    lp.marginStart = 0
+    lp.topMargin = 0
+    lp.bottomMargin = 0
+    lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+    lp.height = ViewGroup.LayoutParams.MATCH_PARENT
     view.background = null
     view.elevation = 0f
     view.updatePadding(0, 0, 0, 0)
     view.layoutParams = lp
-    val container = blurContainer ?: binding.container
-    val reserved = if (sidebarExpanded) lp.marginStart + lp.width else 0
-    container.setPaddingRelative(reserved, container.paddingTop, container.paddingEnd, container.paddingBottom)
+    updatePadContentReservedWidth(glassRailState?.progress ?: 0f)
   }
 
-  private fun fixNavigationRailInsets(view: NavigationRailView) {
+  private fun fixNavigationRailInsets(view: FloatingNavigationRailView) {
     ViewCompat.setOnApplyWindowInsetsListener(view) { _, windowInsets ->
       applyFloatingNavProgress(view, floatingNavProgress)
       windowInsets
@@ -300,17 +249,15 @@ internal class HomeFloatingNavigationController(
   }
 
   private fun applyNavigationRailPadding(
-    view: NavigationRailView,
+    view: FloatingNavigationRailView,
     insets: androidx.core.graphics.Insets,
     progress: Float
   ) {
     val floatingProgress = progress.coerceIn(0f, 1f)
     val attachedProgress = 1f - floatingProgress
-    val contentMarginTop = resources.getDimensionPixelSize(
-      com.google.android.material.R.dimen.m3expressive_nav_rail_content_margin_top
-    )
+    val contentMarginTop = (8 * resources.displayMetrics.density).roundToInt()
     val floatingWidth = resources.getDimensionPixelSize(R.dimen.floating_nav_rail_width)
-    val floatingContentPadding = ((floatingWidth - floatingNavigationRailItemHeight(view)) / 2).coerceAtLeast(0)
+    val floatingContentPadding = ((floatingWidth - floatingNavigationRailItemHeight()) / 2).coerceAtLeast(0)
     view.updatePadding(
       left = if (view.layoutDirection == View.LAYOUT_DIRECTION_RTL) 0 else (insets.left * attachedProgress).roundToInt(),
       right = if (view.layoutDirection == View.LAYOUT_DIRECTION_RTL) (insets.right * attachedProgress).roundToInt() else 0,
@@ -325,12 +272,7 @@ internal class HomeFloatingNavigationController(
     )
   }
 
-  private fun floatingNavigationRailItemHeight(view: NavigationRailView): Int {
-    val minimumHeight = resources.getDimensionPixelSize(
-      com.google.android.material.R.dimen.m3expressive_nav_rail_item_min_height
-    )
-    return maxOf(minimumHeight, view.itemActiveIndicatorWidth + view.itemPaddingTop + view.itemPaddingBottom)
-  }
+  private fun floatingNavigationRailItemHeight(): Int = (64 * resources.displayMetrics.density).roundToInt()
 }
 
 internal data class FloatingNavGeometry(

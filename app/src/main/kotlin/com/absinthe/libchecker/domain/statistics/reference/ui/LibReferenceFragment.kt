@@ -5,9 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
 import android.widget.FrameLayout
 import androidx.core.view.doOnNextLayout
@@ -38,6 +35,7 @@ import com.absinthe.libchecker.domain.statistics.reference.ui.adapter.MULTIPLE_A
 import com.absinthe.libchecker.ui.base.BaseActivity
 import com.absinthe.libchecker.ui.base.BaseListControllerFragment
 import com.absinthe.libchecker.ui.base.ListScreenChrome
+import com.absinthe.libchecker.ui.home.HomeTopBarAction
 import com.absinthe.libchecker.ui.home.INavViewContainer
 import com.absinthe.libchecker.ui.home.RecentVisitItem
 import com.absinthe.libchecker.ui.home.StatisticsHost
@@ -267,37 +265,48 @@ class LibReferenceFragment : BaseListControllerFragment<FragmentLibReferenceBind
     super.onDestroyView()
   }
 
-  override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-    menuInflater.inflate(R.menu.lib_ref_menu, menu)
-    bindSearch(menu, libReferenceViewModel.searchQuery.value)
-  }
+  override val retainedSearchQuery: String
+    get() = libReferenceViewModel.searchQuery.value
 
-  override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-    val context = (context as? BaseActivity<*>) ?: return false
-    if (menuItem.itemId == R.id.filter) {
-      advancedMenuBSDFragment?.dismiss()
-      advancedMenuBSDFragment = LibReferenceMenuBSDFragment().apply {
-        setDisplayModeListener(isTreemap) { enabled ->
-          isTreemap = enabled
-        }
-        setOptionChangeListener(
-          initialOptions = libReferenceViewModel.getLibReferenceOptions(),
-          colorfulRuleIcon = libReferenceViewModel.colorfulRuleIcon,
-          onOptionChanged = libReferenceViewModel::setLibReferenceOption
-        )
-        setOnDismissListener { optionsDiff ->
-          if (optionsDiff > 0) {
-            refreshList()
-          }
-          advancedMenuBSDFragment = null
-        }
+  override fun buildTopBarActions(): List<HomeTopBarAction> = listOf(
+    HomeTopBarAction(
+      id = R.id.chart,
+      iconRes = R.drawable.ic_chart,
+      contentDescriptionRes = R.string.tab_chart,
+      testTag = "home_action_chart",
+      onClick = {
+        val context = (context as? BaseActivity<*>) ?: return@HomeTopBarAction
+        startActivity(Intent(context, ChartActivity::class.java))
       }
-      advancedMenuBSDFragment?.show(context.supportFragmentManager, AdvancedMenuBSDFragment::class.java.name)
-    } else if (menuItem.itemId == R.id.chart) {
-      startActivity(Intent(context, ChartActivity::class.java))
-    }
-    return true
-  }
+    ),
+    HomeTopBarAction(
+      id = R.id.filter,
+      iconRes = R.drawable.ic_menu,
+      contentDescriptionRes = R.string.menu_filter,
+      testTag = "home_action_filter",
+      onClick = {
+        val context = (context as? BaseActivity<*>) ?: return@HomeTopBarAction
+        advancedMenuBSDFragment?.dismiss()
+        advancedMenuBSDFragment = LibReferenceMenuBSDFragment().apply {
+          setDisplayModeListener(isTreemap) { enabled ->
+            isTreemap = enabled
+          }
+          setOptionChangeListener(
+            initialOptions = libReferenceViewModel.getLibReferenceOptions(),
+            colorfulRuleIcon = libReferenceViewModel.colorfulRuleIcon,
+            onOptionChanged = libReferenceViewModel::setLibReferenceOption
+          )
+          setOnDismissListener { optionsDiff ->
+            if (optionsDiff > 0) {
+              refreshList()
+            }
+            advancedMenuBSDFragment = null
+          }
+        }
+        advancedMenuBSDFragment?.show(context.supportFragmentManager, AdvancedMenuBSDFragment::class.java.name)
+      }
+    )
+  )
 
   private fun refreshList() {
     applyReferenceWork(libReferenceViewModel.requestMatchRules(isVisible = isResumed, needShowLoading = true))
@@ -376,7 +385,7 @@ class LibReferenceFragment : BaseListControllerFragment<FragmentLibReferenceBind
       if (owner.lifecycle.currentState == Lifecycle.State.DESTROYED || libReferenceViewModel.uiState.value.rows !== state) return@submitList
       val animate = displayed?.let { it.query != state.query } == true
       displayed = state
-      searchDelegate.onSearchResultsApplied(state.query, state.references.isEmpty())
+      onSearchResultsApplied(state.query, state.references.isEmpty())
       isListReady = true
       flip(VF_LIST, animate)
       scheduleFirstListPresentation()
@@ -431,7 +440,7 @@ class LibReferenceFragment : BaseListControllerFragment<FragmentLibReferenceBind
     } else if (target == VF_LIST && isResumed) {
       listScreen?.show(alternateScrollTarget)
     }
-    searchDelegate.setVisible(child == VF_LIST)
+    setSearchVisible(child == VF_LIST)
     if (binding.vfContainer.displayedChild == target) return
     if (target == VF_LIST && binding.vfContainer.displayedChild == VF_LOADING) {
       binding.list.scrollToPosition(0)

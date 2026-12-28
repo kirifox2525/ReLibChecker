@@ -14,7 +14,7 @@ import com.absinthe.libchecker.domain.home.ui.view.RecentVisitsPopup
 import com.absinthe.libchecker.domain.home.ui.view.startRecentVisitDrag
 import com.absinthe.libchecker.ui.home.RecentVisitItem
 import com.absinthe.libchecker.view.app.FloatingNavigationBar
-import com.google.android.material.navigation.NavigationBarView
+import com.absinthe.libchecker.view.app.HomeNavigationHost
 import java.util.WeakHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filterNotNull
@@ -38,7 +38,7 @@ internal class HomeRecentVisitsController(
     popup = null
   }
 
-  fun bind(navView: NavigationBarView) {
+  fun bind(navView: HomeNavigationHost) {
     // Prime once for the first long press. Hidden popups do no work on subsequent resumes.
     for (libraries in listOf(false, true)) {
       scope.launch { recentVisitsViewModel.items(libraries).filterNotNull().first() }
@@ -51,11 +51,9 @@ internal class HomeRecentVisitsController(
 
   private val boundRecentVisitTabs = WeakHashMap<View, Unit>()
 
-  fun bindRecentVisitsShortcuts(navView: NavigationBarView) {
-    for (index in 0 until navView.menu.size()) {
-      val id = navView.menu.getItem(index).itemId
+  fun bindRecentVisitsShortcuts(navView: HomeNavigationHost) {
+    for (id in navView.destinations) {
       val tab = navView.findViewById<View>(id) ?: continue
-      // Material can restore the title tooltip when it rebinds an existing tab.
       if (tab.tooltipText != null) tab.tooltipText = null
       if (boundRecentVisitTabs.put(tab, Unit) != null) continue
       if (id == R.id.navigation_app_list || id == R.id.navigation_classify) {

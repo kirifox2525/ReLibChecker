@@ -34,7 +34,6 @@ import com.absinthe.libchecker.R
 import com.absinthe.libchecker.compat.BackdropBlurCompat
 import com.absinthe.libchecker.utils.OsUtils
 import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.motion.MotionUtils
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -289,9 +288,11 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
   }
 
   private fun updateBarScrollFlags(blurActive: Boolean) {
-    val appbar = findViewById<AppBarLayout>(R.id.appbar) ?: return
-    appbar.isLiftOnScroll = !blurActive
-    appbar.isLifted = !blurActive && contentUnderlapsAppbar
+    val appbar = findViewById<View>(R.id.appbar) ?: return
+    (appbar as? AppBarLayout)?.apply {
+      isLiftOnScroll = !blurActive
+      isLifted = !blurActive && contentUnderlapsAppbar
+    }
 
     appbar.bringToFront()
     val navView = findViewById<View>(R.id.nav_view) ?: return
@@ -318,9 +319,9 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
       return
     }
 
-    val appbar = findViewById<AppBarLayout>(R.id.appbar)
+    val appbar = findViewById<View>(R.id.appbar)
     val navigation = findViewById<View>(R.id.nav_view)?.takeIf { it.visibility == VISIBLE }
-    val navView = navigation as? BottomNavigationView
+    val navView = navigation as? FloatingBottomNavigationView
     val contentView = findViewById<View>(contentViewId)
 
     val capturedContent = if (contentView != null && width > 0 && height > 0) {
@@ -526,7 +527,7 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
   }
 
   private fun drawAppbarBlur(canvas: Canvas, source: RenderNode) {
-    val appbar = findViewById<AppBarLayout>(R.id.appbar) ?: return
+    val appbar = findViewById<View>(R.id.appbar) ?: return
     if (appbar.visibility != VISIBLE || appbar.height <= 0) return
 
     val top = appbar.top.toFloat()
@@ -620,7 +621,7 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
   private fun drawNavBlur(
     canvas: Canvas,
     source: RenderNode,
-    navView: BottomNavigationView
+    navView: FloatingBottomNavigationView
   ) {
     val top = navView.top + navView.translationY
     if (top >= height) return
@@ -714,7 +715,7 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
     val navView = findViewById<View>(R.id.nav_view)
     val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)
 
-    findViewById<AppBarLayout>(R.id.appbar)?.background?.mutate()
+    findViewById<View>(R.id.appbar)?.background?.mutate()
     navView?.background?.mutate()
     toolbar?.background?.mutate()
     originalNavElevation = navView?.elevation ?: 0f
@@ -737,7 +738,7 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
 
   private fun updateBarVisuals() {
     val backgroundAlpha = blurBackgroundAlpha(blurProgress)
-    findViewById<AppBarLayout>(R.id.appbar)?.background?.alpha = backgroundAlpha
+    findViewById<View>(R.id.appbar)?.background?.alpha = backgroundAlpha
     findViewById<View>(R.id.nav_view)?.let { navView ->
       val navProgress = navigationBlurOverride?.let { if (it) 1f else 0f } ?: blurProgress
       navView.background?.alpha = blurBackgroundAlpha(navProgress)

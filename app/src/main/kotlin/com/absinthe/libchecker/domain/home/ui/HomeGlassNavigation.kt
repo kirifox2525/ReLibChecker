@@ -2,16 +2,21 @@ package com.absinthe.libchecker.domain.home.ui
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.home.presentation.HomeDestination
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.glass.GlassNavigationRail
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
 import top.yukonga.miuix.kmp.material.GlassDefaults
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -48,5 +53,28 @@ internal fun HomeGlassNavigation(
         reflect = style.reflect.copy(strength = 0f, lighten = 0f)
       )
     }
+  )
+}
+
+@Composable
+internal fun HomeGlassRail(
+  destination: HomeDestination,
+  backdrop: Backdrop?,
+  state: GlassNavigationRailState,
+  statisticsIcon: Int,
+  onSelect: (HomeDestination) -> Unit
+) {
+  GlassNavigationRail(
+    items = HomeDestination.entries.map { page ->
+      val label = page.label()
+      GlassNavigationItem(icon = page.icon(statisticsIcon), label = label, contentDescription = label)
+    },
+    selectedIndex = destination.ordinal,
+    onSelect = { onSelect(HomeDestination.entries[it]) },
+    backdrop = backdrop,
+    modifier = Modifier.fillMaxSize().testTag("home_glass_rail"),
+    state = state,
+    expandContentDescription = stringResource(R.string.expand_home_sidebar),
+    collapseContentDescription = stringResource(R.string.collapse_home_sidebar)
   )
 }

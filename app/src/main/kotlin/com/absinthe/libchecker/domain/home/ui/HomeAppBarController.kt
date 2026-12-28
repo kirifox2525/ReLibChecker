@@ -2,7 +2,11 @@ package com.absinthe.libchecker.domain.home.ui
 
 import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
@@ -11,6 +15,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.absinthe.libchecker.databinding.ActivityMainBinding
 import com.absinthe.libchecker.view.app.BlurCoordinatorLayout
 import java.util.WeakHashMap
+import top.yukonga.miuix.kmp.basic.TopAppBarState
 
 private data class RecyclerViewScreenAnchor(
   val recyclerView: RecyclerView,
@@ -30,15 +35,56 @@ internal class HomeAppBarController(
   private val appbarScrollTargetLocation = IntArray(2)
   private var pendingAnchorRestoreObserver: ViewTreeObserver? = null
   private var pendingAnchorRestoreListener: ViewTreeObserver.OnPreDrawListener? = null
+  private var expandedAppbarBottom = 0
+
+  val topAppBarState = TopAppBarState(
+    initialHeightOffsetLimit = -Float.MAX_VALUE,
+    initialHeightOffset = 0f,
+    initialContentOffset = 0f
+  )
+  var isLifted by mutableStateOf(false)
+    private set
+  var blurActive by mutableStateOf(false)
+    private set
+
   private val appbarScrollListener = object : RecyclerView.OnScrollListener() {
     override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+      if (!appbarReturnTopRunning && dy != 0) {
+        topAppBarState.contentOffset = (topAppBarState.contentOffset - dy).coerceAtMost(0f)
+        val limit = topAppBarState.heightOffsetLimit
+        if (limit < 0f && limit > -Float.MAX_VALUE / 2f) {
+          if (dy > 0) {
+            topAppBarState.heightOffset = (topAppBarState.heightOffset - dy).coerceIn(limit, 0f)
+          } else if (!recyclerView.canScrollVertically(-1) || recyclerView.computeVerticalScrollOffset() <= -limit) {
+            topAppBarState.heightOffset = (topAppBarState.heightOffset - dy).coerceIn(limit, 0f)
+          }
+        }
+      }
+      if (!recyclerView.canScrollVertically(-1)) {
+        topAppBarState.heightOffset = 0f
+        topAppBarState.contentOffset = 0f
+      }
       updateAppbarContentUnderlap()
+    }
+
+    override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+      if (newState != RecyclerView.SCROLL_STATE_IDLE) return
+      val limit = topAppBarState.heightOffsetLimit
+      if (limit >= 0f || limit <= -Float.MAX_VALUE / 2f) return
+      val fraction = topAppBarState.collapsedFraction
+      if (fraction > 0.01f && fraction < 0.99f) {
+        topAppBarState.heightOffset = if (!recyclerView.canScrollVertically(-1) || fraction < 0.5f) 0f else limit
+      }
     }
   }
 
   init {
     binding.appbar.addOnLayoutChangeListener { appbar, _, _, _, _, _, _, _, _ ->
-      applyHomeListTopPaddings(appbar.bottom)
+      if (topAppBarState.collapsedFraction < 0.01f || expandedAppbarBottom == 0) {
+        expandedAppbarBottom = appbar.bottom
+      }
+      syncViewPagerTopMargin(appbar.bottom)
+      applyHomeListTopPaddings(if (expandedAppbarBottom > 0) expandedAppbarBottom else appbar.bottom)
     }
   }
 
@@ -52,24 +98,33 @@ internal class HomeAppBarController(
     val scrollAnchor = captureAppbarScrollAnchor()
     val appbarInset = resolveCurrentAppbarInset()
     return { progressiveBlurActive ->
+      blurActive = progressiveBlurActive
+      syncViewPagerTopMargin(binding.appbar.bottom)
       applyHomeListTopPaddings(appbarInset)
       restoreAppbarScrollAnchorAfterLayout(scrollAnchor, progressiveBlurActive)
     }
   }
 
+  fun resetScrollCollapse() {
+    topAppBarState.heightOffset = 0f
+    topAppBarState.contentOffset = 0f
+  }
+
   fun setAppbarReturnTopRunning(running: Boolean) {
     appbarReturnTopRunning = running
-    binding.appbar.isLiftOnScroll = !running && blurContainer?.blurEnabled != true
+    if (running) resetScrollCollapse()
     updateAppbarContentUnderlap()
   }
 
   fun setLiftOnScrollTargetView(targetView: View) {
-    binding.appbar.setLiftOnScrollTargetView(targetView)
     val recyclerView = targetView as? RecyclerView
     if (appbarScrollTarget !== recyclerView) {
       appbarScrollTarget?.removeOnScrollListener(appbarScrollListener)
       appbarScrollTarget = recyclerView
       recyclerView?.addOnScrollListener(appbarScrollListener)
+    }
+    if (recyclerView?.canScrollVertically(-1) != true) {
+      resetScrollCollapse()
     }
     targetView.doOnLayout { updateAppbarContentUnderlap() }
     updateAppbarContentUnderlap()
@@ -78,8 +133,15 @@ internal class HomeAppBarController(
   fun updateAppbarContentUnderlap(isLiftedHint: Boolean = false) {
     val contentUnderlaps = !appbarReturnTopRunning && (isLiftedHint || isListItemUnderAppbar())
     blurContainer?.setAppbarContentUnderlap(contentUnderlaps)
-    if (blurContainer?.blurEnabled != true) {
-      binding.appbar.isLifted = contentUnderlaps
+    isLifted = blurContainer?.blurEnabled != true && contentUnderlaps
+  }
+
+  private fun syncViewPagerTopMargin(appbarBottom: Int) {
+    val lp = binding.viewpager.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+    val targetMargin = if (blurContainer?.blurEnabled == true) 0 else appbarBottom.coerceAtLeast(0)
+    if (lp.topMargin != targetMargin) {
+      lp.topMargin = targetMargin
+      binding.viewpager.layoutParams = lp
     }
   }
 
@@ -163,8 +225,6 @@ internal class HomeAppBarController(
   fun isListItemUnderAppbar(): Boolean {
     val recyclerView = appbarScrollTarget ?: return false
     if (recyclerView.canScrollVertically(-1)) return true
-    // Without blur, the scrolling behavior keeps content below the appbar. A newly attached
-    // page can still report pre-layout screen coordinates while ViewPager2 switches fragments.
     if (blurContainer?.blurEnabled != true) return false
     val firstListItem = recyclerView.findTopmostChild() ?: return false
     binding.appbar.getLocationOnScreen(appbarLocation)
@@ -221,8 +281,9 @@ internal class HomeAppBarController(
   }
 
   private fun resolveCurrentAppbarInset(): Int {
+    val currentBottom = if (expandedAppbarBottom > 0) expandedAppbarBottom else binding.appbar.bottom
     return resolveHomeListAppbarInset(
-      appbarBottom = binding.appbar.bottom,
+      appbarBottom = currentBottom,
       actionBarHeight = resolveActionBarHeight(),
       systemBarTopInset = ViewCompat.getRootWindowInsets(binding.root)
         ?.getInsets(WindowInsetsCompat.Type.systemBars())

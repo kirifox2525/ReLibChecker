@@ -82,14 +82,6 @@
     <item name="expandedTitleTextAppearance">?attr/textAppearanceHeadlineMedium</item>
   </style>
 
-  <style name="App.Widget.M3E.BottomNavigationView" parent="Widget.Material3Expressive.BottomNavigationView">
-    <item name="backgroundTint">?attr/colorSurfaceContainer</item>
-  </style>
-
-  <style name="App.Widget.M3E.NavigationRailView" parent="Widget.Material3Expressive.NavigationRailView">
-    <item name="backgroundTint">?attr/colorSurfaceContainer</item>
-  </style>
-
   <style name="App.Widget.M3E.LinearProgressIndicator" parent="Widget.Material3Expressive.LinearProgressIndicator">
     <item name="trackCornerRadius">2dp</item>
   </style>

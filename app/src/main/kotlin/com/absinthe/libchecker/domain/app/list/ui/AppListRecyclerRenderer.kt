@@ -16,7 +16,7 @@ import com.absinthe.libchecker.ui.animator.ParticleRemoveItemAnimator
 import com.absinthe.libchecker.ui.animator.positionAtTop
 import com.absinthe.libchecker.utils.extensions.getColorByAttr
 import com.absinthe.libchecker.utils.extensions.setBottomPaddingSpace
-import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -255,5 +255,5 @@ internal class AppListRecyclerRenderer(
 
 // The last row must clear the overlaid bar even when it is revealed after scrolling to the end.
 internal fun RecyclerView.updateAppListBottomSpace() {
-  setBottomPaddingSpace(hasEmptyState = rootView.findViewById<android.view.View>(R.id.nav_view) is BottomNavigationView)
+  setBottomPaddingSpace(hasEmptyState = rootView.findViewById<android.view.View>(R.id.nav_view) is FloatingBottomNavigationView)
 }

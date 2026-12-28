@@ -7,13 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.absinthe.libchecker.utils.OsUtils
-import com.google.android.material.bottomnavigation.BottomNavigationView
 import kotlin.math.roundToInt
 
 class FloatingBottomNavigationView @JvmOverloads constructor(
   context: Context,
   attrs: AttributeSet? = null
-) : BottomNavigationView(context, attrs),
+) : HomeNavigationHost(context, attrs, vertical = false),
   FloatingNavigationBar {
   internal var mini by mutableStateOf(false)
     private set

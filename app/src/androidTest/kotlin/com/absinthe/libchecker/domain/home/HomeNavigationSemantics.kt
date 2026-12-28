@@ -12,6 +12,7 @@ import com.absinthe.libchecker.domain.home.ui.labelRes
 internal fun SemanticsNodeInteractionsProvider.homeTab(destination: HomeDestination) = onNode(
   hasTestTag("home_${destination.name}") or
     (hasAnyAncestor(hasTestTag("home_floating")) and hasContentDescription(destination.labelForTest())) or
+    (hasAnyAncestor(hasTestTag("home_glass_rail")) and hasContentDescription(destination.labelForTest())) or
     (hasAnyAncestor(hasTestTag("home_top_tabs")) and hasText(destination.labelForTest()))
 )
 
