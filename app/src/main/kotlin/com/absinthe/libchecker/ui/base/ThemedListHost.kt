@@ -59,6 +59,7 @@ internal class ThemedListHost(
   private val overlayContainer = object : FrameLayout(context) {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
       if (enableGlassBackdrop && activePopupCount <= 0) return false
+      if (activePopupCount > 0) parent?.requestDisallowInterceptTouchEvent(true)
       return super.dispatchTouchEvent(ev)
     }
   }.apply {

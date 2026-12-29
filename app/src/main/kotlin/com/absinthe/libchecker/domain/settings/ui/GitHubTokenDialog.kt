@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,39 +23,58 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.R
+import com.absinthe.libchecker.ui.base.LocalThemedListBackdrop
+import com.absinthe.libchecker.ui.base.LocalThemedListPopupTracker
 import com.absinthe.libchecker.ui.theme.LcSize
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Keep the draft out of saved instance state, screen capture and ordinary settings state. */
-@Suppress("DEPRECATION")
 @Composable
 internal fun GitHubTokenDialog(
   visible: Boolean,
   readToken: () -> String,
   onSave: (String) -> Unit,
-  onDismiss: () -> Unit
+  onDismiss: () -> Unit,
+  backdrop: Backdrop? = LocalThemedListBackdrop.current
 ) {
-  if (!visible) return
-  var draft by remember { mutableStateOf(readToken()) }
+  var draft by remember { mutableStateOf("") }
+  LaunchedEffect(visible) {
+    if (visible) draft = readToken()
+  }
+  val popupTracker = LocalThemedListPopupTracker.current
+  DisposableEffect(popupTracker, visible) {
+    if (visible && popupTracker != null) {
+      popupTracker(true)
+      onDispose { popupTracker(false) }
+    } else {
+      onDispose {}
+    }
+  }
   val window = LocalActivity.current?.window
-  DisposableEffect(window) {
-    val flag = WindowManager.LayoutParams.FLAG_SECURE
-    val wasSecure = window?.attributes?.flags?.and(flag) == flag
-    window?.addFlags(flag)
-    onDispose {
-      if (!wasSecure) window?.clearFlags(flag)
+  DisposableEffect(window, visible) {
+    if (visible && window != null) {
+      val flag = WindowManager.LayoutParams.FLAG_SECURE
+      val wasSecure = window.attributes?.flags?.and(flag) == flag
+      window.addFlags(flag)
+      onDispose {
+        if (!wasSecure) window.clearFlags(flag)
+      }
+    } else {
+      onDispose {}
     }
   }
 
-  OverlayDialog(
-    show = true,
+  GlassDialog(
+    show = visible,
+    backdrop = backdrop,
     title = stringResource(R.string.settings_github_token_dialog_title),
     summary = stringResource(R.string.settings_github_token_dialog_message),
-    backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
     onDismissRequest = onDismiss
   ) {
     Column(
@@ -74,32 +94,44 @@ internal fun GitHubTokenDialog(
         singleLine = true,
         visualTransformation = PasswordVisualTransformation()
       )
-      TextButton(
-        text = stringResource(R.string.settings_github_token_clear),
+      GlassDialogButton(
         onClick = {
           onSave("")
           onDismiss()
         },
         modifier = Modifier.fillMaxWidth(),
         minHeight = LcSize.minTouch
-      )
+      ) {
+        Text(
+          text = stringResource(R.string.settings_github_token_clear),
+          style = MiuixTheme.textStyles.button
+        )
+      }
       Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(
-          text = stringResource(android.R.string.cancel),
+        GlassDialogButton(
           onClick = onDismiss,
           modifier = Modifier.weight(1f),
           minHeight = LcSize.minTouch
-        )
-        TextButton(
-          text = stringResource(android.R.string.ok),
+        ) {
+          Text(
+            text = stringResource(android.R.string.cancel),
+            style = MiuixTheme.textStyles.button
+          )
+        }
+        GlassDialogButton(
           onClick = {
             onSave(draft.trim())
             onDismiss()
           },
           modifier = Modifier.weight(1f),
           minHeight = LcSize.minTouch,
-          colors = ButtonDefaults.textButtonColorsPrimary()
-        )
+          role = GlassDialogButtonRole.Primary
+        ) {
+          Text(
+            text = stringResource(android.R.string.ok),
+            style = MiuixTheme.textStyles.button
+          )
+        }
       }
     }
   }

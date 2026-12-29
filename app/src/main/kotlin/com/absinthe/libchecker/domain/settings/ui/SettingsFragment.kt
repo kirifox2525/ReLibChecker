@@ -5,12 +5,10 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -41,7 +39,6 @@ import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import timber.log.Timber
-import top.yukonga.miuix.kmp.basic.Scaffold
 
 class SettingsFragment : BaseSettingsFragment() {
   override val preferencesResource = R.xml.settings
@@ -246,31 +243,28 @@ class SettingsFragment : BaseSettingsFragment() {
 
   @Composable
   override fun Dialogs() {
-    if (dialog == null) return
-    Scaffold(containerColor = Color.Transparent, contentWindowInsets = WindowInsets(0)) {
-      GitHubTokenDialog(
-        visible = dialog == Constants.PREF_GITHUB_API_TOKEN,
-        readToken = { settingsViewModel.githubApiToken },
-        onSave = {
-          settingsViewModel.githubApiToken = it
-          findPreference<Preference>(Constants.PREF_GITHUB_API_TOKEN)?.let(::updateGitHubTokenPreference)
-          recordPreferenceEvent(Constants.PREF_GITHUB_API_TOKEN, settingsViewModel.githubApiToken.isNotEmpty())
-        },
-        onDismiss = { dialog = null }
-      )
-      ConfirmationDialog(
-        visible = dialog == Constants.PREF_RELOAD_APPS,
-        title = stringResource(R.string.dialog_title_reload_apps),
-        message = stringResource(R.string.dialog_subtitle_reload_apps),
-        confirmLabel = stringResource(android.R.string.ok),
-        onConfirm = {
-          dialog = null
-          appSync.reloadApps()
-          recordPreferenceEvent(Constants.PREF_RELOAD_APPS)
-        },
-        onDismiss = { dialog = null }
-      )
-    }
+    GitHubTokenDialog(
+      visible = dialog == Constants.PREF_GITHUB_API_TOKEN,
+      readToken = { settingsViewModel.githubApiToken },
+      onSave = {
+        settingsViewModel.githubApiToken = it
+        findPreference<Preference>(Constants.PREF_GITHUB_API_TOKEN)?.let(::updateGitHubTokenPreference)
+        recordPreferenceEvent(Constants.PREF_GITHUB_API_TOKEN, settingsViewModel.githubApiToken.isNotEmpty())
+      },
+      onDismiss = { dialog = null }
+    )
+    ConfirmationDialog(
+      visible = dialog == Constants.PREF_RELOAD_APPS,
+      title = stringResource(R.string.dialog_title_reload_apps),
+      message = stringResource(R.string.dialog_subtitle_reload_apps),
+      confirmLabel = stringResource(android.R.string.ok),
+      onConfirm = {
+        dialog = null
+        appSync.reloadApps()
+        recordPreferenceEvent(Constants.PREF_RELOAD_APPS)
+      },
+      onDismiss = { dialog = null }
+    )
   }
 
   override fun onDestroyView() {

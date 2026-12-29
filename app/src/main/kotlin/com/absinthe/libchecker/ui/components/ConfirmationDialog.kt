@@ -7,18 +7,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import com.absinthe.libchecker.ui.base.LocalThemedListBackdrop
+import com.absinthe.libchecker.ui.base.LocalThemedListPopupTracker
 import com.absinthe.libchecker.ui.theme.LcSize
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Keep mounted while hidden for the exit animation. The caller closes on either event. */
@@ -30,52 +31,52 @@ internal fun ConfirmationDialog(
   confirmLabel: String,
   onConfirm: () -> Unit,
   onDismiss: () -> Unit,
-  destructive: Boolean = false
+  destructive: Boolean = false,
+  backdrop: Backdrop? = LocalThemedListBackdrop.current
 ) {
-  OverlayDialog(
+  val popupTracker = LocalThemedListPopupTracker.current
+  DisposableEffect(popupTracker, visible) {
+    if (visible && popupTracker != null) {
+      popupTracker(true)
+      onDispose { popupTracker(false) }
+    } else {
+      onDispose {}
+    }
+  }
+
+  GlassDialog(
     show = visible,
-    onDismissRequest = onDismiss,
-    backgroundColor = MiuixTheme.colorScheme.surfaceContainer
+    backdrop = backdrop,
+    title = title,
+    summary = message,
+    onDismissRequest = onDismiss
   ) {
     Column(
       modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).semantics { paneTitle = title },
-      horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(LcSize.groupGap)
     ) {
-      Text(
-        text = title,
-        modifier = Modifier.semantics { heading() },
-        style = MiuixTheme.textStyles.title4,
-        color = MiuixTheme.colorScheme.onSurfaceContainer,
-        textAlign = TextAlign.Center
-      )
-      Text(
-        text = message,
-        style = MiuixTheme.textStyles.body1,
-        color = MiuixTheme.colorScheme.onSurfaceSecondary,
-        textAlign = TextAlign.Center
-      )
       Row(horizontalArrangement = Arrangement.spacedBy(LcSize.groupGap)) {
-        TextButton(
-          text = stringResource(android.R.string.cancel),
+        GlassDialogButton(
+          onClick = onDismiss,
+          modifier = Modifier.weight(1f),
+          minHeight = LcSize.minTouch
+        ) {
+          Text(
+            text = stringResource(android.R.string.cancel),
+            style = MiuixTheme.textStyles.button
+          )
+        }
+        GlassDialogButton(
+          onClick = onConfirm,
           modifier = Modifier.weight(1f),
           minHeight = LcSize.minTouch,
-          onClick = onDismiss
-        )
-        TextButton(
-          text = confirmLabel,
-          modifier = Modifier.weight(1f),
-          minHeight = LcSize.minTouch,
-          colors = if (destructive) {
-            ButtonDefaults.textButtonColors(
-              color = MiuixTheme.colorScheme.error,
-              textColor = MiuixTheme.colorScheme.onError
-            )
-          } else {
-            ButtonDefaults.textButtonColorsPrimary()
-          },
-          onClick = onConfirm
-        )
+          role = if (destructive) GlassDialogButtonRole.Destructive else GlassDialogButtonRole.Primary
+        ) {
+          Text(
+            text = confirmLabel,
+            style = MiuixTheme.textStyles.button
+          )
+        }
       }
     }
   }
