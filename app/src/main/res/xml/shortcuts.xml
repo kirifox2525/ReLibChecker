@@ -9,7 +9,7 @@
     <intent
       android:action="android.intent.action.VIEW"
       android:targetClass="com.absinthe.libchecker.domain.statistics.chart.ui.ChartActivity"
-      android:targetPackage="com.absinthe.libchecker" />
+      android:targetPackage="com.kiri.project.relibchecker" />
   </shortcut>
 
   <shortcut
@@ -20,7 +20,7 @@
     <intent
       android:action="com.absinthe.libchecker.intent.action.START_STATISTICS"
       android:targetClass="com.absinthe.libchecker.domain.home.ui.MainActivity"
-      android:targetPackage="com.absinthe.libchecker" />
+      android:targetPackage="com.kiri.project.relibchecker" />
   </shortcut>
 
   <shortcut
@@ -31,7 +31,7 @@
     <intent
       android:action="com.absinthe.libchecker.intent.action.START_SNAPSHOT"
       android:targetClass="com.absinthe.libchecker.domain.home.ui.MainActivity"
-      android:targetPackage="com.absinthe.libchecker" />
+      android:targetPackage="com.kiri.project.relibchecker" />
   </shortcut>
 
 </shortcuts>

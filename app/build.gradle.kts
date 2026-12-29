@@ -50,7 +50,7 @@ android {
   }
 
   defaultConfig {
-    applicationId = "com.absinthe.libchecker"
+    applicationId = "com.kiri.project.relibchecker"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
