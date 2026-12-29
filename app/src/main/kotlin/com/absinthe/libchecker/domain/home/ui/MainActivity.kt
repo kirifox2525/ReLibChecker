@@ -10,8 +10,10 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.toArgb
@@ -404,15 +406,21 @@ class MainActivity :
       val subpage = navigation.subpage
       val glassRailState = appearance.navigation.glassRailState
       val useGlassSidebar = appearance.navigation.pad && appearance.navigation.useFloatingItems && glassRailState != null
-      val titleAlpha: () -> Float = if (useGlassSidebar && subpage == null) {
-        { glassRailState.progress }
-      } else {
-        { 1f }
+      val titleAlpha: () -> Float = remember(useGlassSidebar, subpage, glassRailState) {
+        if (useGlassSidebar && subpage == null) {
+          { glassRailState.progress }
+        } else {
+          { 1f }
+        }
       }
-      val centerObstructionStart = if (useGlassSidebar && !glassRailState.expanded && glassRailState.collapsedWidth > 0.dp) {
-        glassRailState.collapsedStart
-      } else {
-        Dp.Unspecified
+      val centerObstructionStart by remember(useGlassSidebar, glassRailState) {
+        derivedStateOf {
+          if (useGlassSidebar && !glassRailState.expanded && glassRailState.collapsedWidth > 0.dp) {
+            glassRailState.collapsedStart
+          } else {
+            Dp.Unspecified
+          }
+        }
       }
       HomeTopBar(
         title = subpage?.let { getString(it.title) } ?: appTitle,

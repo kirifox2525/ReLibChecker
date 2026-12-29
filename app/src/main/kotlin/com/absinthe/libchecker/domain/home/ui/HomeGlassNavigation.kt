@@ -5,6 +5,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -29,12 +30,27 @@ internal fun HomeGlassNavigation(
   onSelect: (HomeDestination) -> Unit,
   onRecent: (HomeDestination) -> Unit
 ) {
-  val style = GlassDefaults.Style
+  val baseStyle = GlassDefaults.Style
+  val resolvedStyle = remember(baseStyle, refract) {
+    if (refract) {
+      baseStyle
+    } else {
+      baseStyle.copy(
+        refract = baseStyle.refract.copy(ior = 1f),
+        reflect = baseStyle.reflect.copy(strength = 0f, lighten = 0f)
+      )
+    }
+  }
+  val labels = HomeDestination.entries.map { it.label() }
+  val icons = HomeDestination.entries.map { it.icon() }
+  val items = remember(labels, icons, mini) {
+    HomeDestination.entries.mapIndexed { index, _ ->
+      val label = labels[index]
+      GlassNavigationItem(icon = icons[index], label = label.takeUnless { mini }, contentDescription = label)
+    }
+  }
   GlassNavigationBar(
-    items = HomeDestination.entries.map { page ->
-      val label = page.label()
-      GlassNavigationItem(icon = page.icon(), label = label.takeUnless { mini }, contentDescription = label)
-    },
+    items = items,
     selectedIndex = destination.ordinal,
     onSelect = { onSelect(HomeDestination.entries[it]) },
     backdrop = backdrop,
@@ -44,14 +60,7 @@ internal fun HomeGlassNavigation(
       .recentRegions(GlassNavigationBarDefaults.ContentPaddingHorizontal, onRecent),
     defaultWindowInsetsPadding = false,
     height = if (mini) 56.dp else 64.dp,
-    style = if (refract) {
-      style
-    } else {
-      style.copy(
-        refract = style.refract.copy(ior = 1f),
-        reflect = style.reflect.copy(strength = 0f, lighten = 0f)
-      )
-    }
+    style = resolvedStyle
   )
 }
 
@@ -62,11 +71,16 @@ internal fun HomeGlassRail(
   state: GlassNavigationRailState,
   onSelect: (HomeDestination) -> Unit
 ) {
+  val labels = HomeDestination.entries.map { it.label() }
+  val icons = HomeDestination.entries.map { it.icon() }
+  val items = remember(labels, icons) {
+    HomeDestination.entries.mapIndexed { index, _ ->
+      val label = labels[index]
+      GlassNavigationItem(icon = icons[index], label = label, contentDescription = label)
+    }
+  }
   GlassNavigationRail(
-    items = HomeDestination.entries.map { page ->
-      val label = page.label()
-      GlassNavigationItem(icon = page.icon(), label = label, contentDescription = label)
-    },
+    items = items,
     selectedIndex = destination.ordinal,
     onSelect = { onSelect(HomeDestination.entries[it]) },
     backdrop = backdrop,

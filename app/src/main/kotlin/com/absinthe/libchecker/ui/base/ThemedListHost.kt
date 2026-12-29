@@ -94,8 +94,11 @@ internal class ThemedListHost(
     ) {
       @Suppress("UNUSED_VARIABLE")
       val epoch = backdropEpoch
-      val source = contentNode?.takeIf { it.hasDisplayList() } ?: return
-      if (coordinates?.isAttached != true) return
+      val source = contentNode?.takeIf { it.hasDisplayList() }
+      if (source == null || coordinates?.isAttached != true) {
+        drawRect(Color(surfaceArgb or 0xFF000000.toInt()))
+        return
+      }
       val position = coordinates.positionInWindow()
       getLocationInWindow(location)
       val dx = position.x - location[0]

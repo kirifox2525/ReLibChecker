@@ -157,10 +157,17 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
   internal val navigationGlassEnabled get() = navigationGlassRequested && floatingNavProgress == 1f && navigationBlurEnabled
   internal var glassBackdropActive: Boolean = false
   private var backdropEpoch by mutableIntStateOf(0)
+  private var backdropInvalidationPending = false
 
   internal fun notifyBackdropChanged() {
-    backdropEpoch++
     invalidate()
+    if (!backdropInvalidationPending) {
+      backdropInvalidationPending = true
+      backdropEpoch++
+      postOnAnimation {
+        backdropInvalidationPending = false
+      }
+    }
   }
 
   // The pager is still a View. Supply the already recorded pixels to the official
@@ -177,8 +184,11 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
     ) {
       @Suppress("UNUSED_VARIABLE")
       val epoch = backdropEpoch
-      val source = contentNode?.takeIf { it.hasDisplayList() } ?: return
-      if (coordinates?.isAttached != true) return
+      val source = contentNode?.takeIf { it.hasDisplayList() }
+      if (source == null || coordinates?.isAttached != true) {
+        drawRect(androidx.compose.ui.graphics.Color(opaqueBackdropColor(contentBackgroundColor)))
+        return
+      }
       val position = coordinates.positionInWindow()
       getLocationInWindow(location)
       val dx = position.x - location[0]
@@ -772,6 +782,7 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
     blurAnimator = null
     appbarMaskAnimator?.cancel()
     appbarMaskAnimator = null
+    backdropInvalidationPending = false
     navigationBackdrop.clear()
     contentNode = null
     appbarSourceNode = null
