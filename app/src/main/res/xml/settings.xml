@@ -98,12 +98,6 @@
     app:title="@string/pref_group_about">
 
     <androidx.preference.Preference
-      app:icon="@drawable/ic_upgrade"
-      app:key="getUpdates"
-      app:summary="@string/settings_get_updates_summary"
-      app:title="@string/settings_get_updates" />
-
-    <androidx.preference.Preference
       app:icon="@drawable/ic_settings_about"
       app:key="about"
       app:summary="@string/settings_about_summary"

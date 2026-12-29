@@ -6,7 +6,7 @@ object URLManager {
   const val PLAY_STORE_DETAIL_PAGE = "https://play.google.com/store/apps/details?id=com.absinthe.libchecker"
 
   const val GITHUB_HOST = "https://github.com/"
-  const val GITHUB_REPO_PAGE = "https://github.com/kirifox2525/LibChecker"
+  const val GITHUB_REPO_PAGE = "https://github.com/kirifox2525/ReLibChecker"
   const val FDROID_PAGE = "https://f-droid.org/packages/com.absinthe.libchecker/"
   const val SHIZUKU_DOWNLOAD = "https://shizuku.rikka.app/download/"
 

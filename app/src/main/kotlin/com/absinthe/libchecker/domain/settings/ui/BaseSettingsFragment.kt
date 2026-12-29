@@ -33,8 +33,10 @@ import com.absinthe.libchecker.ui.base.ThemedListHost
 import com.absinthe.libchecker.ui.base.bindSettingsListAppBar
 import com.absinthe.libchecker.ui.preference.buildPreferenceItemRenderState
 import com.absinthe.libchecker.ui.preference.findPreferencePosition
+import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.utils.Telemetry
 import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
+import kotlin.math.roundToInt
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import rikka.widget.borderview.BorderRecyclerView
@@ -87,7 +89,7 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
   // host for app-bar anchors, blur and restoration, with a single theme for all pooled rows.
   override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
     val list = super.onCreateView(inflater, container, savedInstanceState)
-    return ThemedListHost(list, appearance, maxWidthDp = 840, enableGlassBackdrop = true) { Dialogs() }
+    return ThemedListHost(list, appearance, useSurfaceBackground = true, enableGlassBackdrop = true) { Dialogs() }
   }
 
   @Composable
@@ -131,10 +133,13 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
     (activity as? IAppBarContainer)?.prepareAppbarContentInset(recyclerView)
     recyclerView.applySettingsBottomPadding()
 
+    val horizontalInset = (LcSize.pageInset.value * recyclerView.resources.displayMetrics.density).roundToInt()
+    recyclerView.clipToPadding = false
+    recyclerView.updatePadding(left = horizontalInset, right = horizontalInset)
     val lp = recyclerView.layoutParams
     if (lp is FrameLayout.LayoutParams) {
-      lp.rightMargin = recyclerView.context.resources.getDimension(R.dimen.normal_padding).toInt()
-      lp.leftMargin = lp.rightMargin
+      lp.leftMargin = 0
+      lp.rightMargin = 0
     }
 
     prefRecyclerView = recyclerView

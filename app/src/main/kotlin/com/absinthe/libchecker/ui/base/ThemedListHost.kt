@@ -45,6 +45,7 @@ internal class ThemedListHost(
   private val content: View,
   appearance: AppearanceSettingsRepository,
   private val maxWidthDp: Int? = null,
+  private val useSurfaceBackground: Boolean = maxWidthDp != null,
   private val enableGlassBackdrop: Boolean = false,
   dialogs: @Composable () -> Unit = {}
 ) : FrameLayout(content.context) {
@@ -124,7 +125,7 @@ internal class ThemedListHost(
     addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL))
     addView(overlayContainer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     overlay.setLibCheckerContent(appearance) {
-      val surface = if (maxWidthDp == null) MiuixTheme.colorScheme.background else MiuixTheme.colorScheme.surface
+      val surface = if (useSurfaceBackground) MiuixTheme.colorScheme.surface else MiuixTheme.colorScheme.background
       val argb = surface.toArgb()
       if (enableGlassBackdrop) {
         CompositionLocalProvider(

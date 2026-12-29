@@ -45,6 +45,12 @@ class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container)
     super.onViewCreated(view, savedInstanceState)
     requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backCallback)
     childFragmentManager.addOnBackStackChangedListener(backStackListener)
+    childFragmentManager.setFragmentResultListener(AboutFragment.REQUEST_CHECK_UPDATES, viewLifecycleOwner) { _, _ ->
+      val tag = InAppUpdateDialogFragment::class.java.name
+      if (!childFragmentManager.isStateSaved && childFragmentManager.findFragmentByTag(tag) == null) {
+        InAppUpdateDialogFragment().show(childFragmentManager, tag)
+      }
+    }
     viewLifecycleOwner.lifecycleScope.launch {
       viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
         home.navigation.collect { state ->

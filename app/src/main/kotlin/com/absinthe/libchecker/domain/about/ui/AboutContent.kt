@@ -2,11 +2,16 @@ package com.absinthe.libchecker.domain.about.ui
 
 import android.text.method.LinkMovementMethod
 import android.widget.TextView
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,27 +20,34 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,8 +82,11 @@ internal fun AboutScreen(
   showLicensesSheet: Boolean,
   message: AboutMessage?,
   topInset: Dp,
-  listState: LazyListState = rememberLazyListState(),
+  updateBadgeVisible: Boolean = false,
+  scrollState: ScrollState = rememberScrollState(),
   onScrolledChange: (Boolean) -> Unit,
+  onTitleAlphaChange: (Float) -> Unit = {},
+  onCheckUpdates: () -> Unit = {},
   onOpenUrl: (String) -> Unit,
   onDevelopers: () -> Unit,
   onContributors: () -> Unit,
@@ -83,9 +98,19 @@ internal fun AboutScreen(
   val colors = MiuixTheme.colorScheme
   val shaderSupported = isRuntimeShaderSupported()
   val backdrop = if (shaderSupported) rememberLayerBackdrop(backgroundColor = colors.surface) else null
+  val heroTravel = remember { mutableIntStateOf(0) }
+  val progress = remember(scrollState) {
+    { (scrollState.value.toFloat() / heroTravel.intValue.coerceAtLeast(1)).coerceIn(0f, 1f) }
+  }
+  val showTitle by remember(progress) { derivedStateOf { progress() >= 0.45f } }
+  val titleAlpha by animateFloatAsState(if (showTitle) 1f else 0f, tween(200), label = "aboutTitleAlpha")
 
-  LaunchedEffect(listState) {
-    snapshotFlow { listState.canScrollBackward }
+  LaunchedEffect(titleAlpha) {
+    onTitleAlphaChange(titleAlpha)
+  }
+
+  LaunchedEffect(scrollState) {
+    snapshotFlow { progress() >= 0.8f }
       .distinctUntilChanged()
       .collect(onScrolledChange)
   }
@@ -99,74 +124,116 @@ internal fun AboutScreen(
       modifier = Modifier
         .fillMaxSize()
         .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
-      isFullSize = true
+      isFullSize = true,
+      alpha = { 1f - progress() }
     ) {
       val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-      LazyColumn(
-        state = listState,
-        modifier = Modifier
-          .fillMaxSize()
-          .widthIn(max = 840.dp)
-          .align(Alignment.TopCenter)
-          .testTag("about_list"),
-        contentPadding = PaddingValues(
-          start = LcSize.pageInset,
-          end = LcSize.pageInset,
-          top = topInset + 24.dp,
-          bottom = navBottom + 24.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-      ) {
-        item(key = "header") {
-          AboutHeroHeader()
-        }
-        item(key = "links") {
-          AboutCard(shaderSupported) {
-            ArrowPreference(
-              title = "GitHub",
-              endActions = {
-                Text(
-                  text = "kirifox2525/LibChecker",
-                  fontSize = MiuixTheme.textStyles.body2.fontSize,
-                  color = colors.onSurfaceVariantActions
+      val bottomPad = navBottom + 24.dp
+      BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val viewport = (maxHeight - topInset - bottomPad).coerceAtLeast(0.dp)
+        val shortViewport = viewport < 480.dp
+        Layout(
+          modifier = Modifier.fillMaxSize(),
+          content = {
+            AboutHeroHeader(
+              progress = progress,
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                  top = topInset + if (shortViewport) 48.dp else 84.dp,
+                  bottom = if (shortViewport) 56.dp else 96.dp
                 )
-              },
-              onClick = { onOpenUrl(URLManager.GITHUB_REPO_PAGE) }
             )
-          }
-        }
-        item(key = "team") {
-          AboutCard(shaderSupported) {
-            ArrowPreference(
-              title = stringResource(R.string.about_devs),
-              onClick = onDevelopers
-            )
-            ArrowPreference(
-              title = stringResource(R.string.about_contribs),
-              onClick = onContributors
-            )
-            ArrowPreference(
-              title = stringResource(R.string.about_credits),
-              onClick = onCredits
-            )
-          }
-        }
-        item(key = "licenses") {
-          AboutCard(shaderSupported) {
-            ArrowPreference(
-              title = stringResource(R.string.about_libraries),
-              modifier = Modifier.testTag("about_open_source_licenses"),
-              endActions = {
-                libraries?.takeIf { it.isNotEmpty() }?.let { list ->
-                  Text(
-                    text = list.size.toString(),
-                    fontSize = MiuixTheme.textStyles.body2.fontSize,
-                    color = colors.onSurfaceVariantActions
+            Column(
+              modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .testTag("about_list")
+                .padding(
+                  start = LcSize.pageInset,
+                  end = LcSize.pageInset,
+                  top = topInset,
+                  bottom = bottomPad
+                ),
+              horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+              Spacer(
+                Modifier.layout { measurable, constraints ->
+                  val height = heroTravel.intValue
+                  val spacer = measurable.measure(
+                    constraints.copy(minHeight = height, maxHeight = height)
                   )
+                  layout(spacer.width, spacer.height) { spacer.placeRelative(0, 0) }
                 }
-              },
-              onClick = { onShowLicenses(true) }
-            )
+              )
+              Box(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .heightIn(min = viewport)
+              ) {
+                Column(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                  AboutCard(shaderSupported) {
+                    ArrowPreference(
+                      title = stringResource(R.string.settings_get_updates),
+                      endActions = {
+                        Row(
+                          horizontalArrangement = Arrangement.spacedBy(6.dp),
+                          verticalAlignment = Alignment.CenterVertically
+                        ) {
+                          AboutEndLabel(stringResource(R.string.about_check_updates))
+                          if (updateBadgeVisible) {
+                            Box(
+                              Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(colors.error)
+                            )
+                          }
+                        }
+                      },
+                      onClick = onCheckUpdates
+                    )
+                  }
+                  AboutCard(shaderSupported) {
+                    ArrowPreference(
+                      title = stringResource(R.string.about_devs),
+                      onClick = onDevelopers
+                    )
+                    ArrowPreference(
+                      title = stringResource(R.string.about_contribs),
+                      onClick = onContributors
+                    )
+                    ArrowPreference(
+                      title = stringResource(R.string.about_credits),
+                      onClick = onCredits
+                    )
+                  }
+                  AboutCard(shaderSupported) {
+                    ArrowPreference(
+                      title = stringResource(R.string.about_view_source_code),
+                      endActions = { AboutEndLabel("GitHub") },
+                      onClick = { onOpenUrl(URLManager.GITHUB_REPO_PAGE) }
+                    )
+                    ArrowPreference(
+                      title = stringResource(R.string.about_libraries),
+                      modifier = Modifier.testTag("about_open_source_licenses"),
+                      onClick = { onShowLicenses(true) }
+                    )
+                  }
+                }
+              }
+            }
+          }
+        ) { measurables, constraints ->
+          val hero = measurables[0].measure(constraints.copy(minHeight = 0))
+          heroTravel.intValue = (hero.height - topInset.roundToPx()).coerceAtLeast(0)
+          val info = measurables[1].measure(constraints)
+          layout(info.width, info.height) {
+            hero.placeRelative(0, 0)
+            info.placeRelative(0, 0)
           }
         }
       }
@@ -226,46 +293,74 @@ internal fun AboutScreen(
 }
 
 @Composable
-private fun AboutCard(glass: Boolean, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+private fun AboutEndLabel(text: String) {
+  Text(
+    text = text,
+    style = MiuixTheme.textStyles.body2,
+    color = MiuixTheme.colorScheme.onSurfaceVariantActions
+  )
+}
+
+@Composable
+private fun AboutCard(glass: Boolean, content: @Composable ColumnScope.() -> Unit) {
   if (glass) {
-    GlassCard(modifier = Modifier.fillMaxWidth(), content = content)
+    GlassCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 16.dp, content = content)
   } else {
-    Card(modifier = Modifier.fillMaxWidth(), content = content)
+    Card(modifier = Modifier.fillMaxWidth(), cornerRadius = 16.dp, content = content)
   }
 }
 
 @Composable
-private fun AboutHeroHeader() {
+private fun AboutHeroHeader(
+  progress: () -> Float,
+  modifier: Modifier = Modifier
+) {
   val colors = MiuixTheme.colorScheme
+  val fullyCollapsed by remember(progress) { derivedStateOf { progress() >= 0.5f } }
   Column(
-    modifier = Modifier
-      .fillMaxWidth()
-      .padding(top = 12.dp, bottom = 12.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(6.dp)
+    modifier = modifier.then(if (fullyCollapsed) Modifier.clearAndSetSemantics {} else Modifier),
+    horizontalAlignment = Alignment.CenterHorizontally
   ) {
-    AppIcon(R.mipmap.ic_launcher, size = 84.dp)
-    Spacer(Modifier.height(4.dp))
+    AppIcon(
+      R.mipmap.ic_launcher,
+      size = 96.dp,
+      modifier = Modifier.aboutHeroExit(progress, start = 0.35f)
+    )
     Text(
       text = stringResource(R.string.app_name),
       color = colors.onSurface,
       fontWeight = FontWeight.Bold,
-      fontSize = 28.sp
+      fontSize = 32.sp,
+      modifier = Modifier
+        .padding(top = 12.dp, bottom = 5.dp)
+        .aboutHeroExit(progress, start = 0.20f)
     )
     Text(
-      text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-      modifier = Modifier.testTag("about_version"),
-      fontSize = 14.sp,
+      text = "v${stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)}",
+      modifier = Modifier
+        .testTag("about_version")
+        .aboutHeroExit(progress, start = 0.05f),
+      style = MiuixTheme.textStyles.body2,
       color = colors.onSurfaceVariantSummary
     )
     Text(
       text = stringResource(R.string.about_info),
-      modifier = Modifier.padding(horizontal = LcSize.pageInset, vertical = 6.dp),
+      modifier = Modifier
+        .padding(horizontal = 32.dp, vertical = 10.dp)
+        .aboutHeroExit(progress, start = 0.0f),
       textAlign = TextAlign.Center,
-      fontSize = 14.sp,
+      style = MiuixTheme.textStyles.body2,
       color = colors.onSurfaceSecondary
     )
   }
+}
+
+private fun Modifier.aboutHeroExit(progress: () -> Float, start: Float): Modifier = graphicsLayer {
+  val phase = ((progress() - start) / 0.15f).coerceIn(0f, 1f)
+  alpha = 1f - phase
+  val scale = 1f - 0.05f * phase
+  scaleX = scale
+  scaleY = scale
 }
 
 @Composable

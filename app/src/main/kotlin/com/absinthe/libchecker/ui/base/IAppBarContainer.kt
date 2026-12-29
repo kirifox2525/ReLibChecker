@@ -9,4 +9,5 @@ interface IAppBarContainer {
   fun setFloatingNavBarEnabled(enabled: Boolean)
   fun prepareAppbarContentInset(targetView: View)
   fun setLiftOnScrollTargetView(targetView: View)
+  fun setSubpageTitleAlpha(alpha: Float) = Unit
 }

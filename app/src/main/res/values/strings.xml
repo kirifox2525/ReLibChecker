@@ -116,6 +116,8 @@
   <string name="about_credits">Credits</string>
   <string name="about_libraries">Open-source licenses</string>
   <string name="about_libraries_unavailable">Licenses unavailable</string>
+  <string name="about_view_source_code">View source code</string>
+  <string name="about_check_updates">Check for updates</string>
   <string name="about_website">Website</string>
   <string name="about_acknowledgement">Acknowledgement</string>
   <string name="about_declaration">Declaration</string>

@@ -60,8 +60,8 @@ class AndroidGitHubContributorsRepository : GitHubContributorsRepository {
   }
 
   private companion object {
-    const val GITHUB_OWNER = "LibChecker"
-    const val GITHUB_REPO = "LibChecker"
+    const val GITHUB_OWNER = "kirifox2525"
+    const val GITHUB_REPO = "ReLibChecker"
     const val GITHUB_PAGE_SIZE = 100
   }
 }

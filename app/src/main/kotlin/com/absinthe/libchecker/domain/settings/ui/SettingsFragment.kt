@@ -195,13 +195,6 @@ class SettingsFragment : BaseSettingsFragment() {
       summary = "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})"
       bindDebouncedClick { (parentFragment as SettingsContainerFragment).openAbout() }
     }
-    findPreference<Preference>(Constants.PREF_GET_UPDATES)?.bindDebouncedClick {
-      InAppUpdateDialogFragment().show(
-        childFragmentManager,
-        InAppUpdateDialogFragment::class.java.name
-      )
-      recordPreferenceEvent(Constants.PREF_GET_UPDATES)
-    }
     findPreference<Preference>(Constants.PREF_GITHUB_API_TOKEN)?.let(::bindGitHubTokenPreference)
     findPreference<TwoStatePreference>(Constants.PREF_ANONYMOUS_ANALYTICS)?.isVisible =
       getBoolean(R.bool.is_foss).not()
@@ -211,7 +204,7 @@ class SettingsFragment : BaseSettingsFragment() {
     super.onViewCreated(view, savedInstanceState)
     if (OsUtils.atLeastQ()) bindComponentMonitor()
     settingsViewModel.updateBadgeVisible.onEach { visible ->
-      showUpdateBadge(Constants.PREF_GET_UPDATES, visible)
+      showUpdateBadge(Constants.PREF_ABOUT, visible)
     }.launchIn(viewLifecycleOwner.lifecycleScope)
     viewLifecycleOwner.lifecycleScope.launch {
       viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {

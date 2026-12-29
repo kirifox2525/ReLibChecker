@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -121,6 +122,7 @@ class MainActivity :
   internal var statisticsIcon by mutableStateOf(R.drawable.ic_reference_list)
     private set
   private var loading by mutableStateOf(false)
+  private var subpageTitleAlphaState by mutableFloatStateOf(1f)
   private val pageTopBarConfigs = mutableStateMapOf<HomeDestination, HomeTopBarPageConfig>()
   private val appTitle by lazy(LazyThreadSafetyMode.NONE) {
     LCAppUtils.buildAppTitle(this).toString().trimEnd()
@@ -277,6 +279,10 @@ class MainActivity :
 
   override fun prepareAppbarContentInset(targetView: View) = appearance.appBar.prepareAppbarContentInset(targetView)
 
+  override fun setSubpageTitleAlpha(alpha: Float) {
+    subpageTitleAlphaState = alpha.coerceIn(0f, 1f)
+  }
+
   override fun updateStatisticsIcon(treemap: Boolean) {
     statisticsIcon = if (treemap) R.drawable.ic_reference_treemap else R.drawable.ic_reference_list
   }
@@ -421,10 +427,18 @@ class MainActivity :
     val glassRailState = appearance.navigation.glassRailState
     val useGlassSidebar = appearance.navigation.pad && appearance.navigation.useFloatingItems && glassRailState != null
     val titleAlpha: () -> Float = remember(useGlassSidebar, subpage, glassRailState) {
-      if (useGlassSidebar && subpage == null) {
-        { glassRailState.progress }
-      } else {
-        { 1f }
+      when {
+        subpage != null -> {
+          { subpageTitleAlphaState }
+        }
+
+        useGlassSidebar -> {
+          { glassRailState.progress }
+        }
+
+        else -> {
+          { 1f }
+        }
       }
     }
     val centerObstructionStart by remember(useGlassSidebar, glassRailState) {
@@ -469,6 +483,9 @@ class MainActivity :
   }
 
   private fun renderNavigation(state: HomeNavigationState) {
+    if (state.subpage == null) {
+      subpageTitleAlphaState = 1f
+    }
     val bottomNav = binding.navView as? FloatingBottomNavigationView
     if (bottomNav != null) {
       val show = state.showBottomNavigation
