@@ -109,30 +109,6 @@
       app:summary="@string/settings_about_summary"
       app:title="@string/settings_about" />
 
-    <androidx.preference.Preference
-      app:icon="@drawable/ic_question"
-      app:key="help"
-      app:summary="@string/help_docs_summary"
-      app:title="@string/help_docs" />
-
-    <androidx.preference.Preference
-      app:icon="@drawable/ic_translate"
-      app:key="translation"
-      app:summary="@string/settings_translate_summary"
-      app:title="@string/settings_translate" />
-
-    <androidx.preference.Preference
-      app:icon="@drawable/ic_favorite"
-      app:key="rate"
-      app:summary="@string/settings_rate_us_summary"
-      app:title="@string/settings_rate_us" />
-
-    <androidx.preference.Preference
-      app:icon="@drawable/ic_lib_telegram"
-      app:key="tg"
-      app:summary="@string/join_telegram_group_summary"
-      app:title="@string/join_telegram_group" />
-
     <androidx.preference.SwitchPreferenceCompat
       app:defaultValue="true"
       app:icon="@drawable/ic_firebase_monochrome"

@@ -1,6 +1,5 @@
 package com.absinthe.libchecker.domain.settings.ui
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -13,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -201,44 +199,13 @@ class SettingsFragment : BaseSettingsFragment() {
       bindDebouncedClick { (parentFragment as SettingsContainerFragment).openAbout() }
     }
     findPreference<Preference>(Constants.PREF_GET_UPDATES)?.bindDebouncedClick {
-      GetUpdatesDialogFragment().show(
+      InAppUpdateDialogFragment().show(
         childFragmentManager,
-        GetUpdatesDialogFragment::class.java.name
+        InAppUpdateDialogFragment::class.java.name
       )
       recordPreferenceEvent(Constants.PREF_GET_UPDATES)
     }
     findPreference<Preference>(Constants.PREF_GITHUB_API_TOKEN)?.let(::bindGitHubTokenPreference)
-    findPreference<Preference>(Constants.PREF_TRANSLATION)?.bindClick {
-      requireContext().openUrlInBrowser(URLManager.CROWDIN_PAGE)
-    }
-    findPreference<Preference>(Constants.PREF_HELP)?.bindClick {
-      requireContext().openUrlInBrowser(URLManager.DOCS_PAGE)
-    }
-    findPreference<Preference>(Constants.PREF_RATE)?.bindClick {
-      runCatching {
-        startActivity(
-          Intent(Intent.ACTION_VIEW).apply {
-            data = URLManager.PLAY_STORE_DETAIL_PAGE.toUri()
-          }
-        )
-        recordPreferenceEvent(Constants.PREF_RATE)
-      }.getOrElse { e ->
-        if (e !is ActivityNotFoundException) throw e
-        Timber.e(e)
-      }
-    }
-    findPreference<Preference>(Constants.PREF_TELEGRAM)?.bindClick {
-      runCatching {
-        startActivity(
-          Intent(Intent.ACTION_VIEW, URLManager.TELEGRAM_GROUP.toUri())
-            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-        recordPreferenceEvent(Constants.PREF_TELEGRAM)
-      }.getOrElse { e ->
-        if (e !is ActivityNotFoundException) throw e
-        Timber.e(e)
-      }
-    }
     findPreference<TwoStatePreference>(Constants.PREF_ANONYMOUS_ANALYTICS)?.isVisible =
       getBoolean(R.bool.is_foss).not()
   }

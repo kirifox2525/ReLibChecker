@@ -9,7 +9,6 @@ import com.absinthe.libchecker.domain.app.update.AppUpdateChannel
 import com.absinthe.libchecker.domain.app.update.AppUpdateInstallResult
 import com.absinthe.libchecker.domain.rules.CloudRulesChecks
 import com.absinthe.libchecker.domain.rules.CloudRulesUpdatePlan
-import com.absinthe.libchecker.domain.settings.model.GetUpdatesDialogState
 import com.absinthe.libchecker.domain.settings.model.LocalePreferenceDisplayData
 import com.absinthe.libchecker.domain.settings.repository.GitHubCredentialsRepository
 import com.absinthe.libchecker.domain.settings.repository.NavigationEffect
@@ -142,10 +141,6 @@ class SettingsViewModel(
 
   fun setSnapshotKeepRule(rule: String) {
     settingsWorkflow.setSnapshotKeepRule(rule)
-  }
-
-  fun buildGetUpdatesDialogState(): GetUpdatesDialogState {
-    return settingsWorkflow.buildGetUpdatesDialogState()
   }
 
   fun getLibReferenceThreshold(): Int {

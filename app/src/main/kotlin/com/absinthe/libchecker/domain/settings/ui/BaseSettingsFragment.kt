@@ -55,11 +55,7 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
   private companion object {
     val NAVIGATION_PREFERENCE_KEYS = setOf(
       APPEARANCE_PREFERENCE_KEY,
-      Constants.PREF_ABOUT,
-      Constants.PREF_TRANSLATION,
-      Constants.PREF_HELP,
-      Constants.PREF_RATE,
-      Constants.PREF_TELEGRAM
+      Constants.PREF_ABOUT
     )
   }
 

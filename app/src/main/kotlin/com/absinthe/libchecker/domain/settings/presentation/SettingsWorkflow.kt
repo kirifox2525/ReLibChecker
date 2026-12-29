@@ -6,9 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.FileProvider
 import com.absinthe.libchecker.BuildConfig
-import com.absinthe.libchecker.R
 import com.absinthe.libchecker.api.bean.GetAppUpdateInfo
-import com.absinthe.libchecker.constant.URLManager
 import com.absinthe.libchecker.domain.app.update.AppSelfUpdatePolicy
 import com.absinthe.libchecker.domain.app.update.AppUpdateChannel
 import com.absinthe.libchecker.domain.app.update.AppUpdateInstallResult
@@ -17,9 +15,6 @@ import com.absinthe.libchecker.domain.rules.CloudRulesRepository
 import com.absinthe.libchecker.domain.rules.CloudRulesUpdatePlan
 import com.absinthe.libchecker.domain.rules.RuleSettingsRepository
 import com.absinthe.libchecker.domain.settings.appearance.NightModeResolver
-import com.absinthe.libchecker.domain.settings.model.GetUpdatesAction
-import com.absinthe.libchecker.domain.settings.model.GetUpdatesDialogState
-import com.absinthe.libchecker.domain.settings.model.GetUpdatesItem
 import com.absinthe.libchecker.domain.settings.model.LocalePreferenceDisplayData
 import com.absinthe.libchecker.domain.settings.model.LocalePreferenceEntry
 import com.absinthe.libchecker.domain.settings.model.LocalePreferenceSummary
@@ -153,42 +148,6 @@ class SettingsWorkflow(
 
   fun setSnapshotKeepRule(rule: String) {
     snapshotSettingsRepository.keepRule = rule
-  }
-
-  fun buildGetUpdatesDialogState(): GetUpdatesDialogState {
-    val items = listOf(
-      GetUpdatesItem(
-        text = "GitHub",
-        iconRes = R.drawable.ic_github,
-        action = GetUpdatesAction.OpenUri(URLManager.GITHUB_REPO_PAGE)
-      ),
-      GetUpdatesItem(
-        text = "Google Play",
-        iconRes = com.absinthe.lc.rulesbundle.R.drawable.ic_lib_google,
-        action = GetUpdatesAction.OpenUri(URLManager.PLAY_STORE_DETAIL_PAGE)
-      ),
-      GetUpdatesItem(
-        text = "Telegram",
-        iconRes = com.absinthe.lc.rulesbundle.R.drawable.ic_lib_telegram,
-        action = GetUpdatesAction.OpenUri(URLManager.TELEGRAM_RELEASES)
-      ),
-      GetUpdatesItem(
-        text = "F-Droid",
-        iconRes = R.drawable.ic_fdroid,
-        action = GetUpdatesAction.OpenUri(URLManager.FDROID_PAGE)
-      )
-    )
-
-    val visibleItems = if (AppSelfUpdatePolicy.isSelfUpdateEnabled(BuildConfig.IS_DEV_VERSION)) {
-      items + GetUpdatesItem(
-        text = context.getString(R.string.settings_get_updates_in_app),
-        iconRes = R.drawable.ic_logo,
-        action = GetUpdatesAction.OpenInAppUpdate
-      )
-    } else {
-      items
-    }
-    return GetUpdatesDialogState(visibleItems)
   }
 
   fun getLibReferenceThreshold(): Int {
