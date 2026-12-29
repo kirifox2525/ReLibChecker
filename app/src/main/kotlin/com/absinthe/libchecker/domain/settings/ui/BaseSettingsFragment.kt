@@ -87,7 +87,7 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
   // host for app-bar anchors, blur and restoration, with a single theme for all pooled rows.
   override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
     val list = super.onCreateView(inflater, container, savedInstanceState)
-    return ThemedListHost(list, appearance, maxWidthDp = 840) { Dialogs() }
+    return ThemedListHost(list, appearance, maxWidthDp = 840, enableGlassBackdrop = true) { Dialogs() }
   }
 
   @Composable

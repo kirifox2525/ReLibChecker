@@ -26,15 +26,17 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.absinthe.libchecker.constant.Constants
+import com.absinthe.libchecker.ui.base.LocalThemedListBackdrop
+import com.absinthe.libchecker.ui.base.LocalThemedListPopupTracker
 import com.absinthe.libchecker.ui.preference.model.PreferenceItemRenderState
 import com.absinthe.libchecker.ui.theme.LcSize
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -89,17 +91,22 @@ internal fun SettingsRow(
         modifier = modifier.semantics { toggleableState = ToggleableState(checked) }
       )
 
-      entries.isNotEmpty() -> WindowDropdownPreference(
-        items = entries,
-        selectedIndex = selected.coerceAtLeast(0),
-        title = title,
-        summary = state.summary ?: entries.getOrNull(selected),
-        showValue = false,
-        startAction = leading,
-        insideMargin = padding,
-        modifier = modifier,
-        onSelectedIndexChange = onSelect
-      )
+      entries.isNotEmpty() -> {
+        val trackPopup = LocalThemedListPopupTracker.current
+        GlassDropdownPreference(
+          items = entries,
+          selectedIndex = selected.coerceAtLeast(0),
+          title = title,
+          summary = state.summary ?: entries.getOrNull(selected),
+          backdrop = LocalThemedListBackdrop.current,
+          showValue = false,
+          startAction = leading,
+          insideMargin = padding,
+          modifier = modifier,
+          onExpandedChange = { expanded -> trackPopup?.invoke(expanded) },
+          onSelectedIndexChange = onSelect
+        )
+      }
 
       state.preferenceKey == Constants.PREF_LIB_REF_THRESHOLD -> {
         var value by remember(threshold) { mutableIntStateOf(threshold) }
