@@ -58,6 +58,7 @@ import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.LCAppUtils
 import com.absinthe.libchecker.utils.Telemetry
 import com.absinthe.libchecker.utils.extensions.addBackStateHandler
+import com.absinthe.libchecker.utils.extensions.applySystemBarsPadding
 import com.absinthe.libchecker.utils.extensions.isKeyboardShowing
 import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
 import com.absinthe.libchecker.view.app.FloatingNavigationBar
@@ -141,6 +142,10 @@ class MainActivity :
       search.onQueryChange("")
     }
     search.onExpandedChange(false)
+  }
+
+  override fun onApplyContentWindowInsets() {
+    binding.root.applySystemBarsPadding(left = true, right = true)
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -431,6 +436,7 @@ class MainActivity :
         expandable = compactLayout && subpage == null,
         blurActive = appearance.appBar.blurActive,
         isLifted = appearance.appBar.isLifted,
+        isContentScrolled = appearance.appBar.isContentScrolled,
         backdrop = appearance.navigation.topBarBackdrop,
         titleAlpha = titleAlpha,
         centerObstructionStart = centerObstructionStart,

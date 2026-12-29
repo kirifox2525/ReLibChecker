@@ -44,6 +44,8 @@ internal class HomeAppBarController(
   )
   var isLifted by mutableStateOf(false)
     private set
+  var isContentScrolled by mutableStateOf(false)
+    private set
   var blurActive by mutableStateOf(false)
     private set
 
@@ -126,6 +128,13 @@ internal class HomeAppBarController(
     }
     if (recyclerView?.canScrollVertically(-1) != true) {
       resetScrollCollapse()
+    } else {
+      val scrollOffset = recyclerView.computeVerticalScrollOffset().toFloat()
+      topAppBarState.contentOffset = -scrollOffset
+      val limit = topAppBarState.heightOffsetLimit
+      if (limit < 0f && limit > -Float.MAX_VALUE / 2f) {
+        topAppBarState.heightOffset = (-scrollOffset).coerceIn(limit, 0f)
+      }
     }
     targetView.doOnLayout { updateAppbarContentUnderlap() }
     updateAppbarContentUnderlap()
@@ -134,12 +143,16 @@ internal class HomeAppBarController(
   fun updateAppbarContentUnderlap(isLiftedHint: Boolean = false) {
     val contentUnderlaps = !appbarReturnTopRunning && (isLiftedHint || isListItemUnderAppbar())
     blurContainer?.setAppbarContentUnderlap(contentUnderlaps)
-    isLifted = blurContainer?.blurEnabled != true && contentUnderlaps
+    if (isContentScrolled != contentUnderlaps) {
+      isContentScrolled = contentUnderlaps
+      blurContainer?.notifyBackdropChanged()
+    }
+    isLifted = !blurActive && contentUnderlaps
   }
 
   private fun syncViewPagerTopMargin(appbarBottom: Int) {
     val lp = binding.viewpager.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-    val targetMargin = if (blurContainer?.blurEnabled == true) 0 else appbarBottom.coerceAtLeast(0)
+    val targetMargin = if (blurActive) 0 else appbarBottom.coerceAtLeast(0)
     if (lp.topMargin != targetMargin) {
       lp.topMargin = targetMargin
       binding.viewpager.layoutParams = lp
@@ -226,7 +239,7 @@ internal class HomeAppBarController(
   fun isListItemUnderAppbar(): Boolean {
     val recyclerView = appbarScrollTarget ?: return false
     if (recyclerView.canScrollVertically(-1)) return true
-    if (blurContainer?.blurEnabled != true) return false
+    if (!blurActive) return false
     val firstListItem = recyclerView.findTopmostChild() ?: return false
     binding.appbar.getLocationOnScreen(appbarLocation)
     recyclerView.getLocationOnScreen(appbarScrollTargetLocation)
@@ -263,14 +276,19 @@ internal class HomeAppBarController(
     initialPaddingTop: Int,
     appbarBottom: Int
   ) {
-    val progressiveBlurActive = blurContainer?.blurEnabled == true
+    val progressiveBlurActive = blurActive
     val targetPaddingTop = calculateHomeListTopPadding(
       initialPaddingTop = initialPaddingTop,
       appbarBottom = appbarBottom,
       progressiveBlurActive = progressiveBlurActive
     )
-    if (targetView.paddingTop == targetPaddingTop) return
+    val oldPaddingTop = targetView.paddingTop
+    if (oldPaddingTop == targetPaddingTop) return
+    val wasAtTop = targetView is RecyclerView && !targetView.canScrollVertically(-1)
     targetView.updatePadding(top = targetPaddingTop)
+    if (wasAtTop && targetPaddingTop > oldPaddingTop) {
+      targetView.scrollBy(0, oldPaddingTop - targetPaddingTop)
+    }
   }
 
   private fun resolveActionBarHeight(): Int {

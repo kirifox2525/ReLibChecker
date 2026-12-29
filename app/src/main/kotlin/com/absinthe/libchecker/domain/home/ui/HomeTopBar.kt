@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +74,7 @@ internal fun HomeTopBar(
   expandable: Boolean,
   blurActive: Boolean,
   isLifted: Boolean,
+  isContentScrolled: Boolean = isLifted,
   backdrop: Backdrop?,
   titleAlpha: () -> Float,
   centerObstructionStart: Dp,
@@ -96,13 +98,14 @@ internal fun HomeTopBar(
     if (searchExpanded) {
       HomeSearchTopBar(
         search = search,
-        barColor = Color.Transparent
+        barColor = MiuixTheme.colorScheme.surface
       )
     } else if (useGlassTopBar) {
       GlassTopAppBar(
         title = title,
-        isContentScrolled = isLifted || topAppBarState.contentOffset < -1f,
+        isContentScrolled = isContentScrolled || topAppBarState.contentOffset < -1f,
         modifier = Modifier.testTag("home_title_bar").semantics { heading() },
+        contentModifier = Modifier.statusBarsPadding(),
         expandable = expandable,
         progressiveBlur = blurActive,
         backdrop = backdrop,
@@ -128,7 +131,7 @@ internal fun HomeTopBar(
     } else {
       TopAppBar(
         title = title,
-        modifier = Modifier.testTag("home_title_bar").semantics { heading() },
+        modifier = Modifier.statusBarsPadding().testTag("home_title_bar").semantics { heading() },
         expandable = expandable,
         color = Color.Transparent,
         titleColor = MiuixTheme.colorScheme.onSurface,
@@ -159,7 +162,7 @@ internal fun HomeTopBar(
 
     if (progressLoading) {
       LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag("home_progress"))
-    } else if (!blurActive && isLifted) {
+    } else if (!useGlassTopBar && !blurActive && isLifted) {
       HorizontalDivider()
     }
   }
@@ -287,6 +290,7 @@ private fun HomeSearchTopBar(
     modifier = Modifier
       .fillMaxWidth()
       .background(barColor)
+      .statusBarsPadding()
       .heightIn(min = 56.dp)
       .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
     verticalAlignment = Alignment.CenterVertically

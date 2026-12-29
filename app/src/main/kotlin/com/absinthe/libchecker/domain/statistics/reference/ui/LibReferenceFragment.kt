@@ -34,6 +34,7 @@ import com.absinthe.libchecker.domain.statistics.reference.ui.adapter.LibReferen
 import com.absinthe.libchecker.domain.statistics.reference.ui.adapter.MULTIPLE_APPS_ICON_PROVIDER
 import com.absinthe.libchecker.ui.base.BaseActivity
 import com.absinthe.libchecker.ui.base.BaseListControllerFragment
+import com.absinthe.libchecker.ui.base.IAppBarContainer
 import com.absinthe.libchecker.ui.base.ListScreenChrome
 import com.absinthe.libchecker.ui.home.HomeTopBarAction
 import com.absinthe.libchecker.ui.home.INavViewContainer
@@ -150,6 +151,7 @@ class LibReferenceFragment : BaseListControllerFragment<FragmentLibReferenceBind
         }
       }
       loadingView.loadingView.setRuleIconHighlightProvider()
+      (activity as? IAppBarContainer)?.prepareAppbarContentInset(treemapContainer)
       treemap.colorfulRuleIcon = libReferenceViewModel.colorfulRuleIcon
       treemap.onReferenceClick = ::openReferenceApps
       treemapDelegate = ReferenceTreemapDelegate(

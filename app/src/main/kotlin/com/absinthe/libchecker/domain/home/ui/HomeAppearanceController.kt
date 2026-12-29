@@ -63,7 +63,7 @@ internal class HomeAppearanceController(private val binding: ActivityMainBinding
     if (!OsUtils.atLeastT()) return
     val container = blurContainer ?: return
     val effective = effect ?: NavigationEffect.GLASS
-    container.glassBackdropActive = effective != NavigationEffect.OFF || appliedBlur
+    container.glassBackdropActive = true
     container.setNavigationEffect(effective != NavigationEffect.OFF, effective == NavigationEffect.GLASS)
     navigation.updateBackdrop(effective)
   }
@@ -106,18 +106,18 @@ internal class HomeAppearanceController(private val binding: ActivityMainBinding
     container?.setAppbarContentUnderlap(contentUnderlaps)
     if (container != null) navigation.prepareBlurChange(container)
     if (!enabled && container != null) {
-      container.glassBackdropActive = effect != NavigationEffect.OFF
+      container.glassBackdropActive = true
       container.setBlurEnabled(false) transitionEnd@{
         if (blurContainer !== container) return@transitionEnd
         navigation.updateBackdrop(effect)
-        finishLayoutTransition(false)
+        finishLayoutTransition(true)
       }
       return
     }
-    container?.glassBackdropActive = enabled || effect != NavigationEffect.OFF
+    container?.glassBackdropActive = true
     container?.setBlurEnabled(enabled)
     navigation.updateBackdrop(effect)
-    finishLayoutTransition(container?.blurEnabled == true)
+    finishLayoutTransition(container != null)
   }
 
   internal fun appListVisibleBottom(list: View): Int = imeController?.visibleBottom(list) ?: list.height

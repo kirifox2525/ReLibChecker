@@ -126,23 +126,12 @@ internal fun AboutScreen(
               title = "GitHub",
               endActions = {
                 Text(
-                  text = "LibChecker/LibChecker",
+                  text = "kirifox2525/LibChecker",
                   fontSize = MiuixTheme.textStyles.body2.fontSize,
                   color = colors.onSurfaceVariantActions
                 )
               },
               onClick = { onOpenUrl(URLManager.GITHUB_REPO_PAGE) }
-            )
-            ArrowPreference(
-              title = "Telegram",
-              endActions = {
-                Text(
-                  text = "@libcheckerr",
-                  fontSize = MiuixTheme.textStyles.body2.fontSize,
-                  color = colors.onSurfaceVariantActions
-                )
-              },
-              onClick = { onOpenUrl(URLManager.TELEGRAM_GROUP) }
             )
           }
         }
