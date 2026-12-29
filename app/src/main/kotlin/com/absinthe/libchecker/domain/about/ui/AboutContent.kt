@@ -58,6 +58,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -80,7 +81,8 @@ internal fun AboutScreen(
   onDismissMessage: () -> Unit
 ) {
   val colors = MiuixTheme.colorScheme
-  val backdrop = if (isRuntimeShaderSupported()) rememberLayerBackdrop(backgroundColor = colors.surface) else null
+  val shaderSupported = isRuntimeShaderSupported()
+  val backdrop = if (shaderSupported) rememberLayerBackdrop(backgroundColor = colors.surface) else null
 
   LaunchedEffect(listState) {
     snapshotFlow { listState.canScrollBackward }
@@ -93,11 +95,11 @@ internal fun AboutScreen(
     containerColor = colors.surface,
     contentWindowInsets = WindowInsets(0)
   ) {
-    Box(
+    Os3BackgroundEffect(
       modifier = Modifier
         .fillMaxSize()
         .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
-      contentAlignment = Alignment.TopCenter
+      isFullSize = true
     ) {
       val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
       LazyColumn(
@@ -105,6 +107,7 @@ internal fun AboutScreen(
         modifier = Modifier
           .fillMaxSize()
           .widthIn(max = 840.dp)
+          .align(Alignment.TopCenter)
           .testTag("about_list"),
         contentPadding = PaddingValues(
           start = LcSize.pageInset,
@@ -118,7 +121,7 @@ internal fun AboutScreen(
           AboutHeroHeader()
         }
         item(key = "links") {
-          Card(modifier = Modifier.fillMaxWidth()) {
+          AboutCard(shaderSupported) {
             ArrowPreference(
               title = "GitHub",
               endActions = {
@@ -144,7 +147,7 @@ internal fun AboutScreen(
           }
         }
         item(key = "team") {
-          Card(modifier = Modifier.fillMaxWidth()) {
+          AboutCard(shaderSupported) {
             ArrowPreference(
               title = stringResource(R.string.about_devs),
               onClick = onDevelopers
@@ -160,7 +163,7 @@ internal fun AboutScreen(
           }
         }
         item(key = "licenses") {
-          Card(modifier = Modifier.fillMaxWidth()) {
+          AboutCard(shaderSupported) {
             ArrowPreference(
               title = stringResource(R.string.about_libraries),
               modifier = Modifier.testTag("about_open_source_licenses"),
@@ -230,6 +233,15 @@ internal fun AboutScreen(
         dismiss = onDismissMessage
       )
     }
+  }
+}
+
+@Composable
+private fun AboutCard(glass: Boolean, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+  if (glass) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), content = content)
+  } else {
+    Card(modifier = Modifier.fillMaxWidth(), content = content)
   }
 }
 

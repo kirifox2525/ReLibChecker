@@ -48,9 +48,11 @@ import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.entity.License
 import com.mikepenz.aboutlibraries.util.withJson
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,6 +64,16 @@ class AboutSettingsInstrumentedTest {
 
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private val context = instrumentation.targetContext
+
+  @Before
+  fun pauseAmbientBackground() {
+    os3DynamicBackgroundEnabled = false
+  }
+
+  @After
+  fun restoreAmbientBackground() {
+    os3DynamicBackgroundEnabled = true
+  }
 
   @Test
   fun aboutRestoresInSettingsAndUpBackAndTabSelectionReturnToTheRoot() {
