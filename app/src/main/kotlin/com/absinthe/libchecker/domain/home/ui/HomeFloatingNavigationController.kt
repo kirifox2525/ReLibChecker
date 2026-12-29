@@ -29,6 +29,7 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
 internal class HomeFloatingNavigationController(
   private val binding: ActivityMainBinding,
   initiallyFloating: Boolean,
+  initiallyExpanded: Boolean = false,
   private val backdrop: () -> BlurCoordinatorLayout?,
   private val refreshIme: () -> Unit,
   private val updateUnderlap: () -> Unit
@@ -58,11 +59,17 @@ internal class HomeFloatingNavigationController(
     private set
 
   val pad = binding.navView is FloatingNavigationRailView && resources.configuration.smallestScreenWidthDp >= 600
-  val glassRailState = if (pad) GlassNavigationRailState(initialExpanded = false) else null
+  val glassRailState = if (pad) GlassNavigationRailState(initialExpanded = initiallyExpanded) else null
   val sidebarExpanded get() = glassRailState?.expanded == true
   val compactPad get() = pad && useFloatingItems && !sidebarExpanded
   val shouldSnapSidebarNavigation get() = pad && (!useFloatingItems || sidebarExpanded)
-  var padContentStartInset by mutableStateOf(0.dp)
+  var padContentStartInset by mutableStateOf(
+    if (pad && initiallyFloating && initiallyExpanded) {
+      GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth
+    } else {
+      0.dp
+    }
+  )
     private set
 
   fun showSidebar(expanded: Boolean) {

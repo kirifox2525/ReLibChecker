@@ -12,6 +12,9 @@ interface AppearanceSettingsRepository {
   var useMaterialColors: Boolean
   var navigationEffect: NavigationEffect?
   var isFloatingNavBar: Boolean
+  var isPadSidebarExpanded: Boolean
+    get() = false
+    set(_) = Unit
   var colorfulRuleIcon: Boolean
   val appearance: AppearanceSettings
   val appearanceValues: Flow<AppearanceSettings>

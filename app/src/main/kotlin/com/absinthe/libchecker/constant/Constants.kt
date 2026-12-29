@@ -106,6 +106,7 @@ object Constants {
   const val PREF_MATERIAL_COLORS = "materialColors"
   const val PREF_NAVIGATION_EFFECT = "navigationEffect"
   const val PREF_FLOATING_NAV_BAR = "floatingNavBar"
+  const val PREF_PAD_SIDEBAR_EXPANDED = "padSidebarExpanded"
 
   const val GET_INSTALLED_APPS = "com.android.permission.GET_INSTALLED_APPS"
 

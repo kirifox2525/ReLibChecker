@@ -1,6 +1,5 @@
 package com.absinthe.libchecker.domain.settings.ui
 
-import android.graphics.drawable.Drawable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -24,7 +22,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.ui.base.LocalThemedListBackdrop
 import com.absinthe.libchecker.ui.base.LocalThemedListPopupTracker
@@ -43,7 +40,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun SettingsRow(
   title: String,
   state: PreferenceItemRenderState?,
-  icon: Drawable?,
   entries: List<String>,
   selected: Int,
   threshold: Int,
@@ -71,14 +67,6 @@ internal fun SettingsRow(
       .background(colors.surfaceContainer)
       .heightIn(min = 56.dp)
     val padding = PaddingValues(horizontal = LcSize.pageInset, vertical = 14.dp)
-    val leading: @Composable () -> Unit = {
-      AsyncImage(
-        model = icon,
-        contentDescription = null,
-        modifier = Modifier.size(26.dp),
-        colorFilter = ColorFilter.tint(colors.primary)
-      )
-    }
     val checked = state.toggleChecked
     when {
       checked != null -> SwitchPreference(
@@ -86,7 +74,6 @@ internal fun SettingsRow(
         onCheckedChange = onToggle,
         title = title,
         summary = state.summary,
-        startAction = leading,
         insideMargin = padding,
         modifier = modifier.semantics { toggleableState = ToggleableState(checked) }
       )
@@ -102,7 +89,6 @@ internal fun SettingsRow(
           summary = state.summary?.takeIf { it != selectedLabel },
           backdrop = LocalThemedListBackdrop.current,
           showValue = true,
-          startAction = leading,
           insideMargin = padding,
           modifier = modifier,
           onExpandedChange = { expanded -> trackPopup?.invoke(expanded) },
@@ -122,8 +108,7 @@ internal fun SettingsRow(
           title = title,
           summary = state.summary,
           modifier = modifier,
-          insideMargin = padding,
-          startAction = leading
+          insideMargin = padding
         )
       }
 
@@ -131,7 +116,6 @@ internal fun SettingsRow(
         title = title,
         summary = state.summary,
         modifier = modifier,
-        startAction = leading,
         insideMargin = padding,
         onClick = onClick
       )
@@ -140,7 +124,6 @@ internal fun SettingsRow(
         title = title,
         summary = state.summary,
         modifier = modifier,
-        startAction = leading,
         insideMargin = padding,
         onClick = onClick,
         endActions = {

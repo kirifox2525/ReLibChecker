@@ -100,7 +100,13 @@ class MainActivity :
   private val referenceSettings: LibReferenceSettingsRepository by inject()
   private val homeViewModel: HomeViewModel by viewModel()
   private val recentVisitsViewModel: RecentVisitsViewModel by viewModel()
-  private val appearance by lazy { HomeAppearanceController(binding, appearanceSettings.appearance) }
+  private val appearance by lazy {
+    HomeAppearanceController(
+      binding,
+      appearanceSettings.appearance,
+      initialSidebarExpanded = appearanceSettings.isPadSidebarExpanded
+    )
+  }
   private val recentVisits by lazy {
     HomeRecentVisitsController(binding, lifecycleScope, recentVisitsViewModel, appearance::revealNavigation, ::openRecentVisit)
   }
@@ -162,7 +168,9 @@ class MainActivity :
     // Before Android 11 an inset consumer in the pager can starve sibling overlays.
     ViewGroupCompat.installCompatInsetsDispatch(findViewById(android.R.id.content))
     supportFragmentManager.registerFragmentLifecycleCallbacks(fragmentLifecycleCallbacks, false)
-    appearance.navigation.showSidebar(savedInstanceState?.getBoolean("sidebarExpanded") == true)
+    if (savedInstanceState?.containsKey("sidebarExpanded") == true) {
+      appearance.navigation.showSidebar(savedInstanceState.getBoolean("sidebarExpanded"))
+    }
     initView(savedInstanceState?.getInt("homeCurrentPage") ?: homeViewModel.navigation.value.destination.pageIndex)
     initObserver()
     homeViewModel.clearApkCache()
@@ -383,6 +391,13 @@ class MainActivity :
         LaunchedEffect(railState, appearance.navigation.useFloatingItems) {
           snapshotFlow { railState.progress }.collect { progress ->
             appearance.navigation.updatePadContentReservedWidth(progress)
+          }
+        }
+        LaunchedEffect(railState) {
+          snapshotFlow { railState.expanded }.collect { expanded ->
+            if (appearanceSettings.isPadSidebarExpanded != expanded) {
+              appearanceSettings.isPadSidebarExpanded = expanded
+            }
           }
         }
       }

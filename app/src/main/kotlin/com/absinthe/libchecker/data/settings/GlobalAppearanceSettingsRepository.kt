@@ -75,6 +75,12 @@ class GlobalAppearanceSettingsRepository(
       preferences.edit { putBoolean(Constants.PREF_FLOATING_NAV_BAR, value) }
     }
 
+  override var isPadSidebarExpanded: Boolean
+    get() = preferences.getBoolean(Constants.PREF_PAD_SIDEBAR_EXPANDED, false)
+    set(value) {
+      preferences.edit { putBoolean(Constants.PREF_PAD_SIDEBAR_EXPANDED, value) }
+    }
+
   override var colorfulRuleIcon: Boolean
     get() = preferences.getBoolean(Constants.PREF_COLORFUL_ICON, true)
     set(value) {

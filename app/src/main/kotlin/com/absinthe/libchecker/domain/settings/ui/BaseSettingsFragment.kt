@@ -285,12 +285,11 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
         val choice = item as? ListPreference
         val entries = choice?.entries?.map(CharSequence::toString).orEmpty()
         val selected = choice?.findIndexOfValue(choice.value) ?: -1
-        val icon = item.icon
         val label = item.title?.toString().orEmpty()
         val toggle = item as? TwoStatePreference
         row.setContent {
           SettingsRow(
-            label, state, icon, entries, selected, threshold,
+            label, state, entries, selected, threshold,
             onThreshold = ::selectThreshold,
             onSelect = { index ->
               if (choice != null && index != selected) {

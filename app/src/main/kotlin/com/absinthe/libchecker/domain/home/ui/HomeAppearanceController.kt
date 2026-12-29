@@ -12,7 +12,11 @@ import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
 import com.absinthe.libchecker.view.app.HomeNavigationHost
 import com.absinthe.libchecker.view.app.InvalidatingHideBottomViewOnScrollBehavior
 
-internal class HomeAppearanceController(private val binding: ActivityMainBinding, initial: AppearanceSettings) {
+internal class HomeAppearanceController(
+  private val binding: ActivityMainBinding,
+  initial: AppearanceSettings,
+  initialSidebarExpanded: Boolean = false
+) {
   private var effect = initial.navigationEffect
   private var appliedBlur = initial.isBlurDesign
   private var appliedFloating = initial.isFloatingNavBar
@@ -26,6 +30,7 @@ internal class HomeAppearanceController(private val binding: ActivityMainBinding
   val navigation = HomeFloatingNavigationController(
     binding,
     initiallyFloating = initial.isFloatingNavBar,
+    initiallyExpanded = initialSidebarExpanded,
     backdrop = { blurContainer },
     refreshIme = { imeController?.refresh() },
     updateUnderlap = { appBar.updateAppbarContentUnderlap() }
