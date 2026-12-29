@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -233,7 +232,7 @@ private fun HomeTopBarActions(
       if (glass) Spacer(Modifier.width(8.dp))
       val actionIcon = @Composable {
         Icon(
-          painter = painterResource(action.iconRes),
+          painter = rememberSymbolPainter(action.symbol),
           contentDescription = stringResource(action.contentDescriptionRes),
           modifier = Modifier.size(24.dp),
           tint = MiuixTheme.colorScheme.onSurface

@@ -283,6 +283,7 @@ internal class HomePagerController(
       state = pagerState,
       snapAnimationSpec = PagerNavigationSpringSpec
     )
+    val pagerSwipeEnabled = !host.showsTopBarBack
     HorizontalPager(
       state = pagerState,
       modifier = Modifier
@@ -292,7 +293,7 @@ internal class HomePagerController(
           pagerState = pagerState,
           flingBehavior = flingBehavior,
           mode = PagerInterceptionMode.CrossAxis.ordinal,
-          enabled = true
+          enabled = pagerSwipeEnabled
         ),
       userScrollEnabled = false,
       pageNestedScrollConnection = PagerGestureNestedScrollConnection,
@@ -326,7 +327,7 @@ internal class HomePagerController(
           if (visible) mounted = true
         }
       }
-      val nonBlurTopPadding = if (appearance.appBar.blurActive) {
+      val nonBlurTopPadding = if (appearance.appBar.blurActive || destination == HomeDestination.SETTINGS) {
         0.dp
       } else {
         with(density) { pageAppBarState.currentTopBarHeight.toDp() }
@@ -342,18 +343,20 @@ internal class HomePagerController(
               .padding(start = hostStartPadding, top = nonBlurTopPadding)
           )
         }
-        host.RenderPageTopBar(
-          destination = destination,
-          pageAppBarState = pageAppBarState,
-          backdrop = backdropHost.backdrop,
-          isActivePage = page == pagerState.currentPage,
-          modifier = Modifier
-            .align(Alignment.TopCenter)
-            .padding(start = padStartInset)
-            .onSizeChanged { size ->
-              appearance.appBar.onTopBarHeightChanged(destination, size.height)
-            }
-        )
+        if (destination != HomeDestination.SETTINGS) {
+          host.RenderPageTopBar(
+            destination = destination,
+            pageAppBarState = pageAppBarState,
+            backdrop = backdropHost.backdrop,
+            isActivePage = page == pagerState.currentPage,
+            modifier = Modifier
+              .align(Alignment.TopCenter)
+              .padding(start = padStartInset)
+              .onSizeChanged { size ->
+                appearance.appBar.onTopBarHeightChanged(destination, size.height)
+              }
+          )
+        }
       }
     }
   }

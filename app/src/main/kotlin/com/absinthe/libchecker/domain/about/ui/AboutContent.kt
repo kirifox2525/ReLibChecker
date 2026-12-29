@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -31,12 +32,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,13 +62,14 @@ import com.absinthe.libchecker.BuildConfig
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.URLManager
 import com.absinthe.libchecker.ui.components.AppIcon
+import com.absinthe.libchecker.ui.components.SubpageTopBar
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.mikepenz.aboutlibraries.entity.Library
-import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TopAppBarState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
@@ -81,12 +84,12 @@ internal fun AboutScreen(
   libraries: List<Library>?,
   showLicensesSheet: Boolean,
   message: AboutMessage?,
-  topInset: Dp,
   startInset: Dp = 0.dp,
+  blurActive: Boolean = true,
+  centerObstructionStart: Dp = Dp.Unspecified,
   updateBadgeVisible: Boolean = false,
   scrollState: ScrollState = rememberScrollState(),
-  onScrolledChange: (Boolean) -> Unit,
-  onTitleAlphaChange: (Float) -> Unit = {},
+  onBack: () -> Unit = {},
   onCheckUpdates: () -> Unit = {},
   onOpenUrl: (String) -> Unit,
   onDevelopers: () -> Unit,
@@ -97,147 +100,166 @@ internal fun AboutScreen(
   onDismissMessage: () -> Unit
 ) {
   val colors = MiuixTheme.colorScheme
+  val density = LocalDensity.current
   val shaderSupported = isRuntimeShaderSupported()
   val backdrop = if (shaderSupported) rememberLayerBackdrop(backgroundColor = colors.surface) else null
   val heroTravel = remember { mutableIntStateOf(0) }
+  var topBarHeightPx by remember { mutableIntStateOf(0) }
+  val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+  val topInset = if (topBarHeightPx > 0) with(density) { topBarHeightPx.toDp() } else statusBarTop + 56.dp
+  val topAppBarState = remember { TopAppBarState(-Float.MAX_VALUE, 0f, 0f) }
   val progress = remember(scrollState) {
     { (scrollState.value.toFloat() / heroTravel.intValue.coerceAtLeast(1)).coerceIn(0f, 1f) }
   }
   val showTitle by remember(progress) { derivedStateOf { progress() >= 0.45f } }
   val titleAlpha by animateFloatAsState(if (showTitle) 1f else 0f, tween(200), label = "aboutTitleAlpha")
 
-  LaunchedEffect(titleAlpha) {
-    onTitleAlphaChange(titleAlpha)
-  }
-
-  LaunchedEffect(scrollState) {
-    snapshotFlow { progress() >= 0.8f }
-      .distinctUntilChanged()
-      .collect(onScrolledChange)
-  }
-
   Scaffold(
     modifier = Modifier.fillMaxSize(),
     containerColor = colors.surface,
     contentWindowInsets = WindowInsets(0)
   ) {
-    Os3BackgroundEffect(
-      modifier = Modifier
-        .fillMaxSize()
-        .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
-      isFullSize = true,
-      alpha = { 1f - progress() }
-    ) {
-      val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-      val bottomPad = navBottom + 24.dp
-      BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(start = startInset)) {
-        val viewport = (maxHeight - topInset - bottomPad).coerceAtLeast(0.dp)
-        val shortViewport = viewport < 480.dp
-        Layout(
-          modifier = Modifier.fillMaxSize(),
-          content = {
-            AboutHeroHeader(
-              progress = progress,
-              modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                  top = topInset + if (shortViewport) 48.dp else 84.dp,
-                  bottom = if (shortViewport) 56.dp else 96.dp
-                )
-            )
-            Column(
-              modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .testTag("about_list")
-                .padding(
-                  start = LcSize.pageInset,
-                  end = LcSize.pageInset,
-                  top = topInset,
-                  bottom = bottomPad
-                ),
-              horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-              Spacer(
-                Modifier.layout { measurable, constraints ->
-                  val height = heroTravel.intValue
-                  val spacer = measurable.measure(
-                    constraints.copy(minHeight = height, maxHeight = height)
-                  )
-                  layout(spacer.width, spacer.height) { spacer.placeRelative(0, 0) }
-                }
-              )
-              Box(
+    Box(modifier = Modifier.fillMaxSize()) {
+      Os3BackgroundEffect(
+        modifier = Modifier
+          .fillMaxSize()
+          .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
+        isFullSize = true,
+        alpha = { 1f - progress() }
+      ) {
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val bottomPad = navBottom + 24.dp
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(start = startInset)) {
+          val viewport = (maxHeight - topInset - bottomPad).coerceAtLeast(0.dp)
+          val shortViewport = viewport < 480.dp
+          Layout(
+            modifier = Modifier.fillMaxSize(),
+            content = {
+              AboutHeroHeader(
+                progress = progress,
                 modifier = Modifier
                   .fillMaxWidth()
-                  .heightIn(min = viewport)
+                  .padding(
+                    top = topInset + if (shortViewport) 48.dp else 84.dp,
+                    bottom = if (shortViewport) 56.dp else 96.dp
+                  )
+              )
+              Column(
+                modifier = Modifier
+                  .fillMaxSize()
+                  .verticalScroll(scrollState)
+                  .testTag("about_list")
+                  .padding(
+                    start = LcSize.pageInset,
+                    end = LcSize.pageInset,
+                    top = topInset,
+                    bottom = bottomPad
+                  ),
+                horizontalAlignment = Alignment.CenterHorizontally
               ) {
-                Column(
-                  modifier = Modifier.fillMaxWidth(),
-                  verticalArrangement = Arrangement.spacedBy(12.dp)
+                Spacer(
+                  Modifier.layout { measurable, constraints ->
+                    val height = heroTravel.intValue
+                    val spacer = measurable.measure(
+                      constraints.copy(minHeight = height, maxHeight = height)
+                    )
+                    layout(spacer.width, spacer.height) { spacer.placeRelative(0, 0) }
+                  }
+                )
+                Box(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = viewport)
                 ) {
-                  AboutCard(shaderSupported) {
-                    ArrowPreference(
-                      title = stringResource(R.string.settings_get_updates),
-                      endActions = {
-                        Row(
-                          horizontalArrangement = Arrangement.spacedBy(6.dp),
-                          verticalAlignment = Alignment.CenterVertically
-                        ) {
-                          AboutEndLabel(stringResource(R.string.about_check_updates))
-                          if (updateBadgeVisible) {
-                            Box(
-                              Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(colors.error)
-                            )
+                  Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                  ) {
+                    AboutCard(shaderSupported) {
+                      ArrowPreference(
+                        title = stringResource(R.string.settings_get_updates),
+                        endActions = {
+                          Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                          ) {
+                            AboutEndLabel(stringResource(R.string.about_check_updates))
+                            if (updateBadgeVisible) {
+                              Box(
+                                Modifier
+                                  .size(7.dp)
+                                  .clip(CircleShape)
+                                  .background(colors.error)
+                              )
+                            }
                           }
-                        }
-                      },
-                      onClick = onCheckUpdates
-                    )
-                  }
-                  AboutCard(shaderSupported) {
-                    ArrowPreference(
-                      title = stringResource(R.string.about_devs),
-                      onClick = onDevelopers
-                    )
-                    ArrowPreference(
-                      title = stringResource(R.string.about_contribs),
-                      onClick = onContributors
-                    )
-                    ArrowPreference(
-                      title = stringResource(R.string.about_credits),
-                      onClick = onCredits
-                    )
-                  }
-                  AboutCard(shaderSupported) {
-                    ArrowPreference(
-                      title = stringResource(R.string.about_view_source_code),
-                      endActions = { AboutEndLabel("GitHub") },
-                      onClick = { onOpenUrl(URLManager.GITHUB_REPO_PAGE) }
-                    )
-                    ArrowPreference(
-                      title = stringResource(R.string.about_libraries),
-                      modifier = Modifier.testTag("about_open_source_licenses"),
-                      onClick = { onShowLicenses(true) }
-                    )
+                        },
+                        onClick = onCheckUpdates
+                      )
+                    }
+                    AboutCard(shaderSupported) {
+                      ArrowPreference(
+                        title = stringResource(R.string.about_devs),
+                        onClick = onDevelopers
+                      )
+                      ArrowPreference(
+                        title = stringResource(R.string.about_contribs),
+                        onClick = onContributors
+                      )
+                      ArrowPreference(
+                        title = stringResource(R.string.about_credits),
+                        onClick = onCredits
+                      )
+                    }
+                    AboutCard(shaderSupported) {
+                      ArrowPreference(
+                        title = stringResource(R.string.about_view_source_code),
+                        endActions = { AboutEndLabel("GitHub") },
+                        onClick = { onOpenUrl(URLManager.GITHUB_REPO_PAGE) }
+                      )
+                      ArrowPreference(
+                        title = stringResource(R.string.about_libraries),
+                        modifier = Modifier.testTag("about_open_source_licenses"),
+                        onClick = { onShowLicenses(true) }
+                      )
+                    }
                   }
                 }
               }
             }
-          }
-        ) { measurables, constraints ->
-          val hero = measurables[0].measure(constraints.copy(minHeight = 0))
-          heroTravel.intValue = (hero.height - topInset.roundToPx()).coerceAtLeast(0)
-          val info = measurables[1].measure(constraints)
-          layout(info.width, info.height) {
-            hero.placeRelative(0, 0)
-            info.placeRelative(0, 0)
+          ) { measurables, constraints ->
+            val hero = measurables[0].measure(constraints.copy(minHeight = 0))
+            heroTravel.intValue = (hero.height - topInset.roundToPx()).coerceAtLeast(0)
+            val info = measurables[1].measure(constraints)
+            layout(info.width, info.height) {
+              hero.placeRelative(0, 0)
+              info.placeRelative(0, 0)
+            }
           }
         }
       }
+
+      SubpageTopBar(
+        title = stringResource(R.string.settings_about),
+        showBack = true,
+        expandable = false,
+        blurActive = blurActive,
+        isContentScrolled = scrollState.canScrollBackward,
+        backdrop = backdrop,
+        topAppBarState = topAppBarState,
+        titleAlpha = { titleAlpha },
+        backgroundAlpha = { ((progress() - 0.8f) / 0.2f).coerceIn(0f, 1f) },
+        centerObstructionStart = centerObstructionStart,
+        onNavigateUp = onBack,
+        modifier = Modifier
+          .align(Alignment.TopCenter)
+          .padding(start = startInset)
+          .onSizeChanged { size ->
+            if (size.height > 0 && topBarHeightPx != size.height) {
+              topBarHeightPx = size.height
+            }
+          }
+      )
     }
 
     GlassBottomSheet(

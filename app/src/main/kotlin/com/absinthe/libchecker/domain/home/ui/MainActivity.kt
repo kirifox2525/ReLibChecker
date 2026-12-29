@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,7 +121,7 @@ class MainActivity :
   internal var statisticsIcon by mutableStateOf(R.drawable.ic_reference_list)
     private set
   private var loading by mutableStateOf(false)
-  private var subpageTitleAlphaState by mutableFloatStateOf(1f)
+  private var hasSettingsSubpage by mutableStateOf(false)
   private val pageTopBarConfigs = mutableStateMapOf<HomeDestination, HomeTopBarPageConfig>()
   private val appTitle by lazy(LazyThreadSafetyMode.NONE) {
     LCAppUtils.buildAppTitle(this).toString().trimEnd()
@@ -131,7 +130,7 @@ class MainActivity :
     get() = pageTopBarConfigs[homeViewModel.navigation.value.destination] ?: HomeTopBarPageConfig()
   internal val isAppbarLifted: Boolean get() = appearance.appBar.isLifted
   internal val isSearchExpanded: Boolean get() = topBarPageConfig.search?.let { it.visible && it.expanded } == true
-  internal val showsTopBarBack: Boolean get() = homeViewModel.navigation.value.subpage != null
+  internal val showsTopBarBack: Boolean get() = hasSettingsSubpage || homeViewModel.navigation.value.subpage != null
 
   override fun updateTopBarPage(config: HomeTopBarPageConfig) {
     pageTopBarConfigs[HomeDestination.requirePageIndex(currentPageIndex)] = config
@@ -282,9 +281,33 @@ class MainActivity :
   override val padContentStartInsetDp: Dp
     get() = appearance.navigation.padContentStartInset
 
-  override fun setSubpageTitleAlpha(alpha: Float) {
-    subpageTitleAlphaState = alpha.coerceIn(0f, 1f)
-  }
+  override val isCompactHomeLayout: Boolean
+    get() = binding.navView is FloatingBottomNavigationView
+
+  override val isBlurDesignActive: Boolean
+    get() = appearance.appBar.blurActive
+
+  override val homeTopBarTitleAlpha: () -> Float
+    get() {
+      val glassRailState = appearance.navigation.glassRailState
+      val useGlassSidebar = appearance.navigation.pad && appearance.navigation.useFloatingItems && glassRailState != null
+      return if (useGlassSidebar) {
+        { glassRailState.progress }
+      } else {
+        { 1f }
+      }
+    }
+
+  override val homeTopBarCenterObstructionStart: Dp
+    get() {
+      val glassRailState = appearance.navigation.glassRailState
+      val useGlassSidebar = appearance.navigation.pad && appearance.navigation.useFloatingItems && glassRailState != null
+      return if (useGlassSidebar && !glassRailState.expanded && glassRailState.collapsedWidth > 0.dp) {
+        glassRailState.collapsedStart
+      } else {
+        Dp.Unspecified
+      }
+    }
 
   override fun updateStatisticsIcon(treemap: Boolean) {
     statisticsIcon = if (treemap) R.drawable.ic_reference_treemap else R.drawable.ic_reference_list
@@ -430,18 +453,10 @@ class MainActivity :
     val glassRailState = appearance.navigation.glassRailState
     val useGlassSidebar = appearance.navigation.pad && appearance.navigation.useFloatingItems && glassRailState != null
     val titleAlpha: () -> Float = remember(useGlassSidebar, subpage, glassRailState) {
-      when {
-        subpage != null -> {
-          { subpageTitleAlphaState }
-        }
-
-        useGlassSidebar -> {
-          { glassRailState.progress }
-        }
-
-        else -> {
-          { 1f }
-        }
+      if (useGlassSidebar && subpage == null) {
+        { glassRailState.progress }
+      } else {
+        { 1f }
       }
     }
     val centerObstructionStart by remember(useGlassSidebar, glassRailState) {
@@ -486,9 +501,7 @@ class MainActivity :
   }
 
   private fun renderNavigation(state: HomeNavigationState) {
-    if (state.subpage == null) {
-      subpageTitleAlphaState = 1f
-    }
+    hasSettingsSubpage = state.subpage != null
     val bottomNav = binding.navView as? FloatingBottomNavigationView
     if (bottomNav != null) {
       val show = state.showBottomNavigation

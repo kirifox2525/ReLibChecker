@@ -5,13 +5,19 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -33,7 +39,7 @@ import com.absinthe.libchecker.domain.settings.presentation.SettingsViewModel
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.base.IAppBarContainer
 import com.absinthe.libchecker.ui.base.ThemedListHost
-import com.absinthe.libchecker.ui.base.bindSettingsListAppBar
+import com.absinthe.libchecker.ui.components.SubpageTopBar
 import com.absinthe.libchecker.ui.preference.buildPreferenceItemRenderState
 import com.absinthe.libchecker.ui.preference.findPreferencePosition
 import com.absinthe.libchecker.ui.theme.LcSize
@@ -43,6 +49,7 @@ import kotlin.math.roundToInt
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import rikka.widget.borderview.BorderRecyclerView
+import top.yukonga.miuix.kmp.basic.TopAppBarState
 
 internal inline fun dispatchPreferenceClick(
   isInvalidClick: Boolean,
@@ -71,7 +78,17 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
   private var navigationView: View? = null
   private var navigationLayoutChangeListener: View.OnLayoutChangeListener? = null
   protected abstract val preferencesResource: Int
+  protected abstract val topBarTitleRes: Int
+  protected open val showBackButton: Boolean get() = false
   private var threshold by mutableStateOf(LIB_REFERENCE_THRESHOLD_MIN)
+  private val topAppBarState = TopAppBarState(
+    initialHeightOffsetLimit = -Float.MAX_VALUE,
+    initialHeightOffset = 0f,
+    initialContentOffset = 0f
+  )
+  private var isContentScrolled by mutableStateOf(false)
+  private var expandedTopBarHeightPx by mutableIntStateOf(0)
+  private var topBarScrollListener: RecyclerView.OnScrollListener? = null
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     setPreferencesFromResource(preferencesResource, rootKey)
@@ -92,7 +109,42 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
   // host for app-bar anchors, blur and restoration, with a single theme for all pooled rows.
   override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
     val list = super.onCreateView(inflater, container, savedInstanceState)
-    return ThemedListHost(list, appearance, useSurfaceBackground = true, enableGlassBackdrop = true) {
+    return ThemedListHost(
+      content = list,
+      appearance = appearance,
+      useSurfaceBackground = true,
+      enableGlassBackdrop = true,
+      topBar = { backdrop ->
+        val host = activity as? IAppBarContainer
+        val startInset = host?.padContentStartInsetDp ?: 0.dp
+        val compact = host?.isCompactHomeLayout ?: true
+        val blurActive = host?.isBlurDesignActive ?: true
+        val titleAlpha = if (showBackButton) ({ 1f }) else (host?.homeTopBarTitleAlpha ?: { 1f })
+        val obstructionStart = host?.homeTopBarCenterObstructionStart ?: Dp.Unspecified
+        SubpageTopBar(
+          title = stringResource(topBarTitleRes),
+          showBack = showBackButton,
+          expandable = compact && !showBackButton,
+          blurActive = blurActive,
+          isContentScrolled = isContentScrolled,
+          backdrop = backdrop,
+          topAppBarState = topAppBarState,
+          titleAlpha = titleAlpha,
+          centerObstructionStart = obstructionStart,
+          onNavigateUp = { activity?.onBackPressedDispatcher?.onBackPressed() },
+          modifier = Modifier
+            .padding(start = startInset)
+            .onSizeChanged { size ->
+              if (size.height > 0 && (topAppBarState.collapsedFraction < 0.01f || expandedTopBarHeightPx == 0)) {
+                if (expandedTopBarHeightPx != size.height) {
+                  expandedTopBarHeightPx = size.height
+                  applyTopBarListPadding(size.height)
+                }
+              }
+            }
+        )
+      }
+    ) {
       val startInset = (activity as? IAppBarContainer)?.padContentStartInsetDp ?: 0.dp
       val startInsetPx = with(LocalDensity.current) { startInset.roundToPx() }
       SideEffect {
@@ -108,12 +160,63 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
     }
   }
 
+  private fun applyTopBarListPadding(topPx: Int) {
+    if (!::prefRecyclerView.isInitialized || topPx <= 0) return
+    val oldTop = prefRecyclerView.paddingTop
+    if (oldTop == topPx) return
+    val wasAtTop = !prefRecyclerView.canScrollVertically(-1)
+    prefRecyclerView.updatePadding(top = topPx)
+    if (wasAtTop && topPx > oldTop) {
+      prefRecyclerView.scrollBy(0, oldTop - topPx)
+    }
+  }
+
   @Composable
   protected open fun Dialogs() = Unit
 
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
-    bindSettingsListAppBar(listView as BorderRecyclerView)
+    val recycler = listView as BorderRecyclerView
+    val host = view as? ThemedListHost
+    val listener = object : RecyclerView.OnScrollListener() {
+      override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+        if (dy != 0) {
+          topAppBarState.contentOffset = (topAppBarState.contentOffset - dy).coerceAtMost(0f)
+          val limit = topAppBarState.heightOffsetLimit
+          if (limit < 0f && limit > -Float.MAX_VALUE / 2f) {
+            if (dy > 0) {
+              topAppBarState.heightOffset = (topAppBarState.heightOffset - dy).coerceIn(limit, 0f)
+            } else if (!recyclerView.canScrollVertically(-1) || recyclerView.computeVerticalScrollOffset() <= -limit) {
+              topAppBarState.heightOffset = (topAppBarState.heightOffset - dy).coerceIn(limit, 0f)
+            }
+          }
+        }
+        val scrolled = recyclerView.canScrollVertically(-1)
+        if (!scrolled) {
+          topAppBarState.heightOffset = 0f
+          topAppBarState.contentOffset = 0f
+        }
+        if (isContentScrolled != scrolled) {
+          isContentScrolled = scrolled
+        }
+        host?.notifyBackdropChanged()
+      }
+
+      override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+        if (newState != RecyclerView.SCROLL_STATE_IDLE) return
+        val limit = topAppBarState.heightOffsetLimit
+        if (limit >= 0f || limit <= -Float.MAX_VALUE / 2f) return
+        val fraction = topAppBarState.collapsedFraction
+        if (fraction > 0.01f && fraction < 0.99f) {
+          topAppBarState.heightOffset = if (!recyclerView.canScrollVertically(-1) || fraction < 0.5f) 0f else limit
+        }
+      }
+    }
+    topBarScrollListener = listener
+    recycler.addOnScrollListener(listener)
+    if (expandedTopBarHeightPx > 0) {
+      applyTopBarListPadding(expandedTopBarHeightPx)
+    }
   }
 
   protected fun showUpdateBadge(key: String, visible: Boolean) {
@@ -146,12 +249,17 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
     (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
     recyclerView.overScrollMode = RecyclerView.OVER_SCROLL_NEVER
     recyclerView.isVerticalScrollBarEnabled = false
-    (activity as? IAppBarContainer)?.prepareAppbarContentInset(recyclerView)
     recyclerView.applySettingsBottomPadding()
 
     val horizontalInset = (LcSize.pageInset.value * recyclerView.resources.displayMetrics.density).roundToInt()
+    val statusTop = ViewCompat.getRootWindowInsets(requireActivity().window.decorView)
+      ?.getInsets(WindowInsetsCompat.Type.statusBars())
+      ?.top ?: 0
+    val compact = (activity as? IAppBarContainer)?.isCompactHomeLayout ?: true
+    val estimatedBarHeight = ((if (compact && !showBackButton) 108f else 56f) * recyclerView.resources.displayMetrics.density).roundToInt()
+    val initialTop = if (expandedTopBarHeightPx > 0) expandedTopBarHeightPx else statusTop + estimatedBarHeight
     recyclerView.clipToPadding = false
-    recyclerView.updatePadding(left = horizontalInset, right = horizontalInset)
+    recyclerView.updatePadding(left = horizontalInset, top = initialTop, right = horizontalInset)
     val lp = recyclerView.layoutParams
     if (lp is FrameLayout.LayoutParams) {
       lp.leftMargin = 0
@@ -201,6 +309,12 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
   }
 
   override fun onDestroyView() {
+    topBarScrollListener?.let { listener ->
+      if (::prefRecyclerView.isInitialized) {
+        prefRecyclerView.removeOnScrollListener(listener)
+      }
+    }
+    topBarScrollListener = null
     navigationLayoutChangeListener?.let { listener ->
       navigationView?.removeOnLayoutChangeListener(listener)
     }

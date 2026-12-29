@@ -67,7 +67,7 @@ data class HomeNavigationState(
   val subpage: SettingsSubpage? = null,
   val restoreSearch: Boolean = false
 ) {
-  val showBottomNavigation get() = subpage != SettingsSubpage.ABOUT
+  val showBottomNavigation get() = subpage == null
 
   fun select(page: HomeDestination) = if (page == destination) this else HomeNavigationState(page)
 }

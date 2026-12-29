@@ -42,6 +42,7 @@ import timber.log.Timber
 
 class SettingsFragment : BaseSettingsFragment() {
   override val preferencesResource = R.xml.settings
+  override val topBarTitleRes = R.string.title_settings
   private val appSync: AppListSyncCoordinator by activityViewModel()
 
   @RequiresApi(Build.VERSION_CODES.Q)

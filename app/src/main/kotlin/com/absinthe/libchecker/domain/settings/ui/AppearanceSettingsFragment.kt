@@ -23,6 +23,8 @@ import timber.log.Timber
 
 class AppearanceSettingsFragment : BaseSettingsFragment() {
   override val preferencesResource = R.xml.settings_appearance
+  override val topBarTitleRes = R.string.pref_group_appearance
+  override val showBackButton = true
 
   private val appearanceStore = object : PreferenceDataStore() {
     override fun getBoolean(key: String?, defValue: Boolean): Boolean = with(settingsViewModel.appearance) {

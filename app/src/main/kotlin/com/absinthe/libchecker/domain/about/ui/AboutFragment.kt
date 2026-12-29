@@ -5,11 +5,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,7 +35,6 @@ class AboutFragment : Fragment() {
   private var libraries by mutableStateOf<List<Library>?>(null)
   private var showLicensesSheet by mutableStateOf(false)
   private var message by mutableStateOf<AboutMessage?>(null)
-  private var topInsetPx by mutableIntStateOf(0)
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -44,40 +42,23 @@ class AboutFragment : Fragment() {
     showLicensesSheet = savedInstanceState?.getBoolean(SHOW_LICENSES_SHEET) == true
   }
 
-  private var insetProbe: View? = null
-
   override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-    val probe = object : View(requireContext()) {
-      override fun setPadding(left: Int, top: Int, right: Int, bottom: Int) {
-        super.setPadding(left, top, right, bottom)
-        topInsetPx = top
-      }
-    }
-    insetProbe = probe
-    (activity as? IAppBarContainer)?.prepareAppbarContentInset(probe)
-    topInsetPx = probe.paddingTop
     val host = ComposeView(requireContext())
     host.setLibCheckerContent(appearance) {
-      val topInset = with(LocalDensity.current) { topInsetPx.toDp() }
-      val startInset = (activity as? IAppBarContainer)?.padContentStartInsetDp ?: 0.dp
+      val containerHost = activity as? IAppBarContainer
+      val startInset = containerHost?.padContentStartInsetDp ?: 0.dp
+      val blurActive = containerHost?.isBlurDesignActive ?: true
+      val centerObstructionStart = containerHost?.homeTopBarCenterObstructionStart ?: Dp.Unspecified
       val updateBadgeVisible by settingsViewModel.updateBadgeVisible.collectAsStateWithLifecycle(initialValue = false)
       AboutScreen(
         libraries = libraries,
         showLicensesSheet = showLicensesSheet,
         message = message,
-        topInset = topInset,
         startInset = startInset,
+        blurActive = blurActive,
+        centerObstructionStart = centerObstructionStart,
         updateBadgeVisible = updateBadgeVisible,
-        onScrolledChange = { scrolled ->
-          if (isResumed) {
-            (activity as? IAppBarContainer)?.scheduleAppbarLiftingStatus(scrolled)
-          }
-        },
-        onTitleAlphaChange = { alpha ->
-          if (isResumed) {
-            (activity as? IAppBarContainer)?.setSubpageTitleAlpha(alpha)
-          }
-        },
+        onBack = { activity?.onBackPressedDispatcher?.onBackPressed() },
         onCheckUpdates = {
           parentFragmentManager.setFragmentResult(REQUEST_CHECK_UPDATES, Bundle.EMPTY)
           Telemetry.recordEvent(
@@ -116,21 +97,7 @@ class AboutFragment : Fragment() {
     }
   }
 
-  override fun onResume() {
-    super.onResume()
-    view?.let { v ->
-      (activity as? IAppBarContainer)?.setLiftOnScrollTargetView(v)
-    }
-  }
-
-  override fun onPause() {
-    (activity as? IAppBarContainer)?.setSubpageTitleAlpha(1f)
-    super.onPause()
-  }
-
   override fun onDestroyView() {
-    (activity as? IAppBarContainer)?.setSubpageTitleAlpha(1f)
-    insetProbe = null
     message = null
     super.onDestroyView()
   }

@@ -76,6 +76,9 @@ import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import timber.log.Timber
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Menu
+import top.yukonga.miuix.kmp.icon.symbol.Save
 
 const val VF_LOADING = 0
 const val VF_LIST = 1
@@ -329,7 +332,7 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
   override fun buildTopBarActions(): List<HomeTopBarAction> = listOf(
     HomeTopBarAction(
       id = R.id.save,
-      iconRes = R.drawable.ic_outline_save,
+      symbol = MiuixIcons.Symbol.Save,
       contentDescriptionRes = R.string.snapshot_btn_save_current,
       testTag = "home_action_save",
       visible = actionsVisible,
@@ -337,7 +340,7 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     ),
     HomeTopBarAction(
       id = R.id.advanced,
-      iconRes = R.drawable.ic_menu,
+      symbol = MiuixIcons.Symbol.Menu,
       contentDescriptionRes = R.string.advanced_menu,
       testTag = "home_action_advanced",
       visible = actionsVisible,

@@ -47,6 +47,7 @@ internal class ThemedListHost(
   private val maxWidthDp: Int? = null,
   private val useSurfaceBackground: Boolean = maxWidthDp != null,
   private val enableGlassBackdrop: Boolean = false,
+  topBar: (@Composable (Backdrop?) -> Unit)? = null,
   dialogs: @Composable () -> Unit = {}
 ) : FrameLayout(content.context) {
   var rowContext: CompositionContext? = null
@@ -55,7 +56,9 @@ internal class ThemedListHost(
   private var surfaceArgb: Int = android.graphics.Color.TRANSPARENT
   private var contentNode: RenderNode? = null
   private var backdropEpoch by mutableIntStateOf(0)
+  private var backdropInvalidationPending = false
   private var activePopupCount = 0
+  private val topBarView: ComposeView? = topBar?.let { ComposeView(context) }
   private val overlay = ComposeView(context)
   private val overlayContainer = object : FrameLayout(context) {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -71,6 +74,17 @@ internal class ThemedListHost(
     createRenderNodeBackdrop()
   } else {
     null
+  }
+
+  fun notifyBackdropChanged() {
+    invalidate()
+    if (!backdropInvalidationPending) {
+      backdropInvalidationPending = true
+      backdropEpoch++
+      postOnAnimation {
+        backdropInvalidationPending = false
+      }
+    }
   }
 
   private fun onPopupExpandedChange(expanded: Boolean) {
@@ -123,6 +137,12 @@ internal class ThemedListHost(
 
   init {
     addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL))
+    topBarView?.let { bar ->
+      addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP))
+      bar.setLibCheckerContent(appearance) {
+        topBar?.invoke(backdrop)
+      }
+    }
     addView(overlayContainer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     overlay.setLibCheckerContent(appearance) {
       val surface = if (useSurfaceBackground) MiuixTheme.colorScheme.surface else MiuixTheme.colorScheme.background
@@ -166,13 +186,16 @@ internal class ThemedListHost(
       width > 0 &&
       height > 0
     ) {
+      val wasEmpty = contentNode?.hasDisplayList() != true
       val node = obtainContentNode()
       val recordCanvas = node.beginRecording(node.width, node.height)
       recordCanvas.drawColor(surfaceArgb or 0xFF000000.toInt())
       drawChild(recordCanvas, content, drawingTime)
       node.endRecording()
       canvas.drawRenderNode(node)
+      topBarView?.let { drawChild(canvas, it, drawingTime) }
       drawChild(canvas, overlayContainer, drawingTime)
+      if (wasEmpty) post { notifyBackdropChanged() }
       return
     }
     super.dispatchDraw(canvas)

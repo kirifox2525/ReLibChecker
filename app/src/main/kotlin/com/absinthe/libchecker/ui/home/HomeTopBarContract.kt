@@ -1,12 +1,12 @@
 package com.absinthe.libchecker.ui.home
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.annotation.StringRes
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 data class HomeTopBarAction(
   @IdRes val id: Int,
-  @DrawableRes val iconRes: Int,
+  val symbol: VariableSymbol,
   @StringRes val contentDescriptionRes: Int,
   val testTag: String,
   val visible: Boolean = true,

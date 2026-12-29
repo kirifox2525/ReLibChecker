@@ -59,6 +59,8 @@ import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import timber.log.Timber
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Menu
 
 const val VF_LOADING = 0
 const val VF_LIST = 1
@@ -321,7 +323,7 @@ class AppListFragment : BaseListControllerFragment<FragmentAppListBinding>() {
   override fun buildTopBarActions(): List<HomeTopBarAction> = listOf(
     HomeTopBarAction(
       id = R.id.advanced,
-      iconRes = R.drawable.ic_menu,
+      symbol = MiuixIcons.Symbol.Menu,
       contentDescriptionRes = R.string.advanced_menu,
       testTag = "home_action_advanced",
       onClick = {
