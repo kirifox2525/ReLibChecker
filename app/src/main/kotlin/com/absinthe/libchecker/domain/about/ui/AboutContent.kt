@@ -82,6 +82,7 @@ internal fun AboutScreen(
   showLicensesSheet: Boolean,
   message: AboutMessage?,
   topInset: Dp,
+  startInset: Dp = 0.dp,
   updateBadgeVisible: Boolean = false,
   scrollState: ScrollState = rememberScrollState(),
   onScrolledChange: (Boolean) -> Unit,
@@ -129,7 +130,7 @@ internal fun AboutScreen(
     ) {
       val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
       val bottomPad = navBottom + 24.dp
-      BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+      BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(start = startInset)) {
         val viewport = (maxHeight - topInset - bottomPad).coerceAtLeast(0.dp)
         val shortViewport = viewport < 480.dp
         Layout(

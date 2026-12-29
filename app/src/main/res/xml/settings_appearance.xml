@@ -38,13 +38,6 @@
     app:summary="@string/colorful_icon_summary"
     app:title="@string/colorful_icon" />
 
-  <androidx.preference.SwitchPreferenceCompat
-    app:defaultValue="false"
-    app:icon="@drawable/ic_floating_bar"
-    app:key="floatingNavBar"
-    app:summary="@string/floating_nav_bar_summary"
-    app:title="@string/floating_nav_bar" />
-
   <androidx.preference.ListPreference
     app:icon="@drawable/ic_blur"
     app:key="navigationEffect"

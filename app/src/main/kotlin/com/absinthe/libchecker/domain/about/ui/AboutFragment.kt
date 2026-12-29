@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -58,12 +59,14 @@ class AboutFragment : Fragment() {
     val host = ComposeView(requireContext())
     host.setLibCheckerContent(appearance) {
       val topInset = with(LocalDensity.current) { topInsetPx.toDp() }
+      val startInset = (activity as? IAppBarContainer)?.padContentStartInsetDp ?: 0.dp
       val updateBadgeVisible by settingsViewModel.updateBadgeVisible.collectAsStateWithLifecycle(initialValue = false)
       AboutScreen(
         libraries = libraries,
         showLicensesSheet = showLicensesSheet,
         message = message,
         topInset = topInset,
+        startInset = startInset,
         updateBadgeVisible = updateBadgeVisible,
         onScrolledChange = { scrolled ->
           if (isResumed) {

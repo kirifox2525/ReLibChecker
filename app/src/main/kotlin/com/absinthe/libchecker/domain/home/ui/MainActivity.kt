@@ -279,6 +279,9 @@ class MainActivity :
 
   override fun prepareAppbarContentInset(targetView: View) = appearance.appBar.prepareAppbarContentInset(targetView)
 
+  override val padContentStartInsetDp: Dp
+    get() = appearance.navigation.padContentStartInset
+
   override fun setSubpageTitleAlpha(alpha: Float) {
     subpageTitleAlphaState = alpha.coerceIn(0f, 1f)
   }

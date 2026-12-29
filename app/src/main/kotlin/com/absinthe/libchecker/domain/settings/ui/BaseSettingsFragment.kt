@@ -6,10 +6,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
@@ -89,7 +92,20 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
   // host for app-bar anchors, blur and restoration, with a single theme for all pooled rows.
   override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
     val list = super.onCreateView(inflater, container, savedInstanceState)
-    return ThemedListHost(list, appearance, useSurfaceBackground = true, enableGlassBackdrop = true) { Dialogs() }
+    return ThemedListHost(list, appearance, useSurfaceBackground = true, enableGlassBackdrop = true) {
+      val startInset = (activity as? IAppBarContainer)?.padContentStartInsetDp ?: 0.dp
+      val startInsetPx = with(LocalDensity.current) { startInset.roundToPx() }
+      SideEffect {
+        if (::prefRecyclerView.isInitialized) {
+          val horizontalInset = (LcSize.pageInset.value * prefRecyclerView.resources.displayMetrics.density).roundToInt()
+          val targetStart = horizontalInset + startInsetPx
+          if (prefRecyclerView.paddingStart != targetStart || prefRecyclerView.paddingEnd != horizontalInset) {
+            prefRecyclerView.updatePadding(left = targetStart, right = horizontalInset)
+          }
+        }
+      }
+      Dialogs()
+    }
   }
 
   @Composable

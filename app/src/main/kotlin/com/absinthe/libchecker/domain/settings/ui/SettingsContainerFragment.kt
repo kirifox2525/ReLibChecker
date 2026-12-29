@@ -5,7 +5,6 @@ import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
-import androidx.fragment.app.FragmentTransaction
 import androidx.fragment.app.commit
 import androidx.fragment.app.commitNow
 import androidx.lifecycle.Lifecycle
@@ -77,7 +76,12 @@ class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container)
     if (childFragmentManager.isStateSaved || subpage != null) return
     childFragmentManager.commit {
       setReorderingAllowed(true)
-      setTransition(FragmentTransaction.TRANSIT_FRAGMENT_MATCH_ACTIVITY_OPEN)
+      setCustomAnimations(
+        R.anim.miuix_nav_enter,
+        R.anim.miuix_nav_exit,
+        R.anim.miuix_nav_pop_enter,
+        R.anim.miuix_nav_pop_exit
+      )
       replace(R.id.settings_content, destination, null)
       addToBackStack(key)
     }

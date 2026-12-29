@@ -40,6 +40,14 @@
     <item name="bottomSheetHeaderHandlerColorActivated">?attr/colorOnSurface</item>
 
     <item name="chipStyle">@style/App.LibChip.Material3</item>
+    <item name="android:windowAnimationStyle">@style/App.WindowAnimation.Miuix</item>
+  </style>
+
+  <style name="App.WindowAnimation.Miuix" parent="@android:style/Animation.Activity">
+    <item name="android:activityOpenEnterAnimation">@anim/miuix_nav_enter</item>
+    <item name="android:activityOpenExitAnimation">@anim/miuix_nav_exit</item>
+    <item name="android:activityCloseEnterAnimation">@anim/miuix_nav_pop_enter</item>
+    <item name="android:activityCloseExitAnimation">@anim/miuix_nav_pop_exit</item>
   </style>
 
   <style name="Theme" parent="Base.AppTheme" />

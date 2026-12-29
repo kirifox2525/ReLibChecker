@@ -331,6 +331,7 @@ internal class HomePagerController(
       } else {
         with(density) { pageAppBarState.currentTopBarHeight.toDp() }
       }
+      val hostStartPadding = if (destination == HomeDestination.SETTINGS) 0.dp else padStartInset
       Box(modifier = Modifier.fillMaxSize()) {
         if (mounted) {
           HomePageFragmentHost(
@@ -338,7 +339,7 @@ internal class HomePagerController(
             backdropHost = backdropHost,
             modifier = Modifier
               .fillMaxSize()
-              .padding(start = padStartInset, top = nonBlurTopPadding)
+              .padding(start = hostStartPadding, top = nonBlurTopPadding)
           )
         }
         host.RenderPageTopBar(

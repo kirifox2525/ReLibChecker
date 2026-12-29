@@ -29,7 +29,6 @@ class AppearanceSettingsFragment : BaseSettingsFragment() {
       when (key) {
         Constants.PREF_AMOLED_THEME -> isAmoledTheme
         Constants.PREF_MATERIAL_COLORS -> useMaterialColors
-        Constants.PREF_FLOATING_NAV_BAR -> isFloatingNavBar
         Constants.PREF_COLORFUL_ICON -> colorfulRuleIcon
         Constants.PREF_LEGACY_SNAPSHOT_DETAIL -> settingsViewModel.legacySnapshotDetail
         else -> error("Unknown appearance toggle: $key")
@@ -40,7 +39,6 @@ class AppearanceSettingsFragment : BaseSettingsFragment() {
       when (key) {
         Constants.PREF_AMOLED_THEME -> settingsViewModel.setAmoledTheme(value)
         Constants.PREF_MATERIAL_COLORS -> settingsViewModel.setMaterialColors(value)
-        Constants.PREF_FLOATING_NAV_BAR -> settingsViewModel.setFloatingNavBar(value)
         Constants.PREF_COLORFUL_ICON -> settingsViewModel.setColorfulRuleIcon(value)
         Constants.PREF_LEGACY_SNAPSHOT_DETAIL -> settingsViewModel.setLegacySnapshotDetail(value)
         else -> error("Unknown appearance toggle: $key")
@@ -148,9 +146,6 @@ class AppearanceSettingsFragment : BaseSettingsFragment() {
     findPreference<TwoStatePreference>(Constants.PREF_MATERIAL_COLORS)?.setSummary(
       if (settings.useMaterialColors) R.string.appearance_colors_wallpaper else R.string.appearance_colors_default
     )
-    findPreference<TwoStatePreference>(Constants.PREF_FLOATING_NAV_BAR)?.setSummary(
-      if (settings.isFloatingNavBar) R.string.floating_nav_bar_summary else R.string.appearance_navigation_classic
-    )
     findPreference<ListPreference>(Constants.PREF_NAVIGATION_EFFECT)?.apply {
       val effects = listOf(NavigationEffect.OFF, NavigationEffect.GLASS)
       val choicesChanged = entryValues?.size != effects.size
@@ -180,7 +175,6 @@ class AppearanceSettingsFragment : BaseSettingsFragment() {
     val TOGGLE_KEYS = listOf(
       Constants.PREF_MATERIAL_COLORS,
       Constants.PREF_AMOLED_THEME,
-      Constants.PREF_FLOATING_NAV_BAR,
       Constants.PREF_COLORFUL_ICON,
       Constants.PREF_LEGACY_SNAPSHOT_DETAIL
     )
