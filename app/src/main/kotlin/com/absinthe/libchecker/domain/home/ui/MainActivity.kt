@@ -391,7 +391,7 @@ class MainActivity :
         expandable = compactLayout && subpage == null,
         blurActive = appearance.appBar.blurActive,
         isLifted = appearance.appBar.isLifted,
-        backdrop = appearance.navigation.stockBackdrop,
+        backdrop = appearance.navigation.topBarBackdrop,
         titleAlpha = titleAlpha,
         centerObstructionStart = centerObstructionStart,
         topAppBarState = appearance.appBar.topAppBarState,

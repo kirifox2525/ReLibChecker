@@ -40,6 +40,7 @@ internal class HomeAppearanceController(private val binding: ActivityMainBinding
   }
 
   fun invalidateBackdrop() {
+    blurContainer?.notifyBackdropChanged()
     blurContainer?.invalidate()
   }
 
@@ -59,10 +60,11 @@ internal class HomeAppearanceController(private val binding: ActivityMainBinding
   }
 
   private fun applyNavigationEffect() {
-    if (!OsUtils.atLeastT() || binding.navView !is FloatingBottomNavigationView) return
+    if (!OsUtils.atLeastT()) return
     val container = blurContainer ?: return
+    container.glassBackdropActive = effect != NavigationEffect.OFF || appliedBlur
     container.setNavigationEffect(effect?.let { it != NavigationEffect.OFF }, effect == NavigationEffect.GLASS)
-    navigation.updateBackdrop()
+    navigation.updateBackdrop(effect)
   }
 
   fun applySettings(settings: AppearanceSettings) {
@@ -103,15 +105,17 @@ internal class HomeAppearanceController(private val binding: ActivityMainBinding
     container?.setAppbarContentUnderlap(contentUnderlaps)
     if (container != null) navigation.prepareBlurChange(container)
     if (!enabled && container != null) {
+      container.glassBackdropActive = effect != NavigationEffect.OFF
       container.setBlurEnabled(false) transitionEnd@{
         if (blurContainer !== container) return@transitionEnd
-        navigation.updateBackdrop()
+        navigation.updateBackdrop(effect)
         finishLayoutTransition(false)
       }
       return
     }
+    container?.glassBackdropActive = enabled || effect != NavigationEffect.OFF
     container?.setBlurEnabled(enabled)
-    navigation.updateBackdrop()
+    navigation.updateBackdrop(effect)
     finishLayoutTransition(container?.blurEnabled == true)
   }
 

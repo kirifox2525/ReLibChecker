@@ -14,6 +14,7 @@ import androidx.core.view.updatePadding
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.databinding.ActivityMainBinding
+import com.absinthe.libchecker.domain.settings.repository.NavigationEffect
 import com.absinthe.libchecker.view.app.BlurCoordinatorLayout
 import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
 import com.absinthe.libchecker.view.app.FloatingNavigationBar
@@ -35,13 +36,17 @@ internal class HomeFloatingNavigationController(
   private val resources get() = binding.root.resources
   var stockBackdrop by mutableStateOf<Backdrop?>(null)
     private set
-  var useRefraction by mutableStateOf(false)
+  var topBarBackdrop by mutableStateOf<Backdrop?>(null)
+    private set
+  var useRefraction by mutableStateOf(true)
     private set
 
-  fun updateBackdrop() {
-    val navView = binding.navView as HomeNavigationHost
-    stockBackdrop = blurContainer?.floatingNavigationBackdrop.takeIf { isNavigationBackgroundManagedByBlur(navView) }
-    useRefraction = blurContainer?.navigationGlassRequested == true
+  fun updateBackdrop(effect: NavigationEffect? = null) {
+    val container = blurContainer
+    topBarBackdrop = container?.floatingNavigationBackdrop
+    val allowGlass = container != null && effect != NavigationEffect.OFF
+    stockBackdrop = container?.floatingNavigationBackdrop.takeIf { allowGlass }
+    useRefraction = effect != NavigationEffect.BLUR
   }
   private var floatingNavBarAnimator: ValueAnimator? = null
   private var floatingNavProgress: Float = 0f
@@ -113,8 +118,6 @@ internal class HomeFloatingNavigationController(
       start()
     }
   }
-
-  private fun isNavigationBackgroundManagedByBlur(navView: HomeNavigationHost): Boolean = navView is FloatingBottomNavigationView && blurContainer?.navigationBlurEnabled == true
 
   fun initFloatingNavBar(navView: HomeNavigationHost) {
     when (navView) {

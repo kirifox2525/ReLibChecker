@@ -17,6 +17,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -148,9 +151,15 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
     private set
   internal val navigationBlurEnabled get() = navigationBlurOverride ?: blurEnabled
   internal val navigationGlassEnabled get() = navigationGlassRequested && floatingNavProgress == 1f && navigationBlurEnabled
+  internal var glassBackdropActive: Boolean = false
+  private var backdropEpoch by mutableIntStateOf(0)
+
+  internal fun notifyBackdropChanged() {
+    backdropEpoch++
+  }
 
   // The pager is still a View. Supply the already recorded pixels to the official
-  // GlassNavigationBar; it owns the capsule, clip, shadow, selection and effects.
+  // GlassNavigationBar / GlassNavigationRail / GlassTopAppBar; they own the capsule, clip, shadow, selection and effects.
   internal val floatingNavigationBackdrop: Backdrop = object : Backdrop {
     override val isCoordinatesDependent = true
     private val location = IntArray(2)
@@ -161,6 +170,8 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
       layerBlock: (GraphicsLayerScope.() -> Unit)?,
       downscaleFactor: Float
     ) {
+      @Suppress("UNUSED_VARIABLE")
+      val epoch = backdropEpoch
       val source = contentNode?.takeIf { it.hasDisplayList() } ?: return
       if (coordinates?.isAttached != true) return
       val position = coordinates.positionInWindow()
@@ -314,7 +325,7 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
   }
 
   override fun dispatchDraw(canvas: Canvas) {
-    if (!shouldUseRenderNodeBlur(blurEnabled || navigationBlurEnabled, canvas.isHardwareAccelerated)) {
+    if (!shouldUseRenderNodeBlur(blurEnabled || navigationBlurEnabled || glassBackdropActive, canvas.isHardwareAccelerated)) {
       super.dispatchDraw(canvas)
       return
     }
@@ -345,7 +356,7 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
     }
 
     capturedContent?.let { content ->
-      if (blurEnabled && appbar != null && appbar.visibility == VISIBLE && appbar.height > 0) {
+      if (blurEnabled && appbar is AppBarLayout && appbar.visibility == VISIBLE && appbar.height > 0) {
         val appbarSource = obtainAppbarSourceNode(content, appbar.bottom + appbarBlurOffsetPx.roundToInt())
         drawAppbarBlur(canvas, appbarSource)
       }

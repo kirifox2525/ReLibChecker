@@ -83,8 +83,8 @@ internal fun HomeTopBar(
 ) {
   val search = pageConfig.search
   val searchExpanded = search != null && search.visible && search.expanded
-  val useGlassTopBar = blurActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-  val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+  val useGlassTopBar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdrop != null
+  val barColor = if (useGlassTopBar || blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
   val scrollBehavior = MiuixScrollBehavior(state = topAppBarState)
 
   Column(
@@ -101,9 +101,10 @@ internal fun HomeTopBar(
     } else if (useGlassTopBar) {
       GlassTopAppBar(
         title = title,
+        isContentScrolled = isLifted || topAppBarState.contentOffset < -1f,
         modifier = Modifier.testTag("home_title_bar").semantics { heading() },
         expandable = expandable,
-        progressiveBlur = false,
+        progressiveBlur = blurActive,
         backdrop = backdrop,
         scrollBehavior = scrollBehavior,
         defaultWindowInsetsPadding = false,

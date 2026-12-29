@@ -64,6 +64,7 @@ internal class HomeAppBarController(
         topAppBarState.heightOffset = 0f
         topAppBarState.contentOffset = 0f
       }
+      blurContainer?.notifyBackdropChanged()
       updateAppbarContentUnderlap()
     }
 
