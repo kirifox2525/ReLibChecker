@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,7 +39,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.absinthe.libchecker.BuildConfig
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.ui.home.HomeTopBarAction
 import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
@@ -67,7 +65,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun HomeTopBar(
   title: String,
-  showBuildLabel: Boolean,
   toolbarLoading: Boolean,
   progressLoading: Boolean,
   showBack: Boolean,
@@ -81,19 +78,22 @@ internal fun HomeTopBar(
   topAppBarState: TopAppBarState,
   pageConfig: HomeTopBarPageConfig,
   onNavigateUp: () -> Unit,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  isActivePage: Boolean = true,
+  tagSuffix: String = ""
 ) {
   val search = pageConfig.search
   val searchExpanded = search != null && search.visible && search.expanded
   val useGlassTopBar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdrop != null
   val barColor = if (useGlassTopBar || blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
   val scrollBehavior = MiuixScrollBehavior(state = topAppBarState)
+  fun tag(base: String) = if (isActivePage) base else "${base}_$tagSuffix"
 
   Column(
     modifier = modifier
       .fillMaxWidth()
       .background(barColor)
-      .testTag("home_top_bar")
+      .testTag(tag("home_top_bar"))
   ) {
     if (searchExpanded) {
       HomeSearchTopBar(
@@ -104,7 +104,7 @@ internal fun HomeTopBar(
       GlassTopAppBar(
         title = title,
         isContentScrolled = isContentScrolled || topAppBarState.contentOffset < -1f,
-        modifier = Modifier.testTag("home_title_bar").semantics { heading() },
+        modifier = Modifier.testTag(tag("home_title_bar")).semantics { heading() },
         contentModifier = Modifier.statusBarsPadding(),
         expandable = expandable,
         progressiveBlur = blurActive,
@@ -115,23 +115,23 @@ internal fun HomeTopBar(
         centerObstructionStart = centerObstructionStart,
         navigationIcon = {
           if (showBack) {
-            HomeBackButton(glass = true, onClick = onNavigateUp)
+            HomeBackButton(glass = true, testTag = tag("home_nav_back"), onClick = onNavigateUp)
           }
         },
         actions = {
           HomeTopBarActions(
             glass = true,
-            showBuildLabel = showBuildLabel,
             toolbarLoading = toolbarLoading,
             search = search,
-            actions = pageConfig.actions
+            actions = pageConfig.actions,
+            tag = ::tag
           )
         }
       )
     } else {
       TopAppBar(
         title = title,
-        modifier = Modifier.statusBarsPadding().testTag("home_title_bar").semantics { heading() },
+        modifier = Modifier.statusBarsPadding().testTag(tag("home_title_bar")).semantics { heading() },
         expandable = expandable,
         color = Color.Transparent,
         titleColor = MiuixTheme.colorScheme.onSurface,
@@ -145,23 +145,23 @@ internal fun HomeTopBar(
         centerObstructionStart = centerObstructionStart,
         navigationIcon = {
           if (showBack) {
-            HomeBackButton(glass = false, onClick = onNavigateUp)
+            HomeBackButton(glass = false, testTag = tag("home_nav_back"), onClick = onNavigateUp)
           }
         },
         actions = {
           HomeTopBarActions(
             glass = false,
-            showBuildLabel = showBuildLabel,
             toolbarLoading = toolbarLoading,
             search = search,
-            actions = pageConfig.actions
+            actions = pageConfig.actions,
+            tag = ::tag
           )
         }
       )
     }
 
     if (progressLoading) {
-      LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag("home_progress"))
+      LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag(tag("home_progress")))
     } else if (!useGlassTopBar && !blurActive && isLifted) {
       HorizontalDivider()
     }
@@ -169,7 +169,11 @@ internal fun HomeTopBar(
 }
 
 @Composable
-private fun HomeBackButton(glass: Boolean, onClick: () -> Unit) {
+private fun HomeBackButton(
+  glass: Boolean,
+  onClick: () -> Unit,
+  testTag: String = "home_nav_back"
+) {
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val content = @Composable {
     Icon(
@@ -180,30 +184,23 @@ private fun HomeBackButton(glass: Boolean, onClick: () -> Unit) {
     )
   }
   if (glass) {
-    GlassIconButton(onClick = onClick, modifier = Modifier.testTag("home_nav_back"), content = content)
+    GlassIconButton(onClick = onClick, modifier = Modifier.testTag(testTag), content = content)
   } else {
-    IconButton(onClick = onClick, modifier = Modifier.size(LcSize.minTouch).testTag("home_nav_back"), content = content)
+    IconButton(onClick = onClick, modifier = Modifier.size(LcSize.minTouch).testTag(testTag), content = content)
   }
 }
 
 @Composable
 private fun HomeTopBarActions(
   glass: Boolean,
-  showBuildLabel: Boolean,
   toolbarLoading: Boolean,
   search: HomeTopBarSearch?,
-  actions: List<HomeTopBarAction>
+  actions: List<HomeTopBarAction>,
+  tag: (String) -> String
 ) {
-  if (showBuildLabel && BuildConfig.IS_DEV_VERSION) {
-    Image(
-      painter = painterResource(R.drawable.ic_ci_label),
-      contentDescription = null,
-      modifier = Modifier.padding(end = 6.dp)
-    )
-  }
   if (toolbarLoading) {
     CircularProgressIndicator(
-      modifier = Modifier.padding(end = 6.dp).testTag("home_loading"),
+      modifier = Modifier.padding(end = 6.dp).testTag(tag("home_loading")),
       size = 18.dp,
       strokeWidth = 2.dp
     )
@@ -220,13 +217,13 @@ private fun HomeTopBarActions(
     if (glass) {
       GlassIconButton(
         onClick = { search.onExpandedChange(true) },
-        modifier = Modifier.testTag("home_action_search"),
+        modifier = Modifier.testTag(tag("home_action_search")),
         content = searchIcon
       )
     } else {
       IconButton(
         onClick = { search.onExpandedChange(true) },
-        modifier = Modifier.size(LcSize.minTouch).testTag("home_action_search"),
+        modifier = Modifier.size(LcSize.minTouch).testTag(tag("home_action_search")),
         content = searchIcon
       )
     }
@@ -245,14 +242,14 @@ private fun HomeTopBarActions(
       if (glass) {
         GlassIconButton(
           onClick = { if (action.enabled) action.onClick() },
-          modifier = Modifier.testTag(action.testTag),
+          modifier = Modifier.testTag(tag(action.testTag)),
           content = actionIcon
         )
       } else {
         IconButton(
           onClick = action.onClick,
           enabled = action.enabled,
-          modifier = Modifier.size(LcSize.minTouch).testTag(action.testTag),
+          modifier = Modifier.size(LcSize.minTouch).testTag(tag(action.testTag)),
           content = actionIcon
         )
       }

@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import androidx.core.animation.addListener
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -60,6 +61,9 @@ internal class HomeFloatingNavigationController(
   val glassRailState = if (pad) GlassNavigationRailState(initialExpanded = false) else null
   val sidebarExpanded get() = glassRailState?.expanded == true
   val compactPad get() = pad && useFloatingItems && !sidebarExpanded
+  val shouldSnapSidebarNavigation get() = pad && (!useFloatingItems || sidebarExpanded)
+  var padContentStartInset by mutableStateOf(0.dp)
+    private set
 
   fun showSidebar(expanded: Boolean) {
     val state = glassRailState ?: return
@@ -69,12 +73,15 @@ internal class HomeFloatingNavigationController(
   }
 
   fun updatePadContentReservedWidth(progress: Float) {
-    if (!pad || !useFloatingItems) return
-    val density = resources.displayMetrics.density
-    val expandedStart = ((GlassNavigationRailDefaults.Margin.value + GlassNavigationRailDefaults.ExpandedWidth.value) * density * progress).roundToInt()
+    if (!pad || !useFloatingItems) {
+      padContentStartInset = 0.dp
+      return
+    }
+    val clamped = progress.coerceIn(0f, 1f)
+    padContentStartInset = (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * clamped
     val container = blurContainer ?: binding.container
-    if (container.paddingStart != expandedStart) {
-      container.setPaddingRelative(expandedStart, container.paddingTop, container.paddingEnd, container.paddingBottom)
+    if (container.paddingStart != 0) {
+      container.setPaddingRelative(0, container.paddingTop, container.paddingEnd, container.paddingBottom)
     }
   }
 
@@ -171,6 +178,7 @@ internal class HomeFloatingNavigationController(
       }
       view.updatePadding(bottom = geometry.bottomPadding)
     } else if (view is FloatingNavigationRailView && lp != null) {
+      padContentStartInset = 0.dp
       val clampedProgress = progress.coerceIn(0f, 1f)
       val margin = (maxHorizontalMargin * clampedProgress).roundToInt()
       val normalWidth = (80 * resources.displayMetrics.density).roundToInt()

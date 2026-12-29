@@ -8,15 +8,16 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -54,7 +55,6 @@ import com.absinthe.libchecker.ui.home.RecentVisitItem
 import com.absinthe.libchecker.ui.home.StatisticsHost
 import com.absinthe.libchecker.ui.navigation.launchDetailPage
 import com.absinthe.libchecker.ui.navigation.launchLibReferencePage
-import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.LCAppUtils
 import com.absinthe.libchecker.utils.Telemetry
 import com.absinthe.libchecker.utils.extensions.addBackStateHandler
@@ -72,7 +72,7 @@ import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.blur.Backdrop
 
 class MainActivity :
   BaseActivity<ActivityMainBinding>(),
@@ -121,18 +121,22 @@ class MainActivity :
   internal var statisticsIcon by mutableStateOf(R.drawable.ic_reference_list)
     private set
   private var loading by mutableStateOf(false)
-  internal var topBarPageConfig by mutableStateOf(HomeTopBarPageConfig())
-    private set
+  private val pageTopBarConfigs = mutableStateMapOf<HomeDestination, HomeTopBarPageConfig>()
+  private val appTitle by lazy(LazyThreadSafetyMode.NONE) {
+    LCAppUtils.buildAppTitle(this).toString().trimEnd()
+  }
+  internal val topBarPageConfig: HomeTopBarPageConfig
+    get() = pageTopBarConfigs[homeViewModel.navigation.value.destination] ?: HomeTopBarPageConfig()
   internal val isAppbarLifted: Boolean get() = appearance.appBar.isLifted
   internal val isSearchExpanded: Boolean get() = topBarPageConfig.search?.let { it.visible && it.expanded } == true
   internal val showsTopBarBack: Boolean get() = homeViewModel.navigation.value.subpage != null
 
   override fun updateTopBarPage(config: HomeTopBarPageConfig) {
-    topBarPageConfig = config
+    pageTopBarConfigs[HomeDestination.requirePageIndex(currentPageIndex)] = config
   }
 
   override fun clearTopBarPage() {
-    topBarPageConfig = HomeTopBarPageConfig()
+    pageTopBarConfigs.remove(HomeDestination.requirePageIndex(currentPageIndex))
   }
 
   internal fun collapseTopBarSearch() {
@@ -282,7 +286,7 @@ class MainActivity :
     val navigation = binding.navView as HomeNavigationHost
     navigation.reflectSelection(page.navigationItemId)
     previewDestination = null
-    appearance.appBar.resetScrollCollapse()
+    appearance.appBar.setActiveDestination(page)
   }
 
   internal val currentPageIndex: Int
@@ -302,7 +306,7 @@ class MainActivity :
     if (page.pageIndex != pages.currentItem && imeController?.miniActive == true) {
       imeController?.hideKeyboard(window)
     }
-    pages.tap(page)
+    pages.tap(page, animate = !appearance.navigation.shouldSnapSidebarNavigation)
   }
 
   private fun initView(initialPage: Int) {
@@ -399,52 +403,69 @@ class MainActivity :
   }
 
   private fun setupTopBar() {
-    val appTitle = LCAppUtils.buildAppTitle(this).toString().trimEnd()
+    binding.appbar.isVisible = false
+  }
+
+  @Composable
+  internal fun RenderPageTopBar(
+    destination: HomeDestination,
+    pageAppBarState: HomePageAppBarState,
+    backdrop: Backdrop?,
+    isActivePage: Boolean,
+    modifier: Modifier = Modifier
+  ) {
     val compactLayout = binding.navView is FloatingBottomNavigationView
-    binding.appbar.setLibCheckerContent(appearanceSettings) {
-      val surfaceColor = MiuixTheme.colorScheme.surface.toArgb()
-      SideEffect {
-        binding.root.setBackgroundColor(surfaceColor)
+    val navigation by homeViewModel.navigation.collectAsStateWithLifecycle()
+    val toolbarLoading by appSync.toolbarLoading.collectAsStateWithLifecycle(initialValue = false)
+    val subpage = if (destination == HomeDestination.SETTINGS) navigation.subpage else null
+    val glassRailState = appearance.navigation.glassRailState
+    val useGlassSidebar = appearance.navigation.pad && appearance.navigation.useFloatingItems && glassRailState != null
+    val titleAlpha: () -> Float = remember(useGlassSidebar, subpage, glassRailState) {
+      if (useGlassSidebar && subpage == null) {
+        { glassRailState.progress }
+      } else {
+        { 1f }
       }
-      val navigation by homeViewModel.navigation.collectAsStateWithLifecycle()
-      val toolbarLoading by appSync.toolbarLoading.collectAsStateWithLifecycle(initialValue = false)
-      val subpage = navigation.subpage
-      val glassRailState = appearance.navigation.glassRailState
-      val useGlassSidebar = appearance.navigation.pad && appearance.navigation.useFloatingItems && glassRailState != null
-      val titleAlpha: () -> Float = remember(useGlassSidebar, subpage, glassRailState) {
-        if (useGlassSidebar && subpage == null) {
-          { glassRailState.progress }
-        } else {
-          { 1f }
-        }
-      }
-      val centerObstructionStart by remember(useGlassSidebar, glassRailState) {
-        derivedStateOf {
-          if (useGlassSidebar && !glassRailState.expanded && glassRailState.collapsedWidth > 0.dp) {
-            glassRailState.collapsedStart
-          } else {
-            Dp.Unspecified
-          }
-        }
-      }
-      HomeTopBar(
-        title = subpage?.let { getString(it.title) } ?: appTitle,
-        showBuildLabel = subpage == null,
-        toolbarLoading = subpage == null && toolbarLoading,
-        progressLoading = loading,
-        showBack = subpage != null,
-        expandable = compactLayout && subpage == null,
-        blurActive = appearance.appBar.blurActive,
-        isLifted = appearance.appBar.isLifted,
-        isContentScrolled = appearance.appBar.isContentScrolled,
-        backdrop = appearance.navigation.topBarBackdrop,
-        titleAlpha = titleAlpha,
-        centerObstructionStart = centerObstructionStart,
-        topAppBarState = appearance.appBar.topAppBarState,
-        pageConfig = if (subpage == null) topBarPageConfig else HomeTopBarPageConfig(),
-        onNavigateUp = { onBackPressedDispatcher.onBackPressed() }
-      )
     }
+    val centerObstructionStart by remember(useGlassSidebar, glassRailState) {
+      derivedStateOf {
+        if (useGlassSidebar && !glassRailState.expanded && glassRailState.collapsedWidth > 0.dp) {
+          glassRailState.collapsedStart
+        } else {
+          Dp.Unspecified
+        }
+      }
+    }
+    val pageTitle = when (destination) {
+      HomeDestination.APP_LIST -> appTitle
+      HomeDestination.STATISTICS -> getString(R.string.title_statistics)
+      HomeDestination.SNAPSHOT -> getString(R.string.title_snapshot)
+      HomeDestination.SETTINGS -> subpage?.let { getString(it.title) } ?: getString(R.string.title_settings)
+    }
+    val config = if (destination == HomeDestination.SETTINGS) {
+      HomeTopBarPageConfig()
+    } else {
+      pageTopBarConfigs[destination] ?: HomeTopBarPageConfig()
+    }
+    HomeTopBar(
+      title = pageTitle,
+      toolbarLoading = destination == HomeDestination.APP_LIST && toolbarLoading,
+      progressLoading = isActivePage && loading,
+      showBack = subpage != null,
+      expandable = compactLayout && subpage == null,
+      blurActive = appearance.appBar.blurActive,
+      isLifted = pageAppBarState.isLifted,
+      isContentScrolled = pageAppBarState.isContentScrolled,
+      backdrop = backdrop,
+      titleAlpha = titleAlpha,
+      centerObstructionStart = centerObstructionStart,
+      topAppBarState = pageAppBarState.topAppBarState,
+      pageConfig = config,
+      onNavigateUp = { onBackPressedDispatcher.onBackPressed() },
+      modifier = modifier,
+      isActivePage = isActivePage,
+      tagSuffix = destination.name
+    )
   }
 
   private fun renderNavigation(state: HomeNavigationState) {
@@ -453,9 +474,6 @@ class MainActivity :
       val show = state.showBottomNavigation
       if (show && !bottomNav.isVisible) appearance.revealNavigation()
       bottomNav.isVisible = show
-    }
-    if (state.destination == HomeDestination.SETTINGS) {
-      clearTopBarPage()
     }
   }
 

@@ -1,15 +1,25 @@
 package com.absinthe.libchecker.domain.home.ui
 
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.RenderNode
+import android.os.Build
 import android.os.SystemClock
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.annotation.IdRes
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -21,8 +31,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
 import androidx.core.view.doOnAttach
@@ -45,6 +67,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
@@ -158,13 +182,17 @@ internal class HomePagerController(
     appearance.appBar.updateAppbarContentUnderlap()
   }
 
-  fun tap(page: HomeDestination) {
+  fun tap(page: HomeDestination, animate: Boolean = true) {
     val index = page.pageIndex
     val state = mainPagerState
     val current = state?.selectedPage ?: currentItem
     if (state?.isNavigating == true || current != index) {
       lastTap = null
       currentItem = index
+      if (!animate) {
+        selectImmediately(page)
+        return
+      }
       preview(page)
       if (state != null) {
         state.animateToPage(index)
@@ -191,6 +219,11 @@ internal class HomePagerController(
 
   @Composable
   private fun HomePagerContent(initialPage: Int) {
+    val surfaceColor = MiuixTheme.colorScheme.surface.toArgb()
+    SideEffect {
+      host.binding.root.setBackgroundColor(surfaceColor)
+    }
+    val density = LocalDensity.current
     val pagerState = rememberPagerState(
       initialPage = initialPage,
       pageCount = { HomeDestination.pageCount }
@@ -267,6 +300,21 @@ internal class HomePagerController(
       flingBehavior = flingBehavior,
       beyondViewportPageCount = HomeDestination.pageCount - 1
     ) { page ->
+      val destination = HomeDestination.requirePageIndex(page)
+      val pageAppBarState = appearance.appBar.pageState(destination)
+      val padStartInset = appearance.navigation.padContentStartInset
+      val backdropHost = remember(page) { HomePageBackdropHost(host) }
+      SideEffect {
+        backdropHost.surfaceArgb = surfaceColor
+      }
+      DisposableEffect(destination, backdropHost) {
+        appearance.appBar.bindPageBackdropInvalidator(destination) {
+          backdropHost.notifyBackdropChanged()
+        }
+        onDispose {
+          appearance.appBar.bindPageBackdropInvalidator(destination, null)
+        }
+      }
       var mounted by rememberSaveable(page) { mutableStateOf(page == pagerState.currentPage) }
       LaunchedEffect(pagerState, state, page) {
         if (mounted) return@LaunchedEffect
@@ -278,27 +326,65 @@ internal class HomePagerController(
           if (visible) mounted = true
         }
       }
+      val nonBlurTopPadding = if (appearance.appBar.blurActive) {
+        0.dp
+      } else {
+        with(density) { pageAppBarState.currentTopBarHeight.toDp() }
+      }
       Box(modifier = Modifier.fillMaxSize()) {
         if (mounted) {
-          HomePageFragmentHost(page = page)
+          HomePageFragmentHost(
+            page = page,
+            backdropHost = backdropHost,
+            modifier = Modifier
+              .fillMaxSize()
+              .padding(start = padStartInset, top = nonBlurTopPadding)
+          )
         }
+        host.RenderPageTopBar(
+          destination = destination,
+          pageAppBarState = pageAppBarState,
+          backdrop = backdropHost.backdrop,
+          isActivePage = page == pagerState.currentPage,
+          modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(start = padStartInset)
+            .onSizeChanged { size ->
+              appearance.appBar.onTopBarHeightChanged(destination, size.height)
+            }
+        )
       }
     }
   }
 
   @Composable
-  private fun HomePageFragmentHost(page: Int) {
+  private fun HomePageFragmentHost(
+    page: Int,
+    backdropHost: HomePageBackdropHost,
+    modifier: Modifier = Modifier
+  ) {
     val containerId = containerIdFor(page)
     val tag = fragmentTagFor(page)
     AndroidView(
-      modifier = Modifier.fillMaxSize(),
+      modifier = modifier,
       factory = { context ->
-        FragmentContainerView(context).apply {
-          id = containerId
-          doOnAttach {
-            attachPageFragment(page, containerId, tag)
+        (backdropHost.parent as? ViewGroup)?.removeView(backdropHost)
+        if (backdropHost.childCount == 0) {
+          val container = FragmentContainerView(context).apply {
+            id = containerId
+            doOnAttach {
+              attachPageFragment(page, containerId, tag)
+            }
           }
+          backdropHost.addView(
+            container,
+            FrameLayout.LayoutParams(
+              ViewGroup.LayoutParams.MATCH_PARENT,
+              ViewGroup.LayoutParams.MATCH_PARENT
+            )
+          )
         }
+        backdropHost
       }
     )
   }
@@ -378,6 +464,92 @@ internal class HomePagerController(
       if (restored.isEmpty()) return
       fragmentManager.commitNow(allowStateLoss = true) {
         restored.forEach(::detach)
+      }
+    }
+  }
+}
+
+private class HomePageBackdropHost(context: Context) : FrameLayout(context) {
+  private var contentNode: RenderNode? = null
+  private var backdropEpoch by mutableIntStateOf(0)
+  private var invalidationPending = false
+  var surfaceArgb: Int = android.graphics.Color.TRANSPARENT
+
+  val backdrop: Backdrop? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    createBackdrop()
+  } else {
+    null
+  }
+
+  fun notifyBackdropChanged() {
+    invalidate()
+    if (!invalidationPending) {
+      invalidationPending = true
+      backdropEpoch++
+      postOnAnimation {
+        invalidationPending = false
+      }
+    }
+  }
+
+  override fun dispatchDraw(canvas: Canvas) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !canvas.isHardwareAccelerated || width <= 0 || height <= 0) {
+      super.dispatchDraw(canvas)
+      return
+    }
+    val wasEmpty = contentNode?.hasDisplayList() != true
+    val node = contentNode ?: RenderNode("LC.HomePageBackdrop").also { contentNode = it }
+    if (node.width != width || node.height != height) {
+      node.setPosition(0, 0, width, height)
+    }
+    val recordCanvas = node.beginRecording(width, height)
+    if (surfaceArgb != android.graphics.Color.TRANSPARENT) {
+      recordCanvas.drawColor(surfaceArgb or 0xFF000000.toInt())
+    }
+    super.dispatchDraw(recordCanvas)
+    node.endRecording()
+    canvas.drawRenderNode(node)
+    if (wasEmpty) {
+      post { notifyBackdropChanged() }
+    }
+  }
+
+  @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+  private fun createBackdrop(): Backdrop = object : Backdrop {
+    override val isCoordinatesDependent = true
+    private val location = IntArray(2)
+
+    override fun DrawScope.drawBackdrop(
+      density: Density,
+      coordinates: LayoutCoordinates?,
+      layerBlock: (GraphicsLayerScope.() -> Unit)?,
+      downscaleFactor: Float
+    ) {
+      @Suppress("UNUSED_VARIABLE")
+      val epoch = backdropEpoch
+      val source = contentNode?.takeIf { it.hasDisplayList() }
+      if (source == null || coordinates?.isAttached != true) {
+        if (surfaceArgb != android.graphics.Color.TRANSPARENT) {
+          drawRect(Color(surfaceArgb or 0xFF000000.toInt()))
+        }
+        return
+      }
+      val position = coordinates.positionInWindow()
+      getLocationInWindow(location)
+      val dx = position.x - location[0]
+      val dy = position.y - location[1]
+      val scale = 1f / downscaleFactor.coerceAtLeast(1f)
+      drawIntoCanvas { canvas ->
+        val native = canvas.nativeCanvas
+        if (!native.isHardwareAccelerated) return@drawIntoCanvas
+        val save = native.save()
+        try {
+          native.scale(scale, scale)
+          native.translate(-dx, -dy)
+          native.drawRenderNode(source)
+        } finally {
+          native.restoreToCount(save)
+        }
       }
     }
   }
