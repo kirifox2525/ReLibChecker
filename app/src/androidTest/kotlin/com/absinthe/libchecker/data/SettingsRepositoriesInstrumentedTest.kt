@@ -47,7 +47,7 @@ class SettingsRepositoriesInstrumentedTest {
       assertTrue(defaults.isFloatingNavBar)
       assertTrue(defaults.colorfulRuleIcon)
       assertFalse(defaults.useMaterialColors)
-      assertEquals(NavigationEffect.OFF, defaults.effectiveNavigationEffect)
+      assertEquals(NavigationEffect.GLASS, defaults.effectiveNavigationEffect)
       assertTrue("Reading defaults must not persist them", preferences.all.isEmpty())
 
       withTimeout(5000) {
@@ -57,7 +57,7 @@ class SettingsRepositoriesInstrumentedTest {
         assertEquals(defaults, second.receive())
         repository.isBlurDesign = true
         val blurred = defaults.copy(isBlurDesign = true)
-        assertEquals(NavigationEffect.BLUR, repository.appearance.effectiveNavigationEffect)
+        assertEquals(NavigationEffect.GLASS, repository.appearance.effectiveNavigationEffect)
         assertEquals(blurred, first.receive())
         assertEquals(blurred, second.receive())
         assertTrue(preferences.getBoolean(Constants.PREF_BLUR_DESIGN, false))

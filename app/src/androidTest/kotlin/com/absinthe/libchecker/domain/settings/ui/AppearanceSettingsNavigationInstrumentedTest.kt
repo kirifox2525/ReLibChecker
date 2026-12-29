@@ -137,8 +137,9 @@ class AppearanceSettingsNavigationInstrumentedTest {
         fun matches(activity: MainActivity, blur: Boolean, floating: Boolean): Boolean {
           val settings = activity.currentSettings() ?: return false
           val effects = settings.findPreference<ListPreference>(Constants.PREF_NAVIGATION_EFFECT) ?: return false
-          if ((effects.findIndexOfValue(NavigationEffect.GLASS.key) >= 0) != floating) return false
-          return settings.findPreference<TwoStatePreference>(Constants.PREF_BLUR_DESIGN)?.isChecked == blur &&
+          val expectedKeys = listOf(NavigationEffect.OFF.key, NavigationEffect.GLASS.key)
+          if (effects.entryValues?.map(CharSequence::toString) != expectedKeys) return false
+          return settings.findPreference<TwoStatePreference>(Constants.PREF_BLUR_DESIGN) == null &&
             settings.findPreference<TwoStatePreference>(Constants.PREF_FLOATING_NAV_BAR)?.isChecked == floating &&
             (activity.findViewById<View>(R.id.container) as? BlurCoordinatorLayout)?.blurEnabled == blur &&
             (activity.binding.navView as FloatingNavigationBar).isFloating == floating
@@ -200,9 +201,10 @@ class AppearanceSettingsNavigationInstrumentedTest {
           Constants.PREF_AMOLED_THEME,
           Constants.PREF_LOCALE,
           Constants.PREF_COLORFUL_ICON,
-          Constants.PREF_BLUR_DESIGN,
-          Constants.PREF_FLOATING_NAV_BAR
+          Constants.PREF_FLOATING_NAV_BAR,
+          Constants.PREF_NAVIGATION_EFFECT
         ).forEach { assertNotNull(appearance.findPreference<Preference>(it)) }
+        assertNull(appearance.findPreference<Preference>(Constants.PREF_BLUR_DESIGN))
         assertNull(appearance.findPreference<Preference>(Constants.PREF_SNAPSHOT_KEEP))
         assertTrue(activity.showsTopBarBack)
       }

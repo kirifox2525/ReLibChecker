@@ -62,9 +62,10 @@ internal class HomeAppearanceController(private val binding: ActivityMainBinding
   private fun applyNavigationEffect() {
     if (!OsUtils.atLeastT()) return
     val container = blurContainer ?: return
-    container.glassBackdropActive = effect != NavigationEffect.OFF || appliedBlur
-    container.setNavigationEffect(effect?.let { it != NavigationEffect.OFF }, effect == NavigationEffect.GLASS)
-    navigation.updateBackdrop(effect)
+    val effective = effect ?: NavigationEffect.GLASS
+    container.glassBackdropActive = effective != NavigationEffect.OFF || appliedBlur
+    container.setNavigationEffect(effective != NavigationEffect.OFF, effective == NavigationEffect.GLASS)
+    navigation.updateBackdrop(effective)
   }
 
   fun applySettings(settings: AppearanceSettings) {

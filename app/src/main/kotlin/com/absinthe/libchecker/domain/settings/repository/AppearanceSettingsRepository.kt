@@ -31,8 +31,9 @@ data class AppearanceSettings(
   // default when reading it, or discard a glass preference while using the classic bar.
   val effectiveNavigationEffect: NavigationEffect
     get() = when (navigationEffect) {
-      null -> if (isBlurDesign) NavigationEffect.BLUR else NavigationEffect.OFF
+      null,
       NavigationEffect.GLASS -> if (isFloatingNavBar) NavigationEffect.GLASS else NavigationEffect.BLUR
+
       else -> navigationEffect
     }
 }
