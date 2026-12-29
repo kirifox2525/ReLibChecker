@@ -93,13 +93,15 @@ internal fun SettingsRow(
 
       entries.isNotEmpty() -> {
         val trackPopup = LocalThemedListPopupTracker.current
+        val resolvedIndex = selected.coerceAtLeast(0)
+        val selectedLabel = entries.getOrNull(resolvedIndex)
         GlassDropdownPreference(
           items = entries,
-          selectedIndex = selected.coerceAtLeast(0),
+          selectedIndex = resolvedIndex,
           title = title,
-          summary = state.summary ?: entries.getOrNull(selected),
+          summary = state.summary?.takeIf { it != selectedLabel },
           backdrop = LocalThemedListBackdrop.current,
-          showValue = false,
+          showValue = true,
           startAction = leading,
           insideMargin = padding,
           modifier = modifier,
