@@ -1,4 +1,4 @@
-# LibChecker
+# Re:LibChecker
 
 **English** | [简体中文](./readme/README.zh-CN.md)
 
