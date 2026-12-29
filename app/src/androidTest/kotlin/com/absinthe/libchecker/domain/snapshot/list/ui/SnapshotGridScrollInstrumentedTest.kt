@@ -8,8 +8,6 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.viewpager2.widget.ViewPager2
-import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.home.ui.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -20,7 +18,7 @@ class SnapshotGridScrollInstrumentedTest {
   fun releasingDragAfterPageReattachmentBeforeLayoutPreservesBothColumns() {
     ActivityScenario.launch(MainActivity::class.java).use { scenario ->
       scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
-      scenario.onActivity { it.findViewById<ViewPager2>(R.id.viewpager).setCurrentItem(2, false) }
+      scenario.onActivity { it.selectPageImmediately(2) }
       lateinit var list: RecyclerView
       var ready = false
       val deadline = SystemClock.uptimeMillis() + 30_000

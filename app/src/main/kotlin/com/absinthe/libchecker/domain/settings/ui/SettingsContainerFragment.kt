@@ -52,7 +52,7 @@ class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container)
         }
       }
     }
-    if (savedInstanceState == null) {
+    if (currentPage == null) {
       childFragmentManager.commitNow {
         replace(R.id.settings_content, SettingsFragment::class.java, null)
       }

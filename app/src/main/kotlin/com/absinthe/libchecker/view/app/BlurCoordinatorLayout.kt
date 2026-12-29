@@ -32,7 +32,6 @@ import androidx.core.animation.addListener
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withScale
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
-import androidx.viewpager2.widget.ViewPager2
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.compat.BackdropBlurCompat
 import com.absinthe.libchecker.utils.OsUtils
@@ -156,6 +155,7 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
 
   internal fun notifyBackdropChanged() {
     backdropEpoch++
+    invalidate()
   }
 
   // The pager is still a View. Supply the already recorded pixels to the official
@@ -311,7 +311,7 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
   }
 
   private fun updateViewPagerBehavior() {
-    val viewPager = findViewById<ViewPager2>(R.id.viewpager) ?: return
+    val viewPager = findViewById<View>(R.id.viewpager) ?: return
     val lp = viewPager.layoutParams as? CoordinatorLayout.LayoutParams ?: return
     if (blurEnabled) {
       originalViewPagerBehavior = lp.behavior
@@ -336,6 +336,7 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
     val contentView = findViewById<View>(contentViewId)
 
     val capturedContent = if (contentView != null && width > 0 && height > 0) {
+      val wasEmpty = contentNode?.hasDisplayList() != true
       val node = obtainContentNode()
       node.setRenderEffect(null)
       val recordCanvas = node.beginRecording(node.width, node.height)
@@ -343,6 +344,7 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
       drawVisibleChild(recordCanvas, contentView)
       node.endRecording()
       canvas.drawRenderNode(node)
+      if (wasEmpty) post { notifyBackdropChanged() }
       node
     } else {
       null

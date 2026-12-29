@@ -229,9 +229,9 @@ class HomeImeNavigationInstrumentedTest {
           lateinit var animationObserver: android.view.ViewTreeObserver.OnPreDrawListener
           scenario.onActivity {
             val nav = it.findViewById<FloatingBottomNavigationView>(R.id.nav_view)
-            val pager = it.findViewById<androidx.viewpager2.widget.ViewPager2>(R.id.viewpager)
+            val pager = it.findViewById<View>(R.id.viewpager)
             animationObserver = android.view.ViewTreeObserver.OnPreDrawListener {
-              if (nav.miniProgress > 0f && nav.miniProgress < 1f && pager.alpha < 1f) overlappingAnimations = true
+              if (nav.miniProgress > 0f && nav.miniProgress < 1f && !it.isPagerIdle) overlappingAnimations = true
               true
             }
             pager.viewTreeObserver.addOnPreDrawListener(animationObserver)
@@ -260,13 +260,13 @@ class HomeImeNavigationInstrumentedTest {
           awaitState("Keyboard/tab transition did not finish") {
             val nav = it.findViewById<FloatingBottomNavigationView>(R.id.nav_view)
             nav.selectedItemId == target && nav.miniProgress == 0f &&
-              it.findViewById<androidx.viewpager2.widget.ViewPager2>(R.id.viewpager).currentItem == (if (target == R.id.navigation_snapshot) 2 else 0) &&
+              it.currentPageIndex == (if (target == R.id.navigation_snapshot) 2 else 0) &&
               ViewCompat.getRootWindowInsets(it.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == false
           }
           SystemClock.sleep(500)
           scenario.onActivity {
             val nav = it.findViewById<FloatingBottomNavigationView>(R.id.nav_view)
-            val pager = it.findViewById<androidx.viewpager2.widget.ViewPager2>(R.id.viewpager)
+            val pager = it.findViewById<View>(R.id.viewpager)
             assertFalse("Search keyboard is hidden", it.isKeyboardShowing())
             pager.viewTreeObserver.removeOnPreDrawListener(animationObserver)
             assertTrue("Page and keyboard transitions must overlap", overlappingAnimations)

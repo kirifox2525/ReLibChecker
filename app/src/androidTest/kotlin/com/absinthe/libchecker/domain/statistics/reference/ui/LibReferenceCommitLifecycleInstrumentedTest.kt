@@ -8,11 +8,11 @@ import androidx.lifecycle.ViewModelStore
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.viewpager2.widget.ViewPager2
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.annotation.NATIVE
 import com.absinthe.libchecker.domain.home.ui.MainActivity
 import com.absinthe.libchecker.domain.rules.RuleSettingsRepository
+import com.absinthe.libchecker.domain.snapshot.list.ui.SnapshotFragment
 import com.absinthe.libchecker.domain.statistics.reference.model.LibReference
 import com.absinthe.libchecker.domain.statistics.reference.model.LibReferenceLoadingState
 import com.absinthe.libchecker.domain.statistics.reference.presentation.LibReferenceComputationController
@@ -53,17 +53,17 @@ class LibReferenceCommitLifecycleInstrumentedTest {
       while (!ready && SystemClock.uptimeMillis() < deadline) {
         SystemClock.sleep(100)
         scenario.onActivity {
-          ready = it.supportFragmentManager.findFragmentByTag("f2")?.view != null
+          ready = it.supportFragmentManager.fragments.filterIsInstance<SnapshotFragment>().firstOrNull()?.view != null
         }
       }
       assertTrue("Snapshot page must have a view", ready)
       var failure: Throwable? = null
       scenario.onActivity {
-        val fragment = checkNotNull(it.supportFragmentManager.findFragmentByTag("f2"))
+        val fragment = checkNotNull(it.supportFragmentManager.fragments.filterIsInstance<SnapshotFragment>().firstOrNull())
         it.supportFragmentManager.beginTransaction().detach(fragment).commitNow()
         assertNull(fragment.view)
         failure = runCatching {
-          it.findViewById<ViewPager2>(R.id.viewpager).setCurrentItem(0, false)
+          it.selectPageImmediately(0)
         }.exceptionOrNull()
       }
       assertNull("Page visibility must not access a destroyed view: $failure", failure)

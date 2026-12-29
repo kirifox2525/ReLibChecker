@@ -84,14 +84,14 @@ class HomeToolbarTitleViewInstrumentedTest {
       val index = destination.ordinal
       val tab = compose.homeTab(destination)
       tab.assertIsDisplayed().performClick()
-      compose.waitUntil(10000) { compose.runOnIdle { home.binding.viewpager.currentItem == index && home.binding.viewpager.alpha == 1f } }
+      compose.waitUntil(10000) { compose.runOnIdle { home.currentPageIndex == index && home.binding.viewpager.alpha == 1f } }
       tab.assertIsSelected()
     }
     compose.waitUntil(30000) {
       compose.runOnIdle { home.topBarPageConfig.search?.visible == true }
     }
     compose.runOnIdle {
-      assertEquals(false, home.binding.viewpager.isUserInputEnabled)
+      assertEquals(true, home.isPagerUserInputEnabled)
     }
     compose.onNodeWithTag("home_action_search").assertIsDisplayed().performClick()
     val field = compose.onNodeWithTag("home_search")

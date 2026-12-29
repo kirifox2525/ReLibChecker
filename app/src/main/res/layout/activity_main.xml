@@ -30,11 +30,10 @@
       app:layout_anchorGravity="bottom"
       app:layout_behavior="@string/hide_bottom_view_on_scroll_behavior" />
 
-    <androidx.viewpager2.widget.ViewPager2
+    <androidx.compose.ui.platform.ComposeView
       android:id="@+id/viewpager"
       android:layout_width="match_parent"
-      android:layout_height="match_parent"
-      android:orientation="horizontal" />
+      android:layout_height="match_parent" />
 
   </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

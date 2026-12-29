@@ -177,7 +177,7 @@ class FloatingNavigationPreferenceInstrumentedTest {
       drag(cancelled = true)
       compose.homeTab(HomeDestination.SETTINGS).assertIsSelected()
       drag(cancelled = false)
-      assertTrue(waitUntil(instrumentation) { activity.binding.viewpager.currentItem == 2 })
+      assertTrue(waitUntil(instrumentation) { activity.currentPageIndex == 2 })
       compose.homeTab(HomeDestination.SNAPSHOT).assertIsSelected()
     }
   }
@@ -191,7 +191,7 @@ class FloatingNavigationPreferenceInstrumentedTest {
       assertTrue(waitUntil(instrumentation) { (nav as FloatingNavigationBar).currentFloatingProgress == 0f })
       compose.homeTab(HomeDestination.SETTINGS).assertIsSelected()
       compose.homeTab(HomeDestination.APP_LIST).performTouchInput { click() }
-      assertTrue(waitUntil(instrumentation) { activity.binding.viewpager.currentItem == 0 })
+      assertTrue(waitUntil(instrumentation) { activity.currentPageIndex == 0 })
       instrumentation.runOnMainSync { activity.setFloatingNavBarEnabled(true) }
       assertTrue(waitUntil(instrumentation) { (nav as FloatingNavigationBar).currentFloatingProgress == 1f })
       compose.homeTab(HomeDestination.APP_LIST).assertIsSelected()
@@ -222,7 +222,7 @@ class FloatingNavigationPreferenceInstrumentedTest {
           compose.waitUntil(10_000) { compose.homeTab(tab).isDisplayed() }
           compose.homeTab(selected).assertIsSelected()
           compose.homeTab(tab).assertIsDisplayed().performTouchInput { click() }
-          assertTrue(waitUntil(instrumentation) { activity.binding.viewpager.currentItem == page })
+          assertTrue(waitUntil(instrumentation) { activity.currentPageIndex == page })
           compose.homeTab(tab).assertIsSelected()
           selected = tab
         }
@@ -561,6 +561,7 @@ class FloatingNavigationPreferenceInstrumentedTest {
     val conditionMet = AtomicBoolean(false)
     val deadline = SystemClock.uptimeMillis() + 10_000L
     while (!conditionMet.get() && SystemClock.uptimeMillis() < deadline) {
+      compose.waitForIdle()
       instrumentation.runOnMainSync { conditionMet.set(condition()) }
       if (!conditionMet.get()) SystemClock.sleep(16L)
     }

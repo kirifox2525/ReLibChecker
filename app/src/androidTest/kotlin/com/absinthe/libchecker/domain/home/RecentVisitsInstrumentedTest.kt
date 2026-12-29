@@ -375,7 +375,7 @@ class RecentVisitsInstrumentedTest {
         instrumentation.runOnMainSync {
           activity.findViewById<View>(if (libraries) R.id.navigation_classify else R.id.navigation_app_list).performClick()
         }
-        assertTrue(waitUntil { activity.binding.viewpager.run { currentItem == (if (libraries) 1 else 0) && alpha == 1f && translationX == 0f } })
+        assertTrue(waitUntil { activity.currentPageIndex == (if (libraries) 1 else 0) && activity.binding.viewpager.run { alpha == 1f && translationX == 0f } })
         assertTrue(waitUntil { activity.window.decorView.visibleList()?.childCount?.let { it > 1 } == true })
         SystemClock.sleep(1000)
         val listBounds = Rect()

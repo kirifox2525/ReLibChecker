@@ -143,12 +143,15 @@ class MainActivity :
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (savedInstanceState != null) {
+      HomePagerController.detachRestoredHomeFragments(supportFragmentManager)
+    }
 
     // Before Android 11 an inset consumer in the pager can starve sibling overlays.
     ViewGroupCompat.installCompatInsetsDispatch(findViewById(android.R.id.content))
     supportFragmentManager.registerFragmentLifecycleCallbacks(fragmentLifecycleCallbacks, false)
     appearance.navigation.showSidebar(savedInstanceState?.getBoolean("sidebarExpanded") == true)
-    initView()
+    initView(savedInstanceState?.getInt("homeCurrentPage") ?: homeViewModel.navigation.value.destination.pageIndex)
     initObserver()
     homeViewModel.clearApkCache()
     if (savedInstanceState == null) {
@@ -173,6 +176,9 @@ class MainActivity :
   override fun onSaveInstanceState(outState: Bundle) {
     pendingRestoreUri?.let { outState.putString("pendingSnapshotRestore", it.toString()) }
     outState.putBoolean("sidebarExpanded", appearance.navigation.sidebarExpanded)
+    if (::pages.isInitialized) {
+      outState.putInt("homeCurrentPage", pages.currentItem)
+    }
     super.onSaveInstanceState(outState)
   }
 
@@ -272,20 +278,40 @@ class MainActivity :
     appearance.appBar.resetScrollCollapse()
   }
 
+  internal val currentPageIndex: Int
+    get() = if (::pages.isInitialized) pages.currentItem else 0
+
+  internal val isPagerUserInputEnabled: Boolean
+    get() = if (::pages.isInitialized) pages.isUserInputEnabled else false
+
+  internal val isPagerIdle: Boolean
+    get() = if (::pages.isInitialized) pages.isIdle else true
+
+  internal fun selectPageImmediately(index: Int) {
+    pages.selectImmediately(HomeDestination.requirePageIndex(index))
+  }
+
   private fun tapPage(page: HomeDestination) {
-    if (page.pageIndex != binding.viewpager.currentItem && imeController?.miniActive == true) {
+    if (page.pageIndex != pages.currentItem && imeController?.miniActive == true) {
       imeController?.hideKeyboard(window)
     }
     pages.tap(page)
   }
 
-  private fun initView() {
+  private fun initView(initialPage: Int) {
     val navView = binding.navView as HomeNavigationHost
     updateStatisticsIcon(referenceSettings.treemapEnabled)
 
     binding.apply {
       (container as ViewGroup).bringChildToFront(binding.appbar)
-      pages = HomePagerController(this@MainActivity, viewpager, appearance, ::selectPage) { page ->
+      pages = HomePagerController(
+        host = this@MainActivity,
+        pager = viewpager,
+        appearanceSettings = appearanceSettings,
+        appearance = appearance,
+        initialPage = initialPage,
+        selected = ::selectPage
+      ) { page ->
         navView.reflectSelection(page.navigationItemId)
         previewDestination = page
       }

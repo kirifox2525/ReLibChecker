@@ -295,7 +295,7 @@ class AppearanceSettingsNavigationInstrumentedTest {
         nav.selectedItemId = R.id.navigation_classify
         assertEquals(R.id.navigation_classify, nav.selectedItemId)
         InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, Intent(activity.intent))
-        assertEquals(0, activity.binding.viewpager.currentItem)
+        assertEquals(0, activity.currentPageIndex)
         assertEquals(R.id.navigation_app_list, nav.selectedItemId)
         assertEquals(1f, activity.binding.viewpager.alpha, 0f)
       }
@@ -347,6 +347,7 @@ class AppearanceSettingsNavigationInstrumentedTest {
   private fun ActivityScenario<MainActivity>.await(condition: (MainActivity) -> Boolean) {
     val deadline = SystemClock.uptimeMillis() + 10_000L
     do {
+      compose.waitForIdle()
       var ready = false
       onActivity { ready = condition(it) }
       if (ready) return
