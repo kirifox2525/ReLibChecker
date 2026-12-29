@@ -70,6 +70,11 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
 ) : CoordinatorLayout(context, attrs) {
 
   private val navigationBackdrop = BackdropBlurCompat()
+
+  init {
+    clipChildren = false
+    clipToPadding = false
+  }
   private var contentNode: RenderNode? = null
   private var appbarSourceNode: RenderNode? = null
   private var navDownsampleNode: RenderNode? = null

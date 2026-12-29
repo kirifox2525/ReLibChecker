@@ -65,7 +65,10 @@ internal fun HomeNavigationHost.installHomeNavigation(
   appearance: AppearanceSettingsRepository,
   content: @Composable () -> Unit
 ) {
-  val bar = ComposeView(context)
+  val bar = ComposeView(context).apply {
+    clipChildren = false
+    clipToPadding = false
+  }
   bar.setLibCheckerContent(appearance, content)
   addView(
     bar,

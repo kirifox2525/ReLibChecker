@@ -41,6 +41,8 @@ abstract class HomeNavigationHost(
   }
 
   init {
+    clipChildren = false
+    clipToPadding = false
     // Bare Views fill an AT_MOST constraint. Do not let popup bounds size the
     // wrap-content bar, otherwise the whole viewport becomes a bottom inset.
     addView(anchors, LayoutParams(0, 0))

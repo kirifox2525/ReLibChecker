@@ -303,7 +303,13 @@ class MainActivity :
     updateStatisticsIcon(referenceSettings.treemapEnabled)
 
     binding.apply {
-      (container as ViewGroup).bringChildToFront(binding.appbar)
+      (container as ViewGroup).apply {
+        clipChildren = false
+        clipToPadding = false
+        bringChildToFront(binding.appbar)
+      }
+      binding.appbar.clipChildren = false
+      binding.appbar.clipToPadding = false
       pages = HomePagerController(
         host = this@MainActivity,
         pager = viewpager,
