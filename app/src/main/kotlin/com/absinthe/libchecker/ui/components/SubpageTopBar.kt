@@ -23,6 +23,7 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.TopAppBarState
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -44,13 +45,13 @@ internal fun SubpageTopBar(
   topAppBarState: TopAppBarState,
   onNavigateUp: () -> Unit,
   modifier: Modifier = Modifier,
+  scrollBehavior: ScrollBehavior = MiuixScrollBehavior(state = topAppBarState),
   titleAlpha: () -> Float = { 1f },
   backgroundAlpha: () -> Float = { 1f },
   centerObstructionStart: Dp = Dp.Unspecified
 ) {
   val useGlassTopBar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdrop != null && blurActive
   val barColor = if (useGlassTopBar || blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
-  val scrollBehavior = MiuixScrollBehavior(state = topAppBarState)
 
   Column(
     modifier = modifier
