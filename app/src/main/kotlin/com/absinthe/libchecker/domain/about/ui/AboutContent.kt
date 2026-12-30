@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -51,21 +52,24 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import coil3.compose.AsyncImage
 import com.absinthe.libchecker.BuildConfig
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.URLManager
+import com.absinthe.libchecker.domain.about.model.DeveloperInfo
+import com.absinthe.libchecker.domain.about.model.DevelopersDialogState
 import com.absinthe.libchecker.ui.components.AppIcon
 import com.absinthe.libchecker.ui.components.SubpageTopBar
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.mikepenz.aboutlibraries.entity.Library
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -83,6 +87,8 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 internal fun AboutScreen(
   libraries: List<Library>?,
   showLicensesSheet: Boolean,
+  showDevelopersSheet: Boolean = false,
+  developersState: DevelopersDialogState = DevelopersDialogState.Loading,
   message: AboutMessage?,
   startInset: Dp = 0.dp,
   blurActive: Boolean = true,
@@ -93,6 +99,7 @@ internal fun AboutScreen(
   onCheckUpdates: () -> Unit = {},
   onOpenUrl: (String) -> Unit,
   onDevelopers: () -> Unit,
+  onShowDevelopers: (Boolean) -> Unit = {},
   onContributors: () -> Unit,
   onCredits: () -> Unit,
   onShowLicenses: (Boolean) -> Unit,
@@ -264,6 +271,53 @@ internal fun AboutScreen(
 
     GlassBottomSheet(
       backdrop = backdrop,
+      show = showDevelopersSheet,
+      title = stringResource(R.string.about_devs),
+      onDismissRequest = { onShowDevelopers(false) },
+      insideMargin = DpSize(0.dp, 0.dp)
+    ) { innerPadding ->
+      val sheetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+      when (developersState) {
+        DevelopersDialogState.Loading -> {
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(
+                top = innerPadding.calculateTopPadding() + 48.dp,
+                bottom = innerPadding.calculateBottomPadding() + sheetBottom + 64.dp
+              ),
+            contentAlignment = Alignment.Center
+          ) {
+            CircularProgressIndicator()
+          }
+        }
+
+        is DevelopersDialogState.Content -> {
+          val items = developersState.items
+          LazyColumn(
+            modifier = Modifier.fillMaxWidth().testTag("about_developers_list"),
+            contentPadding = PaddingValues(
+              start = LcSize.pageInset,
+              end = LcSize.pageInset,
+              top = innerPadding.calculateTopPadding() + 8.dp,
+              bottom = innerPadding.calculateBottomPadding() + sheetBottom + 16.dp
+            )
+          ) {
+            itemsIndexed(items, key = { _, dev -> "${dev.name}_${dev.github}" }) { index, developer ->
+              DeveloperRow(
+                developer = developer,
+                first = index == 0,
+                last = index == items.lastIndex,
+                onClick = { onOpenUrl(developer.github) }
+              )
+            }
+          }
+        }
+      }
+    }
+
+    GlassBottomSheet(
+      backdrop = backdrop,
       show = showLicensesSheet,
       title = stringResource(R.string.about_libraries),
       onDismissRequest = { onShowLicenses(false) },
@@ -366,15 +420,6 @@ private fun AboutHeroHeader(
       style = MiuixTheme.textStyles.body2,
       color = colors.onSurfaceVariantSummary
     )
-    Text(
-      text = stringResource(R.string.about_info),
-      modifier = Modifier
-        .padding(horizontal = 32.dp, vertical = 10.dp)
-        .aboutHeroExit(progress, start = 0.0f),
-      textAlign = TextAlign.Center,
-      style = MiuixTheme.textStyles.body2,
-      color = colors.onSurfaceSecondary
-    )
   }
 }
 
@@ -384,6 +429,55 @@ private fun Modifier.aboutHeroExit(progress: () -> Float, start: Float): Modifie
   val scale = 1f - 0.05f * phase
   scaleX = scale
   scaleY = scale
+}
+
+@Composable
+private fun DeveloperRow(
+  developer: DeveloperInfo,
+  first: Boolean,
+  last: Boolean,
+  onClick: () -> Unit
+) {
+  val colors = MiuixTheme.colorScheme
+  val top = if (first) LcSize.cardRadius else 0.dp
+  val bottom = if (last) LcSize.cardRadius else 0.dp
+  val shape = RoundedCornerShape(top, top, bottom, bottom)
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clip(shape)
+      .background(colors.surfaceContainer)
+      .clickable(role = Role.Button, onClick = onClick)
+      .padding(horizontal = LcSize.pageInset, vertical = 12.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    AsyncImage(
+      model = developer.avatarUrl,
+      contentDescription = null,
+      contentScale = ContentScale.Crop,
+      modifier = Modifier
+        .size(40.dp)
+        .clip(CircleShape)
+        .background(colors.surfaceContainerHigh)
+    )
+    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(
+        text = developer.name,
+        style = MiuixTheme.textStyles.headline1,
+        color = colors.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+      )
+      Text(
+        text = developer.desc,
+        style = MiuixTheme.textStyles.body2,
+        color = colors.onSurfaceVariantSummary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+      )
+    }
+  }
 }
 
 @Composable

@@ -28,8 +28,8 @@ import com.absinthe.libchecker.ui.base.LocalThemedListPopupTracker
 import com.absinthe.libchecker.ui.preference.model.PreferenceItemRenderState
 import com.absinthe.libchecker.ui.theme.LcSize
 import kotlin.math.roundToInt
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
@@ -112,26 +112,45 @@ internal fun SettingsRow(
         )
       }
 
-      state.showChevron -> ArrowPreference(
-        title = title,
-        summary = state.summary,
-        modifier = modifier,
-        insideMargin = padding,
-        onClick = onClick
-      )
-
-      else -> BasicComponent(
-        title = title,
-        summary = state.summary,
-        modifier = modifier,
-        insideMargin = padding,
-        onClick = onClick,
-        endActions = {
-          state.badgeDescription?.let { badge ->
-            Box(Modifier.size(9.dp).background(colors.error, CircleShape).semantics { contentDescription = badge })
-          }
+      else -> {
+        val isEndValueRow = state.preferenceKey == Constants.PREF_GITHUB_API_TOKEN
+        val endValue = state.summary.takeIf { isEndValueRow }
+        val badge = state.badgeDescription
+        if (endValue != null || badge != null) {
+          ArrowPreference(
+            title = title,
+            summary = state.summary.takeUnless { isEndValueRow },
+            modifier = modifier,
+            insideMargin = padding,
+            onClick = onClick,
+            endActions = {
+              endValue?.let { value ->
+                Text(
+                  text = value,
+                  fontSize = MiuixTheme.textStyles.body2.fontSize,
+                  color = colors.onSurfaceVariantActions
+                )
+              }
+              badge?.let { description ->
+                Box(
+                  Modifier
+                    .size(9.dp)
+                    .background(colors.error, CircleShape)
+                    .semantics { contentDescription = description }
+                )
+              }
+            }
+          )
+        } else {
+          ArrowPreference(
+            title = title,
+            summary = state.summary,
+            modifier = modifier,
+            insideMargin = padding,
+            onClick = onClick
+          )
         }
-      )
+      }
     }
   }
 }

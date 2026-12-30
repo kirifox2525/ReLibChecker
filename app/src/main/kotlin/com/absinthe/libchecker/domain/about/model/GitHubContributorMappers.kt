@@ -4,7 +4,8 @@ import com.absinthe.libchecker.api.bean.GitHubContributorResp
 import com.absinthe.libchecker.constant.URLManager
 import java.util.Locale
 
-private const val MAINTAINER_LOGIN = "zhaobozhen"
+private const val MAINTAINER_LOGIN = "kirifox2525"
+private const val UPSTREAM_MAINTAINER_LOGIN = "zhaobozhen"
 private const val DEFAULT_AVATAR_URL = "https://avatars.githubusercontent.com/u/116417672"
 
 internal fun List<GitHubContributorResp>.filterBotContributors(): List<GitHubContributorResp> = filterNot(GitHubContributorResp::isBot)
@@ -80,12 +81,16 @@ private fun GitHubContributorResp.toDeveloperInfo(): DeveloperInfo? {
 }
 
 private fun GitHubContributorResp.toDescription(): String {
-  val role = if (isMaintainer()) "Maintainer" else "Contributor"
+  val role = when {
+    matchesLogin(MAINTAINER_LOGIN) -> "Maintainer"
+    matchesLogin(UPSTREAM_MAINTAINER_LOGIN) -> "Upstream Maintainer"
+    else -> "Contributor"
+  }
   val commitText = if (contributions == 1) "1 commit" else "$contributions commits"
   return "$role, $commitText"
 }
 
-private fun GitHubContributorResp.isMaintainer(): Boolean {
-  return login.equals(MAINTAINER_LOGIN, ignoreCase = true) ||
-    htmlUrl?.substringAfterLast("/")?.equals(MAINTAINER_LOGIN, ignoreCase = true) == true
+private fun GitHubContributorResp.matchesLogin(target: String): Boolean {
+  val urlLogin = htmlUrl?.substringAfterLast("/")
+  return login.equals(target, ignoreCase = true) || urlLogin.equals(target, ignoreCase = true)
 }

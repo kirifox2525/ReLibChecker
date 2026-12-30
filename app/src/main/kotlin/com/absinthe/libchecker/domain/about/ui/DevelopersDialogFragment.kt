@@ -182,7 +182,7 @@ class DevelopersDialogFragment : BaseBottomSheetViewDialogFragment<DevelopersDia
     private const val PREF_DEVELOPERS_CACHE_TIMESTAMP = "developers_cache_timestamp"
     private const val PREF_DEVELOPERS_CACHE_TOKEN_KEY = "developers_cache_token_key"
     private const val PREF_DEVELOPERS_CACHE_VERSION = "developers_cache_version"
-    private const val DEVELOPERS_CACHE_VERSION = 3
+    private const val DEVELOPERS_CACHE_VERSION = 5
     private const val DEVELOPERS_CACHE_VALID_DURATION = 24 * 60 * 60 * 1000L
 
     private var cachedItems: DeveloperInfoCache? = null
@@ -195,7 +195,7 @@ class DevelopersDialogFragment : BaseBottomSheetViewDialogFragment<DevelopersDia
     private val fallbackItems = listOf(
       DeveloperInfo(
         "Absinthe",
-        "Maintainer",
+        "Upstream Maintainer",
         "https://github.com/zhaobozhen",
         "https://avatars.githubusercontent.com/u/25247117"
       ),

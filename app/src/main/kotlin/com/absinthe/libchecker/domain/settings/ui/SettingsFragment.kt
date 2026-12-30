@@ -248,7 +248,7 @@ class SettingsFragment : BaseSettingsFragment() {
     }
     when (val summary = displayData.summary) {
       LocalePreferenceSummary.FollowSystem -> {
-        languagePreference.summary = getString(R.string.array_dark_mode_system)
+        languagePreference.summary = getString(R.string.appearance_follow_system)
       }
 
       is LocalePreferenceSummary.LocaleName -> {

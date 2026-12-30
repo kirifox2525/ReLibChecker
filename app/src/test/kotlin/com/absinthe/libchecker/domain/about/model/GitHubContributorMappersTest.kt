@@ -59,4 +59,25 @@ class GitHubContributorMappersTest {
       result
     )
   }
+
+  @Test
+  fun marksMaintainerAndUpstreamMaintainerRoles() {
+    val result = listOf(
+      GitHubContributorResp(
+        login = "kirifox2525",
+        htmlUrl = "https://github.com/kirifox2525",
+        type = "User",
+        contributions = 24
+      ),
+      GitHubContributorResp(
+        login = "zhaobozhen",
+        htmlUrl = "https://github.com/zhaobozhen",
+        type = "User",
+        contributions = 1979
+      )
+    ).toDeveloperInfos()
+
+    assertEquals("Upstream Maintainer, 1979 commits", result[0].desc)
+    assertEquals("Maintainer, 24 commits", result[1].desc)
+  }
 }

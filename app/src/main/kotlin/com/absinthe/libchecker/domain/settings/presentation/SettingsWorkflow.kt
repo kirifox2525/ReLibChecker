@@ -169,20 +169,14 @@ class SettingsWorkflow(
     selectedTag: String?
   ): LocalePreferenceDisplayData {
     val selectedIndex = entryValues.indexOfFirst { it.toString() == selectedTag }
-    val userLocale = appearanceSettingsRepository.currentLocale
     val displayEntries = buildList {
       for (i in 1 until entries.size) {
         val locale = Locale.forLanguageTag(entries[i].toString())
         val localeName = locale.displayNameFor(locale)
-        val localeNameUser = locale.displayNameFor(userLocale)
         add(
           LocalePreferenceEntry(
             index = i,
-            label = if (selectedIndex != i) {
-              "$localeName - $localeNameUser"
-            } else {
-              localeNameUser
-            },
+            label = localeName,
             selected = selectedIndex == i
           )
         )
