@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,16 +73,18 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBarState
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 internal fun AboutScreen(
@@ -361,13 +364,12 @@ internal fun AboutScreen(
       }
     }
 
-    message?.let { current ->
-      AboutMessageDialog(
-        message = current,
-        openWebsite = onOpenUrl,
-        dismiss = onDismissMessage
-      )
-    }
+    AboutMessageDialog(
+      message = message,
+      backdrop = if (blurActive) backdrop else null,
+      openWebsite = onOpenUrl,
+      dismiss = onDismissMessage
+    )
   }
 }
 
@@ -522,8 +524,29 @@ internal fun LibraryRow(library: Library, first: Boolean, last: Boolean, onClick
 }
 
 @Composable
-internal fun AboutMessageDialog(message: AboutMessage, openWebsite: (String) -> Unit, dismiss: () -> Unit) {
-  WindowDialog(show = true, title = message.title, onDismissRequest = dismiss) {
+internal fun AboutMessageDialog(
+  message: AboutMessage?,
+  backdrop: Backdrop?,
+  openWebsite: (String) -> Unit,
+  dismiss: () -> Unit
+) {
+  val lastMessage = remember { mutableStateOf<AboutMessage?>(null) }
+  if (message != null) {
+    lastMessage.value = message
+  }
+  val current = message ?: lastMessage.value
+  GlassDialog(
+    show = message != null && current != null,
+    backdrop = backdrop,
+    title = current?.title,
+    onDismissRequest = dismiss,
+    onDismissFinished = {
+      if (message == null) {
+        lastMessage.value = null
+      }
+    }
+  ) {
+    if (current == null) return@GlassDialog
     val colors = MiuixTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
       // Keep the original Spanned text and clickable URLSpan ranges, including offline licenses.
@@ -537,15 +560,26 @@ internal fun AboutMessageDialog(message: AboutMessage, openWebsite: (String) -> 
         update = {
           it.setTextColor(colors.onSurface.toArgb())
           it.setLinkTextColor(colors.primary.toArgb())
-          it.text = message.body
+          it.text = current.body
         },
         modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())
       )
       Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        message.website?.let { url ->
-          TextButton(text = stringResource(R.string.about_website), modifier = Modifier.weight(1f), onClick = { openWebsite(url) })
+        current.website?.let { url ->
+          GlassDialogButton(
+            onClick = { openWebsite(url) },
+            modifier = Modifier.weight(1f)
+          ) {
+            Text(text = stringResource(R.string.about_website), style = MiuixTheme.textStyles.button)
+          }
         }
-        TextButton(text = stringResource(android.R.string.ok), modifier = Modifier.weight(1f), onClick = dismiss)
+        GlassDialogButton(
+          onClick = dismiss,
+          modifier = Modifier.weight(1f),
+          role = if (current.website != null) GlassDialogButtonRole.Primary else GlassDialogButtonRole.Normal
+        ) {
+          Text(text = stringResource(android.R.string.ok), style = MiuixTheme.textStyles.button)
+        }
       }
     }
   }
