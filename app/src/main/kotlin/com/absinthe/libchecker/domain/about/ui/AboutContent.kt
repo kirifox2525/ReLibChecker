@@ -270,8 +270,9 @@ internal fun AboutScreen(
     }
 
     GlassBottomSheet(
-      backdrop = backdrop,
+      backdrop = if (blurActive) backdrop else null,
       show = showDevelopersSheet,
+      progressiveBlur = blurActive,
       title = stringResource(R.string.about_devs),
       onDismissRequest = { onShowDevelopers(false) },
       insideMargin = DpSize(0.dp, 0.dp)
@@ -317,8 +318,9 @@ internal fun AboutScreen(
     }
 
     GlassBottomSheet(
-      backdrop = backdrop,
+      backdrop = if (blurActive) backdrop else null,
       show = showLicensesSheet,
+      progressiveBlur = blurActive,
       title = stringResource(R.string.about_libraries),
       onDismissRequest = { onShowLicenses(false) },
       insideMargin = DpSize(0.dp, 0.dp)
