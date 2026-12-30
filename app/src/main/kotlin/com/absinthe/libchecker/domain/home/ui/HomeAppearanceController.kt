@@ -18,7 +18,7 @@ internal class HomeAppearanceController(
   initialSidebarExpanded: Boolean = false
 ) {
   private var effect = initial.navigationEffect
-  private var appliedBlur = initial.isBlurDesign
+  private var appliedBlur = initial.effectiveBlurEnabled
   private var appliedFloating = initial.isFloatingNavBar
   var imeController: HomeImeAnimationController? = null
     private set
@@ -82,8 +82,9 @@ internal class HomeAppearanceController(
       effect = settings.navigationEffect
       applyNavigationEffect()
     }
-    if (appliedBlur != settings.isBlurDesign) {
-      appliedBlur = settings.isBlurDesign
+    val nextBlur = settings.effectiveBlurEnabled
+    if (appliedBlur != nextBlur) {
+      appliedBlur = nextBlur
       setBlurDesignEnabled(appliedBlur)
     }
   }

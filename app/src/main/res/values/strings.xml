@@ -513,6 +513,13 @@
   <string name="appearance_navigation_off">Off</string>
   <string name="appearance_navigation_glass">On</string>
   <string name="appearance_navigation_classic">Classic Miuix navigation</string>
+  <string name="appearance_theme_light">Light</string>
+  <string name="appearance_theme_dark">Dark</string>
+  <string name="appearance_follow_system">Follow system</string>
+  <string name="appearance_monet_colors">Enable Monet colors</string>
+  <string name="appearance_category_interface">Interface</string>
+  <string name="appearance_blur">Blur</string>
+  <string name="appearance_blur_summary">Enable blur effect for top and bottom bars</string>
   <string name="expand_home_sidebar">Show sidebar</string>
   <string name="collapse_home_sidebar">Hide sidebar</string>
   <string name="detail_target_sdk">Target</string>

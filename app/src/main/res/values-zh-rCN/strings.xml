@@ -466,6 +466,13 @@
   <string name="lib_reference_other_description">其他：%1$d 个库，%2$d 次引用</string>
   <string name="legacy_snapshot_detail">旧式快照详情页面</string>
   <string name="legacy_snapshot_detail_summary">使用经典卡片布局显示快照详情</string>
+  <string name="appearance_theme_light">浅色</string>
+  <string name="appearance_theme_dark">深色</string>
+  <string name="appearance_follow_system">跟随系统</string>
+  <string name="appearance_monet_colors">启用 Monet 颜色</string>
+  <string name="appearance_category_interface">界面</string>
+  <string name="appearance_blur">模糊</string>
+  <string name="appearance_blur_summary">启用顶栏和底栏的模糊效果</string>
   <string name="app_function_details">AppFunctions 是 Android 平台 API，并提供配套的 Jetpack 库，用于简化 Android 的 MCP 集成。</string>
   <string name="expand_home_sidebar">展开侧栏</string>
   <string name="collapse_home_sidebar">收起侧栏</string>

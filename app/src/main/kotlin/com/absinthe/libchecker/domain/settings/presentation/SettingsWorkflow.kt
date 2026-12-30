@@ -60,6 +60,11 @@ class SettingsWorkflow(
     appearanceSettingsRepository.isBlurDesign = enabled
   }
 
+  fun setBlurEnabled(enabled: Boolean) {
+    appearanceSettingsRepository.isBlurDesign = enabled
+    appearanceSettingsRepository.navigationEffect = if (enabled) NavigationEffect.GLASS else NavigationEffect.OFF
+  }
+
   fun setMaterialColors(enabled: Boolean) {
     appearanceSettingsRepository.useMaterialColors = enabled
   }

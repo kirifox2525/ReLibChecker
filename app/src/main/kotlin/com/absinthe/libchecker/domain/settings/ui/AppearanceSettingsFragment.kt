@@ -1,212 +1,97 @@
 package com.absinthe.libchecker.domain.settings.ui
 
 import android.os.Bundle
-import android.text.Html
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.preference.ListPreference
-import androidx.preference.PreferenceDataStore
-import androidx.preference.TwoStatePreference
-import com.absinthe.libchecker.R
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.absinthe.libchecker.constant.Constants
-import com.absinthe.libchecker.domain.settings.model.LocalePreferenceSummary
-import com.absinthe.libchecker.domain.settings.repository.AppearanceSettings
-import com.absinthe.libchecker.domain.settings.repository.NavigationEffect
+import com.absinthe.libchecker.domain.settings.presentation.SettingsViewModel
+import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
+import com.absinthe.libchecker.ui.base.IAppBarContainer
 import com.absinthe.libchecker.ui.base.ThemeTransitionController
-import com.absinthe.libchecker.utils.OsUtils
-import kotlinx.coroutines.launch
-import timber.log.Timber
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
+import com.absinthe.libchecker.utils.Telemetry
+import org.koin.android.ext.android.inject
+import org.koin.androidx.viewmodel.ext.android.viewModel
 
-class AppearanceSettingsFragment : BaseSettingsFragment() {
-  override val preferencesResource = R.xml.settings_appearance
-  override val topBarTitleRes = R.string.pref_group_appearance
-  override val showBackButton = true
+class AppearanceSettingsFragment : Fragment() {
+  private val appearanceRepository: AppearanceSettingsRepository by inject()
+  private val settingsViewModel: SettingsViewModel by viewModel()
+  private var legacySnapshotDetail by mutableStateOf(false)
 
-  private val appearanceStore = object : PreferenceDataStore() {
-    override fun getBoolean(key: String?, defValue: Boolean): Boolean = with(settingsViewModel.appearance) {
-      when (key) {
-        Constants.PREF_AMOLED_THEME -> isAmoledTheme
-        Constants.PREF_MATERIAL_COLORS -> useMaterialColors
-        Constants.PREF_COLORFUL_ICON -> colorfulRuleIcon
-        Constants.PREF_LEGACY_SNAPSHOT_DETAIL -> settingsViewModel.legacySnapshotDetail
-        else -> error("Unknown appearance toggle: $key")
-      }
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    legacySnapshotDetail = settingsViewModel.legacySnapshotDetail
+  }
+
+  override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+    val host = ComposeView(requireContext())
+    host.setLibCheckerContent(appearanceRepository) {
+      val containerHost = activity as? IAppBarContainer
+      val startInset = containerHost?.padContentStartInsetDp ?: 0.dp
+      val centerObstructionStart = containerHost?.homeTopBarCenterObstructionStart ?: Dp.Unspecified
+      val currentAppearance by settingsViewModel.appearanceValues.collectAsStateWithLifecycle(
+        initialValue = settingsViewModel.appearance
+      )
+      AppearanceScreen(
+        appearance = currentAppearance,
+        legacySnapshotDetail = legacySnapshotDetail,
+        startInset = startInset,
+        blurActive = currentAppearance.effectiveBlurEnabled,
+        centerObstructionStart = centerObstructionStart,
+        onBack = { activity?.onBackPressedDispatcher?.onBackPressed() },
+        onSelectDarkMode = ::applyDarkMode,
+        onMaterialColorsChange = { enabled ->
+          settingsViewModel.setMaterialColors(enabled)
+          recordPreferenceEvent(Constants.PREF_MATERIAL_COLORS, enabled)
+        },
+        onBlurChange = { enabled ->
+          settingsViewModel.setBlurEnabled(enabled)
+          recordPreferenceEvent(Constants.PREF_NAVIGATION_EFFECT, enabled)
+        },
+        onColorfulIconChange = { enabled ->
+          settingsViewModel.setColorfulRuleIcon(enabled)
+          recordPreferenceEvent(Constants.PREF_COLORFUL_ICON, enabled)
+        },
+        onLegacySnapshotDetailChange = { enabled ->
+          legacySnapshotDetail = enabled
+          settingsViewModel.setLegacySnapshotDetail(enabled)
+          recordPreferenceEvent(Constants.PREF_LEGACY_SNAPSHOT_DETAIL, enabled)
+        }
+      )
     }
+    return host
+  }
 
-    override fun putBoolean(key: String?, value: Boolean) {
-      when (key) {
-        Constants.PREF_AMOLED_THEME -> settingsViewModel.setAmoledTheme(value)
-        Constants.PREF_MATERIAL_COLORS -> settingsViewModel.setMaterialColors(value)
-        Constants.PREF_COLORFUL_ICON -> settingsViewModel.setColorfulRuleIcon(value)
-        Constants.PREF_LEGACY_SNAPSHOT_DETAIL -> settingsViewModel.setLegacySnapshotDetail(value)
-        else -> error("Unknown appearance toggle: $key")
-      }
-    }
-
-    override fun getString(key: String?, defValue: String?): String? = when (key) {
-      Constants.PREF_DARK_MODE -> settingsViewModel.appearance.darkMode
-      Constants.PREF_LOCALE -> settingsViewModel.appearance.localeTag ?: defValue
-      else -> error("Unknown appearance choice: $key")
-    }
-
-    override fun putString(key: String?, value: String?) {
-      when (key) {
-        Constants.PREF_DARK_MODE -> settingsViewModel.selectDarkMode(requireNotNull(value))
-        Constants.PREF_LOCALE -> settingsViewModel.selectLocale(requireNotNull(value))
-        else -> error("Unknown appearance choice: $key")
-      }
+  private fun applyDarkMode(selectedValue: String) {
+    if (settingsViewModel.appearance.darkMode == selectedValue) return
+    val nightMode = settingsViewModel.selectDarkMode(selectedValue)
+    recordPreferenceEvent(Constants.PREF_DARK_MODE, selectedValue)
+    val hostActivity = activity
+    if (hostActivity is AppCompatActivity) {
+      ThemeTransitionController.applyNightMode(
+        activity = hostActivity,
+        nightMode = nightMode
+      )
+    } else {
+      AppCompatDelegate.setDefaultNightMode(nightMode)
     }
   }
 
-  override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-    // Set the store before inflation so even default initialization goes through the repositories.
-    preferenceManager.preferenceDataStore = appearanceStore
-    super.onCreatePreferences(savedInstanceState, rootKey)
-    for (key in TOGGLE_KEYS) {
-      findPreference<TwoStatePreference>(key)?.apply {
-        isChecked = appearanceStore.getBoolean(key, false)
-        setOnPreferenceChangeListener { _, newValue ->
-          recordPreferenceEvent(key, newValue)
-          true
-        }
-      }
-    }
-    for (key in listOf(Constants.PREF_DARK_MODE, Constants.PREF_LOCALE)) {
-      findPreference<ListPreference>(key)?.apply {
-        value = appearanceStore.getString(key, value)
-      }
-    }
-    findPreference<TwoStatePreference>(Constants.PREF_MATERIAL_COLORS)?.isVisible = OsUtils.atLeastS()
-    findPreference<ListPreference>(Constants.PREF_NAVIGATION_EFFECT)?.apply {
-      isVisible = OsUtils.atLeastT()
-      summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
-      setOnPreferenceChangeListener { _, value ->
-        val effect = NavigationEffect.fromKey(value as? String) ?: return@setOnPreferenceChangeListener false
-        settingsViewModel.setNavigationEffect(effect)
-        true
-      }
-    }
-    bindNavigationAppearance(settingsViewModel.appearance)
-    val languagePreference =
-      findPreference<ListPreference>(Constants.PREF_LOCALE)?.apply {
-        isVisible = !OsUtils.atLeastT()
-        setOnPreferenceChangeListener { _, newValue ->
-          if (newValue is String) {
-            val locale = settingsViewModel.selectLocale(newValue)
-            Timber.d("Locale = $locale")
-            activity?.recreate()
-          }
-          true
-        }
-      }
-    findPreference<ListPreference>(Constants.PREF_DARK_MODE)?.apply {
-      summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
-      setIcon(darkModePreferenceIconRes(value))
-      setOnPreferenceChangeListener { _, newValue ->
-        val selectedValue = newValue.toString()
-        val nightMode = settingsViewModel.selectDarkMode(selectedValue)
-        val applyPreferencePresentation = {
-          value = selectedValue
-          setIcon(darkModePreferenceIconRes(selectedValue))
-        }
-        val hostActivity = activity
-        if (hostActivity is AppCompatActivity) {
-          ThemeTransitionController.applyNightMode(
-            activity = hostActivity,
-            nightMode = nightMode,
-            onWindowHidden = applyPreferencePresentation
-          )
-        } else {
-          applyPreferencePresentation()
-          AppCompatDelegate.setDefaultNightMode(nightMode)
-        }
-        true
-      }
-    }
-    languagePreference?.let(::bindLocalePreference)
-  }
-
-  override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-    super.onViewCreated(view, savedInstanceState)
-    viewLifecycleOwner.lifecycleScope.launch {
-      viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-        settingsViewModel.appearanceValues.collect { settings ->
-          bindNavigationAppearance(settings)
-          for (key in TOGGLE_KEYS) {
-            findPreference<TwoStatePreference>(key)?.isChecked = appearanceStore.getBoolean(key, false)
-          }
-        }
-      }
-    }
-  }
-
-  private fun bindNavigationAppearance(settings: AppearanceSettings) {
-    findPreference<TwoStatePreference>(Constants.PREF_MATERIAL_COLORS)?.setSummary(
-      if (settings.useMaterialColors) R.string.appearance_colors_wallpaper else R.string.appearance_colors_default
+  private fun recordPreferenceEvent(key: String, value: Any) {
+    Telemetry.recordEvent(
+      Constants.Event.SETTINGS,
+      mapOf(Telemetry.Param.CONTENT to key, Telemetry.Param.VALUE to value)
     )
-    findPreference<ListPreference>(Constants.PREF_NAVIGATION_EFFECT)?.apply {
-      val effects = listOf(NavigationEffect.OFF, NavigationEffect.GLASS)
-      val choicesChanged = entryValues?.size != effects.size
-      entries = effects.map {
-        getString(
-          when (it) {
-            NavigationEffect.OFF -> R.string.appearance_navigation_off
-
-            NavigationEffect.BLUR,
-            NavigationEffect.GLASS -> R.string.appearance_navigation_glass
-          }
-        )
-      }.toTypedArray()
-      entryValues = effects.map { it.key }.toTypedArray()
-      val selectedEffect = if (settings.effectiveNavigationEffect == NavigationEffect.OFF) {
-        NavigationEffect.OFF
-      } else {
-        NavigationEffect.GLASS
-      }
-      value = selectedEffect.key
-      // ListPreference does not notify the adapter when only the available choices change.
-      if (choicesChanged) rebindVisiblePreference(this)
-    }
-  }
-
-  private companion object {
-    val TOGGLE_KEYS = listOf(
-      Constants.PREF_MATERIAL_COLORS,
-      Constants.PREF_AMOLED_THEME,
-      Constants.PREF_COLORFUL_ICON,
-      Constants.PREF_LEGACY_SNAPSHOT_DETAIL
-    )
-  }
-
-  private fun bindLocalePreference(languagePreference: ListPreference) {
-    if (!languagePreference.isVisible) return
-    val tag = languagePreference.value
-    val displayData = settingsViewModel.buildLocalePreferenceData(
-      entries = languagePreference.entries.toList(),
-      entryValues = languagePreference.entryValues.toList(),
-      selectedTag = tag
-    )
-    displayData.entries.forEach { entry ->
-      languagePreference.entries[entry.index] = if (entry.selected) {
-        entry.label
-      } else {
-        Html.fromHtml(entry.label, Html.FROM_HTML_MODE_LEGACY)
-      }
-    }
-    when (val summary = displayData.summary) {
-      LocalePreferenceSummary.FollowSystem -> {
-        languagePreference.summary = getString(R.string.array_dark_mode_system)
-      }
-
-      is LocalePreferenceSummary.LocaleName -> {
-        languagePreference.summary = summary.name
-      }
-
-      LocalePreferenceSummary.Unchanged -> Unit
-    }
   }
 }

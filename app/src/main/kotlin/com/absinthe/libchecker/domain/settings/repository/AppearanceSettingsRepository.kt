@@ -39,6 +39,16 @@ data class AppearanceSettings(
 
       else -> navigationEffect
     }
+
+  val effectiveBlurEnabled: Boolean
+    get() = when (navigationEffect) {
+      NavigationEffect.OFF -> false
+
+      NavigationEffect.BLUR,
+      NavigationEffect.GLASS -> true
+
+      null -> isBlurDesign || isFloatingNavBar
+    }
 }
 
 enum class NavigationEffect(val key: String) {

@@ -3,13 +3,16 @@ package com.absinthe.libchecker.domain.settings.ui
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.text.Html
 import android.view.View
 import androidx.annotation.RequiresApi
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -21,6 +24,7 @@ import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.constant.URLManager
 import com.absinthe.libchecker.domain.app.sync.AppListSyncCoordinator
+import com.absinthe.libchecker.domain.settings.model.LocalePreferenceSummary
 import com.absinthe.libchecker.domain.settings.repository.MonitorIntroPreferences
 import com.absinthe.libchecker.services.BadgeTouch
 import com.absinthe.libchecker.services.ComponentMonitorService
@@ -126,6 +130,7 @@ class SettingsFragment : BaseSettingsFragment() {
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     super.onCreatePreferences(savedInstanceState, rootKey)
+    findPreference<ListPreference>(Constants.PREF_LOCALE)?.let(::bindLocalePreference)
     findPreference<Preference>(APPEARANCE_PREFERENCE_KEY)?.bindDebouncedClick {
       (parentFragment as SettingsContainerFragment).openAppearance()
     }
@@ -224,6 +229,64 @@ class SettingsFragment : BaseSettingsFragment() {
     setOnPreferenceClickListener {
       dispatchPreferenceClick(AntiShakeUtils.isInvalidClick(prefRecyclerView), action)
     }
+  }
+
+  private fun bindLocalePreference(languagePreference: ListPreference) {
+    val currentTag = resolveCurrentLocaleTag(languagePreference)
+    languagePreference.value = currentTag
+    val displayData = settingsViewModel.buildLocalePreferenceData(
+      entries = languagePreference.entries.toList(),
+      entryValues = languagePreference.entryValues.toList(),
+      selectedTag = currentTag
+    )
+    displayData.entries.forEach { entry ->
+      languagePreference.entries[entry.index] = if (entry.selected) {
+        entry.label
+      } else {
+        Html.fromHtml(entry.label, Html.FROM_HTML_MODE_LEGACY)
+      }
+    }
+    when (val summary = displayData.summary) {
+      LocalePreferenceSummary.FollowSystem -> {
+        languagePreference.summary = getString(R.string.array_dark_mode_system)
+      }
+
+      is LocalePreferenceSummary.LocaleName -> {
+        languagePreference.summary = summary.name
+      }
+
+      LocalePreferenceSummary.Unchanged -> Unit
+    }
+    languagePreference.setOnPreferenceChangeListener { _, newValue ->
+      if (newValue is String) {
+        val locale = settingsViewModel.selectLocale(newValue)
+        Timber.d("Locale = $locale")
+        if (OsUtils.atLeastT()) {
+          val locales = if (newValue == "SYSTEM") {
+            LocaleListCompat.getEmptyLocaleList()
+          } else {
+            LocaleListCompat.forLanguageTags(newValue)
+          }
+          AppCompatDelegate.setApplicationLocales(locales)
+        } else {
+          activity?.recreate()
+        }
+      }
+      true
+    }
+  }
+
+  private fun resolveCurrentLocaleTag(languagePreference: ListPreference): String {
+    if (OsUtils.atLeastT()) {
+      val appLocales = AppCompatDelegate.getApplicationLocales()
+      if (appLocales.isEmpty) return "SYSTEM"
+      val tag = appLocales[0]?.toLanguageTag() ?: return "SYSTEM"
+      val values = languagePreference.entryValues.map(CharSequence::toString)
+      values.firstOrNull { it.equals(tag, ignoreCase = true) }?.let { return it }
+      val language = appLocales[0]?.language.orEmpty()
+      values.firstOrNull { it.startsWith("$language-", ignoreCase = true) }?.let { return it }
+    }
+    return settingsViewModel.appearance.localeTag ?: "SYSTEM"
   }
 
   private fun bindGitHubTokenPreference(preference: Preference) {

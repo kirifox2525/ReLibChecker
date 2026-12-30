@@ -48,7 +48,7 @@ internal fun SubpageTopBar(
   backgroundAlpha: () -> Float = { 1f },
   centerObstructionStart: Dp = Dp.Unspecified
 ) {
-  val useGlassTopBar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdrop != null
+  val useGlassTopBar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdrop != null && blurActive
   val barColor = if (useGlassTopBar || blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
   val scrollBehavior = MiuixScrollBehavior(state = topAppBarState)
 

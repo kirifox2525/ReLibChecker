@@ -6,6 +6,14 @@
     app:key="normalCategory"
     app:title="@string/pref_group_normal">
 
+    <androidx.preference.ListPreference
+      app:defaultValue="SYSTEM"
+      app:entries="@array/language"
+      app:entryValues="@array/language_value"
+      app:icon="@drawable/ic_language"
+      app:key="locale"
+      app:title="@string/languages" />
+
     <androidx.preference.SwitchPreferenceCompat
       app:defaultValue="true"
       app:icon="@drawable/ic_apk_analytics"

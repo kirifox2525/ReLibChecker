@@ -57,6 +57,7 @@ class SettingsViewModel(
 
   fun setAmoledTheme(enabled: Boolean) = settingsWorkflow.setAmoledTheme(enabled)
   fun setBlurDesign(enabled: Boolean) = settingsWorkflow.setBlurDesign(enabled)
+  fun setBlurEnabled(enabled: Boolean) = settingsWorkflow.setBlurEnabled(enabled)
   fun setMaterialColors(enabled: Boolean) = settingsWorkflow.setMaterialColors(enabled)
   fun setNavigationEffect(effect: NavigationEffect) = settingsWorkflow.setNavigationEffect(effect)
   fun setFloatingNavBar(enabled: Boolean) = settingsWorkflow.setFloatingNavBar(enabled)

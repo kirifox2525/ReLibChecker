@@ -83,7 +83,7 @@ internal fun HomeTopBar(
 ) {
   val search = pageConfig.search
   val searchExpanded = search != null && search.visible && search.expanded
-  val useGlassTopBar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdrop != null
+  val useGlassTopBar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdrop != null && blurActive
   val barColor = if (useGlassTopBar || blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
   val scrollBehavior = MiuixScrollBehavior(state = topAppBarState)
   fun tag(base: String) = if (isActivePage) base else "${base}_$tagSuffix"
