@@ -11,12 +11,10 @@ import com.absinthe.libchecker.domain.app.detail.model.PermissionDetailBottomShe
 import com.absinthe.libchecker.domain.app.detail.presentation.DetailViewModel
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailFact
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailFactsSheet
-import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.base.BaseBottomSheetViewDialogFragment
 import com.absinthe.libchecker.utils.extensions.getOrElseRecoverable
 import com.absinthe.libchecker.utils.extensions.putArguments
 import kotlinx.coroutines.launch
-import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import timber.log.Timber
 
@@ -24,14 +22,13 @@ const val EXTRA_ORIG_PERM_NAME = "EXTRA_ORIG_PERM_NAME"
 
 class PermissionDetailDialogFragment : BaseBottomSheetViewDialogFragment<DetailFactsSheet>() {
 
-  private val appearance: AppearanceSettingsRepository by inject()
   private val viewModel: DetailViewModel by activityViewModel()
   private val origPermName by lazy {
     arguments?.getString(EXTRA_ORIG_PERM_NAME).orEmpty()
       .substringBefore(" ") // remove maxSdkVersion suffix
   }
 
-  override fun initRootView() = DetailFactsSheet(requireContext(), appearance, R.string.lib_permission_dialog_title)
+  override fun initRootView() = DetailFactsSheet(requireContext(), R.string.lib_permission_dialog_title)
 
   override fun init() {
     root.bindPermission(PermissionDetailBottomSheetState.Loading(origPermName))

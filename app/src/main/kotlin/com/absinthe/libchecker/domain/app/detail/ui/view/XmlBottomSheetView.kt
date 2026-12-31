@@ -1,38 +1,40 @@
 package com.absinthe.libchecker.domain.app.detail.ui.view
 
 import android.content.Context
-import androidx.appcompat.widget.AppCompatTextView
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.R
-import com.absinthe.libchecker.ui.adapter.BindOnlyAdapter
-import com.absinthe.libchecker.ui.app.BottomSheetRecyclerView
-import com.absinthe.libchecker.view.app.BottomSheetScaffoldView
+import com.absinthe.libchecker.view.app.ComposeSheetBody
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-class XmlBottomSheetView(context: Context) : BottomSheetScaffoldView(context) {
-
-  private val adapter = BindOnlyAdapter<CharSequence, AppCompatTextView>(
-    viewFactory = { context ->
-      AppCompatTextView(context).apply {
-        layoutParams = MarginLayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-        textSize = 10f
-        setTextIsSelectable(true)
-      }
-    },
-    bindView = { text = it }
-  )
-
-  private val container = BottomSheetRecyclerView(context).apply {
-    configureVerticalList()
-    layoutParams =
-      LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
-    adapter = this@XmlBottomSheetView.adapter
-  }
-
-  init {
-    header.title.text = context.getString(R.string.xml_detail)
-    addContentView(container)
-  }
+class XmlBottomSheetView(context: Context) : ComposeSheetBody(context, R.string.xml_detail) {
+  private var xml by mutableStateOf("")
 
   fun setText(text: CharSequence?) {
-    adapter.setList(listOf(text ?: "", ""))
+    xml = text?.toString().orEmpty()
+  }
+
+  @Composable
+  override fun ColumnScope.Body() {
+    GlassCard(Modifier.fillMaxWidth()) {
+      SelectionContainer {
+        Text(
+          text = xml,
+          modifier = Modifier.padding(16.dp),
+          style = MiuixTheme.textStyles.body2.copy(fontFamily = FontFamily.Monospace)
+        )
+      }
+    }
   }
 }

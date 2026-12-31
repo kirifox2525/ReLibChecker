@@ -2,11 +2,10 @@ package com.absinthe.libchecker.domain.app.detail.ui.view
 
 import android.os.SystemClock
 import android.widget.ImageView
-import androidx.core.view.descendants
+import android.widget.LinearLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.absinthe.libchecker.R
-import com.absinthe.libchecker.domain.app.detail.model.XposedInfoItemDisplay
 import com.absinthe.libchecker.domain.app.detail.model.XposedScopeAppDisplay
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import org.junit.Assert.assertTrue
@@ -26,13 +25,13 @@ class XposedScopeIconInstrumentedTest {
           XposedScopeAppDisplay(name, name, installed),
           XposedScopeAppDisplay("missing", "missing", null)
         )
-        val row = XposedInfoBottomSheetView.XposedDetailItemView(activity)
+        val row = LinearLayout(activity)
         activity.setContentView(row)
-        row.bind(XposedInfoItemDisplay.ScopeApps(R.drawable.ic_settings, "Scope", apps))
-
         icons = apps.map { app ->
-          row.descendants.filterIsInstance<ImageView>().single {
-            it.contentDescription == app.packageName
+          ImageView(activity).also {
+            row.addView(it, 96, 96)
+            it.bindScopeIcon(app)
+            assertTrue(it.contentDescription == app.packageName)
           }
         }
       }

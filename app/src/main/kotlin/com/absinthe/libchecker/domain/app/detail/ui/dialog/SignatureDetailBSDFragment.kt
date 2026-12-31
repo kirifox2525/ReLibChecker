@@ -5,11 +5,9 @@ import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.presentation.DetailViewModel
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailFact
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailFactsSheet
-import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.base.BaseBottomSheetViewDialogFragment
 import com.absinthe.libchecker.utils.extensions.putArguments
 import com.absinthe.libchecker.utils.extensions.unsafeLazy
-import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
 const val EXTRA_SIGNATURE_DETAIL = "EXTRA_SIGNATURE_DETAIL"
@@ -17,10 +15,9 @@ const val EXTRA_SIGNATURE_DETAIL = "EXTRA_SIGNATURE_DETAIL"
 class SignatureDetailBSDFragment : BaseBottomSheetViewDialogFragment<DetailFactsSheet>() {
 
   private val detail by unsafeLazy { arguments?.getString(EXTRA_SIGNATURE_DETAIL).orEmpty() }
-  private val appearance: AppearanceSettingsRepository by inject()
   private val viewModel: DetailViewModel by activityViewModel()
 
-  override fun initRootView() = DetailFactsSheet(requireContext(), appearance, R.string.signature_detail)
+  override fun initRootView() = DetailFactsSheet(requireContext(), R.string.signature_detail)
 
   override fun init() {
     root.bind(

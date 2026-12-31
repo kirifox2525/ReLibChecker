@@ -23,8 +23,6 @@ import com.absinthe.libchecker.domain.snapshot.display.SnapshotItemDisplayData
 import com.absinthe.libchecker.domain.snapshot.model.SnapshotDiffItem
 import com.absinthe.libchecker.ui.base.BaseBottomSheetViewDialogFragment
 import com.absinthe.libchecker.utils.Toasty
-import com.absinthe.libchecker.utils.extensions.addPaddingTop
-import com.absinthe.libchecker.utils.extensions.dp
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -47,7 +45,6 @@ class InAppUpdateDialogFragment : BaseBottomSheetViewDialogFragment<InAppUpdateD
   override fun initRootView(): InAppUpdateDialogView = InAppUpdateDialogView(requireContext())
 
   override fun init() {
-    root.addPaddingTop(16.dp)
     root.bind(dialogState, ::handleAction)
   }
 

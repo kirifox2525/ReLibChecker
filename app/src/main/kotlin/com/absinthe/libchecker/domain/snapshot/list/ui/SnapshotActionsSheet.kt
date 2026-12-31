@@ -4,7 +4,6 @@ import androidx.core.os.bundleOf
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.snapshot.list.model.SnapshotDashboardAction
 import com.absinthe.libchecker.ui.base.BaseBottomSheetViewDialogFragment
-import com.absinthe.libchecker.ui.preference.model.PreferenceItemGroupPosition
 import com.absinthe.libchecker.view.app.PreferenceActionSheetView
 
 class SnapshotActionsSheet : BaseBottomSheetViewDialogFragment<PreferenceActionSheetView>() {
@@ -13,29 +12,25 @@ class SnapshotActionsSheet : BaseBottomSheetViewDialogFragment<PreferenceActionS
       key = SnapshotDashboardAction.Comparison.name,
       iconRes = R.drawable.ic_difference_two_tone,
       titleRes = R.string.album_item_comparison_title,
-      summaryRes = R.string.album_item_comparison_subtitle,
-      groupPosition = PreferenceItemGroupPosition.FIRST
+      summaryRes = R.string.album_item_comparison_subtitle
     ) { select(SnapshotDashboardAction.Comparison) }
     addAction(
       key = SnapshotDashboardAction.Management.name,
       iconRes = R.drawable.ic_layers_two_tone,
       titleRes = R.string.album_item_management_title,
-      summaryRes = R.string.album_item_management_subtitle,
-      groupPosition = PreferenceItemGroupPosition.MIDDLE
+      summaryRes = R.string.album_item_management_subtitle
     ) { select(SnapshotDashboardAction.Management) }
     addAction(
       key = SnapshotDashboardAction.BackupRestore.name,
       iconRes = R.drawable.ic_backup_two_tone,
       titleRes = R.string.album_backup,
-      summaryRes = R.string.album_item_backup_restore_subtitle,
-      groupPosition = PreferenceItemGroupPosition.MIDDLE
+      summaryRes = R.string.album_item_backup_restore_subtitle
     ) { select(SnapshotDashboardAction.BackupRestore) }
     addAction(
       key = SnapshotDashboardAction.Track.name,
       iconRes = R.drawable.ic_track_two_tone,
       titleRes = R.string.album_item_track_title,
-      summaryRes = R.string.album_item_track_subtitle,
-      groupPosition = PreferenceItemGroupPosition.LAST
+      summaryRes = R.string.album_item_track_subtitle
     ) { select(SnapshotDashboardAction.Track) }
   }
 

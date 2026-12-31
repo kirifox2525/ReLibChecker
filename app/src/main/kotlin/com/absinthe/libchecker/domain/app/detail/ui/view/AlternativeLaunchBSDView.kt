@@ -1,46 +1,39 @@
 package com.absinthe.libchecker.domain.app.detail.ui.view
 
 import android.content.Context
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.model.AlternativeLaunchAction
 import com.absinthe.libchecker.domain.app.detail.model.AlternativeLaunchItem
-import com.absinthe.libchecker.ui.adapter.BindOnlyAdapter
-import com.absinthe.libchecker.ui.adapter.addSpacingDecoration
-import com.absinthe.libchecker.ui.app.BottomSheetRecyclerView
-import com.absinthe.libchecker.utils.extensions.dp
-import com.absinthe.libchecker.view.app.BottomSheetScaffoldView
+import com.absinthe.libchecker.view.app.ComposeSheetBody
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 
-class AlternativeLaunchBSDView(context: Context) : BottomSheetScaffoldView(context) {
+class AlternativeLaunchBSDView(context: Context) : ComposeSheetBody(context, R.string.alternative_launch_method) {
+  private var activities by mutableStateOf(emptyList<AlternativeLaunchItem>())
+  private var dispatch: (AlternativeLaunchAction) -> Unit = {}
 
-  private val adapter = BindOnlyAdapter(::AlternativeLaunchItemView, AlternativeLaunchItemView::bind)
-
-  private val list = BottomSheetRecyclerView(context).apply {
-    configureVerticalList()
-    layoutParams = LayoutParams(
-      LayoutParams.MATCH_PARENT,
-      LayoutParams.WRAP_CONTENT
-    )
-    adapter = this@AlternativeLaunchBSDView.adapter
-    setHasFixedSize(true)
-    addSpacingDecoration(4.dp)
+  fun bind(items: List<AlternativeLaunchItem>, onAction: (AlternativeLaunchAction) -> Unit) {
+    activities = items
+    dispatch = onAction
   }
 
-  init {
-    val padding = 16.dp
-    setPadding(padding, padding, padding, 0)
-    header.title.text = context.getString(R.string.alternative_launch_method)
-    addFullWidthList(list)
-  }
-
-  fun bind(
-    items: List<AlternativeLaunchItem>,
-    onAction: (AlternativeLaunchAction) -> Unit
-  ) {
-    adapter.setOnItemClickListener { _, _, position ->
-      adapter.data.getOrNull(position)?.let {
-        onAction(AlternativeLaunchAction.OpenActivity(it))
+  @Composable
+  override fun ColumnScope.Body() {
+    GlassCard(Modifier.fillMaxWidth()) {
+      activities.forEach { item ->
+        ArrowPreference(
+          title = item.label,
+          summary = item.className,
+          onClick = { dispatch(AlternativeLaunchAction.OpenActivity(item)) }
+        )
       }
     }
-    adapter.setList(items)
   }
 }

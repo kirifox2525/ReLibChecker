@@ -27,7 +27,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** A self-contained preview in a 320 × 170 viewport. No monitor or package access. */
-class MonitorIntroPreview(context: Context, attrs: AttributeSet) : View(context, attrs) {
+class MonitorIntroPreview(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
   private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)

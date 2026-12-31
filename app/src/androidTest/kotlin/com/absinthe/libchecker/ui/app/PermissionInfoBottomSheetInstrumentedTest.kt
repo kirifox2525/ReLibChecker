@@ -1,6 +1,7 @@
 package com.absinthe.libchecker.ui.app
 
-import android.widget.FrameLayout
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -13,6 +14,7 @@ import com.absinthe.libchecker.domain.app.detail.ui.dialog.bindPermission
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailFactsSheet
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import org.junit.Rule
 import org.junit.Test
 import org.koin.core.context.GlobalContext
@@ -76,10 +78,12 @@ class PermissionInfoBottomSheetInstrumentedTest {
       lateinit var sheet: DetailFactsSheet
       scenario.onActivity { activity ->
         val appearance = GlobalContext.get().get<AppearanceSettingsRepository>()
-        sheet = DetailFactsSheet(activity, appearance, R.string.lib_permission_dialog_title)
-        val parent = FrameLayout(activity)
-        parent.addView(sheet)
-        activity.setContentView(parent)
+        sheet = DetailFactsSheet(activity, R.string.lib_permission_dialog_title)
+        activity.setContentView(
+          ComposeView(activity).apply {
+            setLibCheckerContent(appearance) { sheet.Content(Modifier) }
+          }
+        )
       }
       block(sheet)
     }

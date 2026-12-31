@@ -1,150 +1,67 @@
 package com.absinthe.libchecker.domain.about.ui.view
 
 import android.content.Context
-import android.view.Gravity
-import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import androidx.core.view.isGone
-import androidx.interpolator.view.animation.FastOutSlowInInterpolator
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import com.absinthe.libchecker.domain.about.model.DeveloperInfo
+import androidx.compose.runtime.remember
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.transformations
+import coil3.transform.CircleCropTransformation
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.about.model.DevelopersDialogAction
 import com.absinthe.libchecker.domain.about.model.DevelopersDialogState
 import com.absinthe.libchecker.domain.about.model.toDevelopersDialogAction
-import com.absinthe.libchecker.ui.adapter.BindOnlyAdapter
-import com.absinthe.libchecker.ui.adapter.addSpacingDecoration
-import com.absinthe.libchecker.utils.extensions.dp
-import com.absinthe.libchecker.view.app.IHeaderView
-import com.absinthe.libchecker.view.app.ToolbarConnectionLoadingView
-import com.absinthe.libraries.utils.view.BottomSheetHeaderView
+import com.absinthe.libchecker.ui.components.AppIcon
+import com.absinthe.libchecker.view.app.ComposeSheetBody
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.glass.GlassCard
 
-class DevelopersDialogView(context: Context) :
-  LinearLayout(context),
-  IHeaderView {
+class DevelopersDialogView(context: Context) : ComposeSheetBody(context, R.string.about_devs) {
+  private var display by mutableStateOf<DevelopersDialogState>(DevelopersDialogState.Loading)
+  private var dispatch: (DevelopersDialogAction) -> Unit = {}
 
-  private val header = BottomSheetHeaderView(context).apply {
-    layoutParams = FrameLayout.LayoutParams(
-      FrameLayout.LayoutParams.MATCH_PARENT,
-      FrameLayout.LayoutParams.WRAP_CONTENT
-    )
-    title.text = "Developers"
+  fun bind(state: DevelopersDialogState, onAction: (DevelopersDialogAction) -> Unit) {
+    display = state
+    dispatch = onAction
   }
 
-  private val loadingView = ToolbarConnectionLoadingView(context).apply {
-    layoutParams = FrameLayout.LayoutParams(34.dp, 18.dp).apply {
-      gravity = Gravity.CENTER
-    }
-    alpha = 0f
-    scaleX = 0.78f
-    scaleY = 0.78f
-  }
-
-  private val headerContainer = FrameLayout(context).apply {
-    layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-    addView(header)
-  }
-
-  private val loadingContainer = FrameLayout(context).apply {
-    layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 288.dp)
-    isGone = true
-    addView(loadingView)
-  }
-
-  private var onAction: (DevelopersDialogAction) -> Unit = {}
-  private val adapter = BindOnlyAdapter<DeveloperInfo, DeveloperItemView>(
-    viewFactory = { context ->
-      DeveloperItemView(context).apply {
-        layoutParams = LayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT,
-          ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-      }
-    },
-    bindView = { item ->
-      bind(item) { onAction(item.toDevelopersDialogAction()) }
-    }
-  )
-  private val visibilityInterpolator = FastOutSlowInInterpolator()
-  private var loadingRequested = false
-
-  private val recyclerView = RecyclerView(context).apply {
-    layoutParams = LayoutParams(
-      LayoutParams.MATCH_PARENT,
-      LayoutParams.WRAP_CONTENT
-    )
-    setPadding(16.dp, 0, 16.dp, 16.dp)
-    adapter = this@DevelopersDialogView.adapter
-    layoutManager = LinearLayoutManager(context)
-    addSpacingDecoration(4.dp)
-  }
-
-  init {
-    orientation = VERTICAL
-    addView(headerContainer)
-    addView(loadingContainer)
-    addView(recyclerView)
-  }
-
-  override fun getHeaderView(): BottomSheetHeaderView {
-    return header
-  }
-
-  fun bind(
-    state: DevelopersDialogState,
-    onAction: (DevelopersDialogAction) -> Unit
-  ) {
-    this.onAction = onAction
-    when (state) {
-      DevelopersDialogState.Loading -> {
-        adapter.setList(emptyList())
-        renderLoading(true)
-      }
-
-      is DevelopersDialogState.Content -> {
-        adapter.setList(state.items)
-        renderLoading(false)
-      }
-    }
-  }
-
-  private fun renderLoading(loading: Boolean) {
-    if (loadingRequested == loading) {
-      return
-    }
-    loadingRequested = loading
-    loadingView.animate().cancel()
-
-    if (loading) {
-      recyclerView.isGone = true
-      loadingContainer.isGone = false
-      loadingView.start()
-      loadingView.animate()
-        .alpha(1f)
-        .scaleX(1f)
-        .scaleY(1f)
-        .setDuration(180L)
-        .setInterpolator(visibilityInterpolator)
-        .start()
-    } else {
-      loadingView.animate()
-        .alpha(0f)
-        .scaleX(0.78f)
-        .scaleY(0.78f)
-        .setDuration(150L)
-        .setInterpolator(visibilityInterpolator)
-        .withEndAction {
-          loadingView.stop()
-          loadingContainer.isGone = true
-          recyclerView.isGone = false
+  @Composable
+  override fun ColumnScope.Body() {
+    when (val state = display) {
+      DevelopersDialogState.Loading -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+      is DevelopersDialogState.Content -> GlassCard(Modifier.fillMaxWidth()) {
+        state.items.forEach { developer ->
+          BasicComponent(
+            title = developer.name,
+            summary = developer.desc,
+            startAction = {
+              val avatar = remember(developer.avatarUrl) { developerAvatarRequest(context, developer.avatarUrl).build() }
+              AppIcon(avatar, size = 40.dp)
+            },
+            onClick = { dispatch(developer.toDevelopersDialogAction()) }
+          )
         }
-        .start()
+      }
     }
   }
+}
 
-  override fun onDetachedFromWindow() {
-    loadingView.stop()
-    super.onDetachedFromWindow()
-  }
+internal fun developerAvatarRequest(context: Context, url: String): ImageRequest.Builder {
+  val key = "developer_avatar:$url"
+  return ImageRequest.Builder(context)
+    .data(url)
+    .memoryCacheKey(key)
+    .diskCacheKey(key)
+    .placeholderMemoryCacheKey(key)
+    // Show the last avatar while the HTTP cache checks freshness.
+    .memoryCachePolicy(CachePolicy.WRITE_ONLY)
+    .transformations(CircleCropTransformation())
 }

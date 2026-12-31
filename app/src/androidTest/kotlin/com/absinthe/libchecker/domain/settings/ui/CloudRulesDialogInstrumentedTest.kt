@@ -2,14 +2,17 @@ package com.absinthe.libchecker.domain.settings.ui
 
 import android.app.Activity
 import android.content.Intent
-import android.view.View
-import android.widget.TextView
-import android.widget.ViewFlipper
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.core.view.descendants
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.fragment.app.Fragment
 import androidx.preference.ListPreference
 import androidx.test.core.app.ActivityScenario
@@ -23,8 +26,6 @@ import com.absinthe.libchecker.domain.rules.CloudRulesUpdatePlan
 import com.absinthe.libchecker.domain.rules.RuleBundleManifest
 import com.absinthe.libchecker.domain.rules.RuleSettingsRepository
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
-import com.absinthe.libchecker.view.app.RuleLoadingView
-import com.google.android.material.button.MaterialButton
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
@@ -34,9 +35,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,20 +72,28 @@ class CloudRulesDialogInstrumentedTest {
       }
 
       ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+        compose.waitUntil(15_000) {
+          var ready = false
+          scenario.onActivity { activity ->
+            ready = activity.supportFragmentManager.fragments.filterIsInstance<SettingsContainerFragment>()
+              .any { host -> host.childFragmentManager.fragments.any { it is SettingsFragment && it.isResumed } }
+          }
+          ready
+        }
         val background = repository.nextRequest()
         val dialog = CloudRulesDialogFragment()
         scenario.onActivity { activity ->
           dialog.showNow(activity.settings().childFragmentManager, "rules")
         }
-        scenario.await { dialog.isLoadingShown() }
+        compose.onNodeWithTag("cloud_rules_loading").assertIsDisplayed()
         scenario.onActivity { dialog.dismissNow() }
         val reopened = CloudRulesDialogFragment()
         scenario.onActivity { activity ->
           reopened.showNow(activity.settings().childFragmentManager, "rules")
         }
-        scenario.await { reopened.isLoadingShown() }
+        compose.onNodeWithTag("cloud_rules_loading").assertIsDisplayed()
         background.complete(repository.plan)
-        scenario.await { reopened.updateButton()?.isEnabled == true }
+        action(R.string.rules_btn_update)
         scenario.onActivity { activity ->
           reopened.dismissNow()
           activity.settings().scrollToPreference(Constants.PREF_CLOUD_RULES)
@@ -120,26 +126,14 @@ class CloudRulesDialogInstrumentedTest {
   }
 
   @Test
-  fun retryUsesOnlyOneFadeAnimation() = withRepository { repository ->
+  fun retryShowsOneLoadingIndicator() = withRepository { repository ->
     ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
       val dialog = scenario.showCloudRules()
       repository.nextRequest().complete(null)
-      scenario.await { dialog.hasRetryActionButton() && !dialog.isLoadingShown() }
-      lateinit var outgoing: View
-      scenario.onActivity {
-        outgoing = dialog.retryActionButton().parent as View
-        val flipper = outgoing.parent as ViewFlipper
-        assertNull("The built-in fade must not overlap an XML exit animation", flipper.outAnimation)
-        assertNull("The built-in fade must not overlap an XML entry animation", flipper.inAnimation)
-        dialog.retryActionButton().performClick()
-      }
+      action(R.string.toast_cloud_rules_update_error).performClick()
       repository.nextRequest()
-      scenario.await { dialog.isLoadingShown() }
-      scenario.onActivity {
-        assertTrue(dialog.isLoadingShown())
-        assertNull("The built-in property fade must not overlap a legacy alpha animation", outgoing.animation)
-      }
-      scenario.await { !dialog.hasRetryActionButton() }
+      compose.onNodeWithTag("cloud_rules_loading").assertIsDisplayed()
+      compose.onNodeWithText(label(R.string.toast_cloud_rules_update_error)).assertDoesNotExist()
       scenario.onActivity { dialog.dismissNow() }
     }
   }
@@ -149,37 +143,18 @@ class CloudRulesDialogInstrumentedTest {
     ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
       val dialog = scenario.showCloudRules()
       repository.nextRequest().completeExceptionally(IOException("Offline"))
-      scenario.await { dialog.hasRetryActionButton() && !dialog.isLoadingShown() }
-      scenario.onActivity {
-        assertFalse(dialog.root.descendants.filterIsInstance<RuleLoadingView>().single().isShown)
-        assertTrue(
-          dialog.root.descendants.filterIsInstance<TextView>().any { text ->
-            text.isShown && text.text.toString() == it.getString(R.string.toast_cloud_rules_update_error)
-          }
-        )
-        val visibleText = dialog.root.descendants.filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toList()
-        assertTrue(visibleText.containsAll(listOf("48", "?")))
-        dialog.retryActionButton().performClick()
-      }
-
+      val retryButton = action(R.string.toast_cloud_rules_update_error)
+      verifyVersions("48", "?")
+      retryButton.performClick()
       val retry = repository.nextRequest()
-      scenario.await { dialog.isLoadingShown() && !dialog.hasRetryActionButton() }
+      compose.onNodeWithTag("cloud_rules_loading").assertIsDisplayed()
       retry.complete(null)
-      scenario.await { dialog.hasRetryActionButton() && !dialog.isLoadingShown() }
-      scenario.onActivity { dialog.retryActionButton().performClick() }
+      action(R.string.toast_cloud_rules_update_error).performClick()
       repository.nextRequest().complete(repository.plan)
-      scenario.await {
-        !dialog.hasRetryActionButton() && !dialog.isLoadingShown() && dialog.root.descendants.filterIsInstance<MaterialButton>().any { button ->
-          button.isShown && (button.parent as View).alpha == 1f && button.isEnabled && button.text.toString() == it.getString(R.string.rules_btn_update)
-        }
-      }
-      scenario.onActivity {
-        assertFalse(dialog.hasRetryActionButton())
-        assertFalse(dialog.root.descendants.filterIsInstance<RuleLoadingView>().single().isShown)
-        val visibleText = dialog.root.descendants.filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toList()
-        assertTrue(visibleText.containsAll(listOf("48", "49")))
-        dialog.dismissNow()
-      }
+      action(R.string.rules_btn_update)
+      verifyVersions("48", "49")
+      compose.onNodeWithText(label(R.string.toast_cloud_rules_update_error)).assertDoesNotExist()
+      scenario.onActivity { dialog.dismissNow() }
       assertEquals(3, repository.calls.get())
     }
   }
@@ -200,11 +175,8 @@ class CloudRulesDialogInstrumentedTest {
     ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
       val dialog = scenario.showCloudRules()
       repository.nextRequest().complete(repository.plan)
-      scenario.await { dialog.updateButton()?.isEnabled == true }
-      scenario.onActivity {
-        dialog.updateButton()!!.performClick()
-        dialog.dismissNow()
-      }
+      action(R.string.rules_btn_update).performClick()
+      scenario.onActivity { dialog.dismissNow() }
       val reopened = CloudRulesDialogFragment()
       scenario.onActivity { activity ->
         val parent = activity.supportFragmentManager.findFragmentByTag("cloud-rules-test")!!
@@ -218,17 +190,24 @@ class CloudRulesDialogInstrumentedTest {
           manifest = repository.plan.manifest.copy(dataVersion = 50)
         )
       )
-      scenario.await {
-        reopened.updateButton()?.isEnabled == true && !reopened.isLoadingShown() &&
-          reopened.root.descendants.filterIsInstance<TextView>().filter { it.isShown }
-            .map { it.text.toString() }.toList().containsAll(listOf("49", "50"))
-      }
+      action(R.string.rules_btn_update)
+      verifyVersions("49", "50")
       assertEquals(2, repository.calls.get())
     }
   }
 
-  private fun CloudRulesDialogFragment.updateButton(): MaterialButton? = root.descendants.filterIsInstance<MaterialButton>().singleOrNull {
-    it.isShown && it.text.toString() == getString(R.string.rules_btn_update)
+  private fun label(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
+  private fun action(id: Int): SemanticsNodeInteraction {
+    val text = label(id)
+    compose.waitUntil(5000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    return compose.onNodeWithText(text).assertIsDisplayed().assertIsEnabled()
+  }
+
+  private fun verifyVersions(local: String, remote: String) {
+    compose.onNodeWithTag("cloud_rules_loading").assertDoesNotExist()
+    compose.onNodeWithText(local, useUnmergedTree = true).assertIsDisplayed()
+    compose.onNodeWithText(remote, useUnmergedTree = true).assertIsDisplayed()
   }
 
   private fun ActivityScenario<TrackActivity>.showCloudRules(): CloudRulesDialogFragment {
@@ -240,16 +219,6 @@ class CloudRulesDialogInstrumentedTest {
     }
     return dialog
   }
-
-  private fun CloudRulesDialogFragment.retryActionButton(): MaterialButton = root.descendants.filterIsInstance<MaterialButton>().single {
-    it.text.toString() == getString(R.string.toast_cloud_rules_update_error)
-  }
-
-  private fun CloudRulesDialogFragment.hasRetryActionButton(): Boolean = root.descendants.filterIsInstance<MaterialButton>().any {
-    it.isShown && it.text.toString() == getString(R.string.toast_cloud_rules_update_error)
-  }
-
-  private fun CloudRulesDialogFragment.isLoadingShown(): Boolean = root.descendants.filterIsInstance<RuleLoadingView>().single().isShown
 
   private fun <T : Activity> ActivityScenario<T>.await(condition: (T) -> Boolean) {
     val deadline = System.nanoTime() + 5_000_000_000L

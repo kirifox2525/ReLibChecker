@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +35,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.RecyclerView
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.databinding.FragmentSnapshotBinding
@@ -90,10 +90,10 @@ import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Menu
 import top.yukonga.miuix.kmp.icon.symbol.Save
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 const val VF_LOADING = 0
@@ -630,28 +630,35 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
 // The dashboard and empty state share this RecyclerView. Only app rows belong to the card.
 // Track attached rows so both staggered columns share one surface without composing offscreen items.
 @Composable
-private fun SnapshotGroupCard(list: ViewGroup) {
+private fun SnapshotGroupCard(list: RecyclerView) {
   val top = remember { mutableIntStateOf(0) }
   val bottom = remember { mutableIntStateOf(0) }
   DisposableEffect(list) {
-    val observer = list.viewTreeObserver
-    val listener = ViewTreeObserver.OnPreDrawListener {
+    fun updateBounds() {
       var start = Int.MAX_VALUE
       var end = Int.MIN_VALUE
       for (index in 0 until list.childCount) {
         val row = list.getChildAt(index)
         if (row !is SnapshotListRowView) continue
-        val y = row.y.toInt()
+        val y = row.top
         start = minOf(start, y)
         end = maxOf(end, y + row.height)
       }
       top.intValue = if (start < end) start else 0
       bottom.intValue = if (start < end) end else 0
-      true
     }
-    observer.addOnPreDrawListener(listener)
+
+    // Keep tracking the same RecyclerView across pager detach/reattach and window changes.
+    val layoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBounds() }
+    val scrollListener = object : RecyclerView.OnScrollListener() {
+      override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = updateBounds()
+    }
+    list.addOnLayoutChangeListener(layoutListener)
+    list.addOnScrollListener(scrollListener)
+    updateBounds()
     onDispose {
-      if (observer.isAlive) observer.removeOnPreDrawListener(listener)
+      list.removeOnLayoutChangeListener(layoutListener)
+      list.removeOnScrollListener(scrollListener)
     }
   }
   Card(

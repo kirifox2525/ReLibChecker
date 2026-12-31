@@ -27,7 +27,6 @@ import com.absinthe.libchecker.domain.snapshot.backup.usecase.SnapshotRestorePla
 import com.absinthe.libchecker.domain.snapshot.backup.usecase.buildSnapshotBackupFileName
 import com.absinthe.libchecker.ui.base.BaseAlertDialogBuilder
 import com.absinthe.libchecker.ui.base.BaseBottomSheetViewDialogFragment
-import com.absinthe.libchecker.ui.preference.model.PreferenceItemGroupPosition
 import com.absinthe.libchecker.utils.UiUtils
 import com.absinthe.libchecker.utils.extensions.dp
 import com.absinthe.libchecker.utils.extensions.getColorByAttr
@@ -96,8 +95,7 @@ class SnapshotBackupBottomSheetDialogFragment : BaseBottomSheetViewDialogFragmen
         key = "snapshot_backup",
         iconRes = R.drawable.ic_backup_two_tone,
         titleRes = R.string.album_backup_summary,
-        summaryRes = R.string.album_backup_sheet_backup_description,
-        groupPosition = PreferenceItemGroupPosition.FIRST
+        summaryRes = R.string.album_backup_sheet_backup_description
       ) {
         requestBackup()
       }
@@ -106,8 +104,7 @@ class SnapshotBackupBottomSheetDialogFragment : BaseBottomSheetViewDialogFragmen
         key = "snapshot_restore",
         iconRes = R.drawable.ic_restore,
         titleRes = R.string.album_restore_from_file,
-        summaryRes = R.string.album_restore_auto_detect_summary,
-        groupPosition = PreferenceItemGroupPosition.LAST
+        summaryRes = R.string.album_restore_auto_detect_summary
       ) {
         launchRestorePicker()
       }

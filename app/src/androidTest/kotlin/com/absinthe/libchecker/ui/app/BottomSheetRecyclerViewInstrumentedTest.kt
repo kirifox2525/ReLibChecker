@@ -14,15 +14,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.database.entity.LCItem
-import com.absinthe.libchecker.domain.app.detail.ui.view.AlternativeLaunchBSDView
 import com.absinthe.libchecker.domain.app.detail.ui.view.AppBundleBottomSheetView
 import com.absinthe.libchecker.domain.app.detail.ui.view.AppPropsContentView
-import com.absinthe.libchecker.domain.app.detail.ui.view.DetailFactsSheet
 import com.absinthe.libchecker.domain.app.detail.ui.view.LibDetailBottomSheetView
-import com.absinthe.libchecker.domain.app.detail.ui.view.XmlBottomSheetView
-import com.absinthe.libchecker.domain.app.detail.ui.view.XposedInfoBottomSheetView
 import com.absinthe.libchecker.domain.home.ui.MainActivity
-import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.statistics.chart.model.AndroidVersionLabelDisplayData
 import com.absinthe.libchecker.domain.statistics.chart.model.ClassifyDialogState
 import com.absinthe.libchecker.domain.statistics.chart.presentation.ChartViewModel
@@ -42,7 +37,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.androidx.viewmodel.ext.android.getViewModel
-import org.koin.core.context.GlobalContext
 
 @RunWith(AndroidJUnit4::class)
 class BottomSheetRecyclerViewInstrumentedTest {
@@ -170,13 +164,9 @@ class BottomSheetRecyclerViewInstrumentedTest {
     instrumentation.runOnMainSync {
       val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
       val hosts = listOf(
-        AlternativeLaunchBSDView(context),
         AppBundleBottomSheetView(context) {},
         AppPropsContentView(context) {},
-        DetailFactsSheet(context, GlobalContext.get().get<AppearanceSettingsRepository>(), R.string.lib_detail_elf_info),
         LibDetailBottomSheetView(context),
-        XmlBottomSheetView(context),
-        XposedInfoBottomSheetView(context),
         ClassifyDialogView(context)
       )
 

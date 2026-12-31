@@ -15,8 +15,6 @@ import com.absinthe.libchecker.domain.settings.repository.GitHubCredentialsRepos
 import com.absinthe.libchecker.ui.base.BaseBottomSheetViewDialogFragment
 import com.absinthe.libchecker.utils.JsonUtil
 import com.absinthe.libchecker.utils.SPUtils
-import com.absinthe.libchecker.utils.extensions.addPaddingTop
-import com.absinthe.libchecker.utils.extensions.dp
 import com.absinthe.libchecker.utils.extensions.openUrlInBrowser
 import com.squareup.moshi.Types
 import kotlinx.coroutines.CancellationException
@@ -34,7 +32,6 @@ class DevelopersDialogFragment : BaseBottomSheetViewDialogFragment<DevelopersDia
   override fun initRootView(): DevelopersDialogView = DevelopersDialogView(requireContext())
 
   override fun init() {
-    root.addPaddingTop(16.dp)
   }
 
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

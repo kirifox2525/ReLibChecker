@@ -11,7 +11,6 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.graphics.drawable.toBitmap
@@ -30,10 +29,6 @@ import com.absinthe.libchecker.domain.app.detail.model.AppInstallSourceItemDispl
 import com.absinthe.libchecker.domain.app.detail.ui.DetailFeatureListController
 import com.absinthe.libchecker.domain.snapshot.detail.model.SnapshotTitleDisplayData
 import com.absinthe.libchecker.domain.snapshot.detail.model.SnapshotTitlePackageSizeData
-import com.absinthe.libchecker.domain.snapshot.detail.ui.model.SnapshotNoDiffMode
-import com.absinthe.libchecker.domain.snapshot.detail.ui.model.SnapshotNoDiffRenderState
-import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotEmptyView
-import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotNoDiffBSView
 import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotPackageChangeView
 import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotTitleView
 import com.absinthe.libchecker.ui.app.BottomSheetRecyclerView
@@ -296,17 +291,14 @@ class SharedDetailViewsInstrumentedTest {
   }
 
   @Test
-  fun snapshotMessagesKeepGeometryInPageAndSheet() = instrumentation.runOnMainSync {
+  fun snapshotMessagesKeepGeometryInPage() = instrumentation.runOnMainSync {
     val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
-    val sheet = SnapshotNoDiffBSView(context)
-    val title = SnapshotTitleDisplayData("App", "package", "1", null, "")
     listOf(
-      Triple(SnapshotNoDiffMode.New, R.drawable.ic_yes, R.string.snapshot_detail_new_install_title),
-      Triple(SnapshotNoDiffMode.Deleted, R.drawable.ic_no, R.string.snapshot_detail_deleted_title)
-    ).forEach { (mode, icon, message) ->
-      sheet.render(SnapshotNoDiffRenderState(title, mode))
+      Pair(R.drawable.ic_yes, R.string.snapshot_detail_new_install_title),
+      Pair(R.drawable.ic_no, R.string.snapshot_detail_deleted_title)
+    ).forEach { (icon, message) ->
       val page = FrameLayout(context).apply { addView(SnapshotPackageChangeView(context, icon, message)) }
-      listOf(page, sheet).forEach { parent ->
+      page.let { parent ->
         parent.measureAndLayout()
         val state = parent.children.filterIsInstance<SnapshotPackageChangeView>().single()
         val image = state.getChildAt(0)
@@ -319,14 +311,6 @@ class SharedDetailViewsInstrumentedTest {
         assertEquals(text.bottom + state.paddingBottom, state.height)
       }
     }
-    sheet.render(SnapshotNoDiffRenderState(title, SnapshotNoDiffMode.NothingChanged))
-    sheet.measureAndLayout()
-    val empty = sheet.children.filterIsInstance<SnapshotEmptyView>().single()
-    val content = empty.getChildAt(0) as LinearLayout
-    val emptyImage = content.getChildAt(0)
-    assertEquals(sheet.width - sheet.paddingStart - sheet.paddingEnd, empty.width)
-    assertEquals(sheet.width / 2f, empty.left + content.left + emptyImage.left + emptyImage.width / 2f, 0.5f)
-    assertEquals(sheet.width / 2f, empty.left + content.left + empty.text.left + empty.text.width / 2f, 0.5f)
   }
 
   @Test
@@ -434,20 +418,6 @@ class SharedDetailViewsInstrumentedTest {
   }
 
   @Test
-  fun xmlAdapterKeepsSelectableTextAndTrailingRow() = instrumentation.runOnMainSync {
-    val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
-    val view = XmlBottomSheetView(context)
-    view.setText("<manifest />")
-    val list = view.children.filterIsInstance<BottomSheetRecyclerView>().single()
-    view.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY))
-    view.layout(0, 0, view.measuredWidth, view.measuredHeight)
-    assertEquals(2, list.adapter!!.itemCount)
-    val text = list.getChildAt(0) as TextView
-    assertEquals("<manifest />", text.text.toString())
-    assertTrue(text.isTextSelectable)
-  }
-
-  @Test
   fun snapshotTitleKeepsTextAccessibilityAndCopyPolicyWhenRebound() = instrumentation.runOnMainSync {
     val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
     val title = SnapshotTitleView(context)
@@ -479,12 +449,6 @@ class SharedDetailViewsInstrumentedTest {
     assertEquals(View.GONE, title.apisView.visibility)
     title.render(data)
     assertTrue(primaryTextViews.all { it.isLongClickable })
-    val sheet = SnapshotNoDiffBSView(context)
-    sheet.render(SnapshotNoDiffRenderState(data, SnapshotNoDiffMode.NothingChanged))
-    val sheetTitle = sheet.children.filterIsInstance<SnapshotTitleView>().single()
-    assertFalse(sheetTitle.appNameView.isLongClickable)
-    assertFalse(sheetTitle.packageNameView.isLongClickable)
-    assertFalse(sheetTitle.versionInfoView.isLongClickable)
   }
 
   private val Int.dp: Int get() = (this * instrumentation.targetContext.resources.displayMetrics.density + 0.5f).toInt()

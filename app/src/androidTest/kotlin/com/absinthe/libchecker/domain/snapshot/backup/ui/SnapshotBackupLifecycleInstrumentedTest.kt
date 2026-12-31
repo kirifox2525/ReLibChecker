@@ -1,15 +1,17 @@
 package com.absinthe.libchecker.domain.snapshot.backup.ui
 
+import org.junit.Rule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
-import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import androidx.core.content.FileProvider
-import androidx.core.view.descendants
 import androidx.lifecycle.Lifecycle
 import androidx.room3.useReaderConnection
 import androidx.room3.withReadTransaction
@@ -28,7 +30,6 @@ import com.absinthe.libchecker.domain.snapshot.backup.repository.SnapshotDatabas
 import com.absinthe.libchecker.domain.snapshot.backup.repository.SnapshotDatabaseFileRepository
 import com.absinthe.libchecker.domain.snapshot.backup.usecase.CreateSnapshotDatabaseBackupUseCase
 import com.absinthe.libchecker.domain.snapshot.backup.usecase.GetSnapshotBackupTargetUseCase
-import com.absinthe.libchecker.ui.preference.view.PreferenceItemView
 import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -48,6 +49,8 @@ import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
 
 class SnapshotBackupLifecycleInstrumentedTest {
+  @get:Rule val compose = createEmptyComposeRule()
+
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
   @Test
@@ -192,11 +195,8 @@ class SnapshotBackupLifecycleInstrumentedTest {
           scenario.onActivity { activity ->
             val fragment = SnapshotBackupBottomSheetDialogFragment.newInstance()
             fragment.showNow(activity.supportFragmentManager, TAG)
-            val action = (fragment.requireView() as ViewGroup).descendants
-              .filterIsInstance<PreferenceItemView>()
-              .single { it.findViewById<TextView>(android.R.id.title).text == activity.getString(R.string.album_backup_summary) }
-            assertTrue(action.performClick())
           }
+          compose.onNodeWithTag("snapshot_backup").performClick()
           scenario.chooseBackup(android.R.id.button1, pickerIntents)
           val intent = requireNotNull(pickerIntents.poll(10, TimeUnit.SECONDS))
           assertEquals("application/gzip", intent.type)
@@ -255,10 +255,10 @@ class SnapshotBackupLifecycleInstrumentedTest {
             val fragment = SnapshotBackupBottomSheetDialogFragment.newInstance()
             fragment.showNow(activity.supportFragmentManager, TAG)
             model = fragment.getViewModel()
-            val action = (fragment.requireView() as ViewGroup).descendants.filterIsInstance<PreferenceItemView>()
-              .single { it.findViewById<TextView>(android.R.id.title).text == activity.getString(R.string.album_backup_summary) }
-            repeat(2) { assertTrue(action.performClick()) }
-            fragment.restoreFromLaunchUri(uri)
+          }
+          repeat(2) { compose.onNodeWithTag("snapshot_backup").performClick() }
+          scenario.onActivity { activity ->
+            (activity.supportFragmentManager.findFragmentByTag(TAG) as SnapshotBackupBottomSheetDialogFragment).restoreFromLaunchUri(uri)
           }
           runBlocking {
             withTimeout(10_000) { model.uiState.first { it.backup == SnapshotBackupViewModel.BackupState.Choosing } }

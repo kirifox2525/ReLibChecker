@@ -1,6 +1,11 @@
 package com.absinthe.libchecker.domain.snapshot.detail.ui
 
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsDisplayed
 import android.content.Context
+import androidx.test.platform.app.InstrumentationRegistry
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Parcel
@@ -67,6 +72,8 @@ import org.koin.core.context.GlobalContext
 
 @RunWith(AndroidJUnit4::class)
 class SnapshotDetailNavigationInstrumentedTest {
+  @get:org.junit.Rule val compose = createEmptyComposeRule()
+
   @Test fun libraryDetailsRestoreLanguageWithoutCreatingAppOrInsightSessions() = runBlocking {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val koin = GlobalContext.get()
@@ -149,18 +156,9 @@ class SnapshotDetailNavigationInstrumentedTest {
       ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
         val popup = SnapshotNoDiffBSDFragment.newInstance("partial-new")
         scenario.onActivity { popup.showNow(it.supportFragmentManager, "partial-new") }
-        withTimeout(10_000) {
-          var ready = false
-          while (!ready) {
-            scenario.onActivity { activity ->
-              val labels = (popup.requireView() as ViewGroup).descendants.filterIsInstance<TextView>()
-                .filter { it.isShown && it.getGlobalVisibleRect(Rect()) }.map { it.text.toString() }.toList()
-              ready = labels.any { activity.getString(R.string.snapshot_detail_new_install_title) in it }
-              if (ready) assertTrue("New install hides incomplete activities", labels.any { activity.getString(R.string.snapshot_activities_incomplete) in it })
-            }
-            if (!ready) delay(20)
-          }
-        }
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        awaitText(resources.getString(R.string.snapshot_detail_new_install_title))
+        awaitText(resources.getString(R.string.snapshot_activities_incomplete))
       }
     } finally {
       koin.declare(original)
@@ -385,19 +383,15 @@ class SnapshotDetailNavigationInstrumentedTest {
     }
   }
 
+  private fun awaitText(text: String) {
+    compose.waitUntil(10_000) { compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
+  }
+
   private fun awaitPopup(scenario: ActivityScenario<TrackActivity>) {
-    repeat(100) {
-      var rendered = false
-      scenario.onActivity { activity ->
-        val popup = activity.supportFragmentManager.findFragmentByTag("large-popup") as? SnapshotNoDiffBSDFragment
-        val texts = popup?.view?.let { it as android.view.ViewGroup }?.descendants
-          ?.filterIsInstance<TextView>()?.filter { it.isShown }?.map { it.text.toString() }?.toList().orEmpty()
-        rendered = "Example" in texts && activity.getString(R.string.snapshot_detail_new_install_title) in texts
-      }
-      if (rendered) return
-      Thread.sleep(100)
-    }
-    throw AssertionError("Snapshot popup did not render its payload")
+    scenario.onActivity { assertTrue(it.supportFragmentManager.findFragmentByTag("large-popup") is SnapshotNoDiffBSDFragment) }
+    awaitText("Example")
+    awaitText(InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.snapshot_detail_new_install_title))
   }
 
   @Test fun switchingAwayCancelsPendingNavigationAndReturningDoesNotReplayIt() = runBlocking {

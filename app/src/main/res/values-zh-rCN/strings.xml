@@ -166,6 +166,7 @@
   <string name="array_snapshot_keep">保留</string>
   <string name="array_snapshot_discard">丢弃</string>
   <!--  Detail  -->
+  <string name="overlay_target_package">目标软件包</string>
   <string name="detail">详情</string>
   <string name="detail_label">查看应用详情</string>
   <string name="app_information">应用信息</string>

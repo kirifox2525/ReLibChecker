@@ -6,18 +6,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,10 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,33 +42,22 @@ import com.absinthe.libchecker.domain.app.list.model.AppListItemDisplay
 import com.absinthe.libchecker.domain.app.list.model.AppListItemViewState
 import com.absinthe.libchecker.domain.app.list.model.buildAdvancedMenuLayoutItems
 import com.absinthe.libchecker.domain.app.list.ui.AppListRow
-import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.app.MenuOptionItem
 import com.absinthe.libchecker.ui.theme.LcSize
-import com.absinthe.libchecker.ui.theme.setLibCheckerContent
-import com.absinthe.libchecker.utils.extensions.dp as px
 import com.absinthe.libchecker.view.app.AppIconPlaceholder
-import com.absinthe.libchecker.view.app.BottomSheetScaffoldView
-import top.yukonga.miuix.kmp.basic.Card
+import com.absinthe.libchecker.view.app.ComposeSheetBody
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-class AdvancedMenuBSDView(context: Context, appearance: AppearanceSettingsRepository) : BottomSheetScaffoldView(context) {
+class AdvancedMenuBSDView(context: Context) : ComposeSheetBody(context, R.string.advanced_menu) {
   private var state by mutableStateOf<AdvancedMenuBottomSheetState?>(null)
   private var onAction: (AdvancedMenuAction) -> Unit = {}
 
-  init {
-    setPadding(16.px, 16.px, 16.px, 0)
-    header.title.text = context.getString(R.string.advanced_menu)
-    addContentView(
-      ComposeView(context).apply {
-        layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-        setLibCheckerContent(appearance) {
-          state?.let { AdvancedOptionsContent(it, onAction) }
-        }
-      }
-    )
+  @Composable
+  override fun ColumnScope.Body() {
+    state?.let { AdvancedOptionsContent(it, onAction) }
   }
 
   fun bind(state: AdvancedMenuBottomSheetState, onAction: (AdvancedMenuAction) -> Unit) {
@@ -91,10 +76,7 @@ private val sortMask = sortChoices.fold(0) { mask, choice -> mask or choice.firs
 @Composable
 internal fun AdvancedOptionsContent(state: AdvancedMenuBottomSheetState, onAction: (AdvancedMenuAction) -> Unit) {
   Column(
-    Modifier.fillMaxWidth()
-      .nestedScroll(rememberNestedScrollInteropConnection())
-      .verticalScroll(rememberScrollState())
-      .padding(bottom = 16.dp),
+    Modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(6.dp)
   ) {
     remember { buildAdvancedMenuLayoutItems() }.forEach { section ->
@@ -111,7 +93,7 @@ internal fun AdvancedOptionsContent(state: AdvancedMenuBottomSheetState, onActio
               showMissingPackageStrikeThrough = false
             )
           }
-          Card(Modifier.fillMaxWidth(), cornerRadius = LcSize.cardRadius) {
+          GlassCard(Modifier.fillMaxWidth()) {
             AppListRow(preview, "") {
               AndroidView(
                 factory = { ImageView(it).apply { setImageDrawable(AppIconPlaceholder.newDrawable(it)) } },

@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,18 +38,16 @@ import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.model.DetailInfoItemDisplay
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
-import com.absinthe.libchecker.ui.adapter.BindOnlyAdapter
-import com.absinthe.libchecker.ui.app.BottomSheetRecyclerView
 import com.absinthe.libchecker.ui.components.AppIcon
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.extensions.copyToClipboard
-import com.absinthe.libchecker.utils.extensions.dp as px
 import com.absinthe.libchecker.utils.extensions.openUrlInBrowser
-import com.absinthe.libchecker.view.app.BottomSheetScaffoldView
+import com.absinthe.libchecker.view.app.ComposeSheetBody
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal data class DetailFact(
@@ -67,42 +66,27 @@ internal fun DetailInfoItemDisplay.toFact(context: Context) = DetailFact(
   link = linkUrl
 )
 
-/** Keep the existing draggable sheet and nested scrolling, including repeated expansion. */
-class DetailFactsSheet(
-  context: Context,
-  appearance: AppearanceSettingsRepository,
-  titleRes: Int
-) : BottomSheetScaffoldView(context) {
+class DetailFactsSheet(context: Context, titleRes: Int) : ComposeSheetBody(context, titleRes) {
   private var title by mutableStateOf("")
   private var subtitle by mutableStateOf<String?>(null)
   private var icon by mutableStateOf<Any?>(null)
-  private val fields = BindOnlyAdapter({ DetailFactView(it, appearance) }, DetailFactView::bind)
-
-  init {
-    header.title.setText(titleRes)
-    setPaddingRelative(16.px, 12.px, 16.px, 0)
-    addContentView(
-      ComposeView(context).apply {
-        setLibCheckerContent(appearance) {
-          if (title.isNotEmpty() || icon != null) DetailSheetIdentity(title, subtitle, icon)
-        }
-      }
-    )
-    val list = BottomSheetRecyclerView(context).apply {
-      configureVerticalList()
-      layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-      adapter = fields
-      itemAnimator = null
-      setPaddingRelative(0, 0, 0, 12.px)
-    }
-    addFullWidthList(list)
-  }
+  private var fields by mutableStateOf(emptyList<DetailFact>())
 
   internal fun bind(title: String, icon: Any?, facts: List<DetailFact>, subtitle: String? = null) {
     this.title = title
     this.icon = icon
     this.subtitle = subtitle
-    fields.setList(facts)
+    fields = facts
+  }
+
+  @Composable
+  override fun ColumnScope.Body() {
+    if (title.isNotEmpty() || icon != null) DetailSheetIdentity(title, subtitle, icon)
+    if (fields.isNotEmpty()) {
+      GlassCard(Modifier.fillMaxWidth()) {
+        fields.forEach { DetailFactRow(it) }
+      }
+    }
   }
 }
 

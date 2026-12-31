@@ -522,6 +522,7 @@
   <string name="appearance_blur_summary">Enable blur effect for top and bottom bars</string>
   <string name="expand_home_sidebar">Show sidebar</string>
   <string name="collapse_home_sidebar">Hide sidebar</string>
+  <string name="overlay_target_package">Target package</string>
   <string name="detail_target_sdk">Target</string>
   <string name="detail_min_sdk">Min</string>
   <string name="detail_compile_sdk">Compile</string>

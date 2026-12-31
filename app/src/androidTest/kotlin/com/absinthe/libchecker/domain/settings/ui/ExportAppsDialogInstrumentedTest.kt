@@ -1,43 +1,61 @@
 package com.absinthe.libchecker.domain.settings.ui
 
-import android.widget.Button
-import androidx.appcompat.view.ContextThemeWrapper
-import androidx.core.view.children
-import androidx.core.view.isVisible
-import androidx.test.platform.app.InstrumentationRegistry
-import com.absinthe.libchecker.R
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ActivityScenario
+import com.absinthe.libchecker.domain.app.detail.ui.view.XmlBottomSheetView
 import com.absinthe.libchecker.domain.settings.model.ExportAppsDialogState as State
-import com.google.android.material.progressindicator.LinearProgressIndicator
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
+import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
+import org.junit.Rule
 import org.junit.Test
+import org.koin.core.context.GlobalContext
 
 class ExportAppsDialogInstrumentedTest {
+  @get:Rule val compose = createEmptyComposeRule()
+
   @Test
   fun progressSurvivesCancellationAndRetry() {
-    val instrumentation = InstrumentationRegistry.getInstrumentation()
-    instrumentation.runOnMainSync {
-      val view = ExportAppsDialogView(ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme))
-      val indicator = view.children.filterIsInstance<LinearProgressIndicator>().single()
-      view.bind(State.Exporting(0)) {}
-      assertTrue(indicator.isVisible && indicator.isIndeterminate)
+    ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
+      lateinit var body: ExportAppsDialogView
+      scenario.onActivity { activity ->
+        body = ExportAppsDialogView(activity)
+        activity.setContentView(ComposeView(activity).apply {
+          setLibCheckerContent(GlobalContext.get().get<AppearanceSettingsRepository>()) { body.Content(Modifier) }
+        })
+      }
+      fun bind(state: State) = compose.runOnIdle { body.bind(state) {} }
+      bind(State.Exporting(0))
+      compose.onNodeWithTag("export_progress").assertIsDisplayed()
+      bind(State.Cancelling)
+      compose.onNodeWithTag("export_primary").assertIsNotEnabled()
+      bind(State.Incomplete(null, empty = false))
+      compose.onNodeWithTag("export_progress").assertDoesNotExist()
+      bind(State.Exporting(42))
+      compose.onNodeWithTag("export_progress").assertIsDisplayed()
+      compose.onNodeWithTag("export_primary").assertIsEnabled()
+      bind(State.Exporting(95, canCancel = false))
+      compose.onNodeWithTag("export_primary").assertIsNotEnabled()
+    }
+  }
 
-      view.bind(State.Cancelling) {}
-      view.bind(State.Incomplete(null, empty = false)) {}
-      assertFalse(indicator.isVisible)
-
-      view.bind(State.Exporting(0)) {}
-      view.bind(State.Exporting(42)) {}
-      assertTrue(indicator.isVisible)
-      assertFalse(indicator.isIndeterminate)
-      assertEquals(42, indicator.progress)
-
-      view.bind(State.Exporting(95)) {}
-      val button = view.children.filterIsInstance<Button>().single { it.text == view.context.getString(android.R.string.cancel) }
-      assertTrue(button.isEnabled)
-      view.bind(State.Exporting(95, canCancel = false)) {}
-      assertFalse(button.isEnabled)
+  @Test
+  fun xmlSheetShowsManifestText() {
+    ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
+      scenario.onActivity { activity ->
+        val body = XmlBottomSheetView(activity).apply { setText("<manifest />") }
+        activity.setContentView(ComposeView(activity).apply {
+          setLibCheckerContent(GlobalContext.get().get<AppearanceSettingsRepository>()) { body.Content(Modifier) }
+        })
+      }
+      compose.onNodeWithText("<manifest />").assertIsDisplayed()
     }
   }
 }

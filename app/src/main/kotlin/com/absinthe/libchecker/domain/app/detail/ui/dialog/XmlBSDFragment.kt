@@ -1,10 +1,8 @@
 package com.absinthe.libchecker.domain.app.detail.ui.dialog
 
-import android.view.ViewGroup
 import com.absinthe.libchecker.domain.app.detail.navigation.EXTRA_TEXT
 import com.absinthe.libchecker.domain.app.detail.ui.view.XmlBottomSheetView
 import com.absinthe.libchecker.ui.base.BaseBottomSheetViewDialogFragment
-import com.absinthe.libchecker.utils.extensions.dp
 
 class XmlBSDFragment : BaseBottomSheetViewDialogFragment<XmlBottomSheetView>() {
 
@@ -12,14 +10,5 @@ class XmlBSDFragment : BaseBottomSheetViewDialogFragment<XmlBottomSheetView>() {
 
   override fun initRootView(): XmlBottomSheetView = XmlBottomSheetView(requireContext())
 
-  override fun init() {
-    root.apply {
-      layoutParams = ViewGroup.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      )
-      setPadding(24.dp, 16.dp, 24.dp, 0)
-      setText(text)
-    }
-  }
+  override fun init() = root.setText(text)
 }

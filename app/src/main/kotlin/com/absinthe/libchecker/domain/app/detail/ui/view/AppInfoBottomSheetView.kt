@@ -1,120 +1,78 @@
 package com.absinthe.libchecker.domain.app.detail.ui.view
 
 import android.content.Context
-import android.graphics.Color
-import android.view.ViewGroup
-import android.widget.LinearLayout
-import androidx.recyclerview.widget.GridLayoutManager
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.R
-import com.absinthe.libchecker.domain.app.detail.model.AppInfoActionItem
 import com.absinthe.libchecker.domain.app.detail.model.AppInfoBottomSheetAction
 import com.absinthe.libchecker.domain.app.detail.model.AppInfoBottomSheetState
 import com.absinthe.libchecker.domain.app.detail.model.externalActions
 import com.absinthe.libchecker.domain.app.detail.model.launchAction
 import com.absinthe.libchecker.domain.app.detail.model.launcherActivityCopyText
 import com.absinthe.libchecker.domain.app.detail.model.settingsAction
-import com.absinthe.libchecker.ui.adapter.BindOnlyAdapter
-import com.absinthe.libchecker.ui.app.BottomSheetRecyclerView
-import com.absinthe.libchecker.utils.extensions.dp
-import com.absinthe.libchecker.utils.extensions.setLongClickCopiedToClipboard
-import com.absinthe.libchecker.view.app.BottomSheetScaffoldView
+import com.absinthe.libchecker.ui.components.AppIcon
+import com.absinthe.libchecker.utils.extensions.copyToClipboard
+import com.absinthe.libchecker.view.app.ComposeSheetBody
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 
-class AppInfoBottomSheetView(context: Context) : BottomSheetScaffoldView(context) {
+class AppInfoBottomSheetView(context: Context) : ComposeSheetBody(context, R.string.further_operation) {
+  private var display by mutableStateOf<AppInfoBottomSheetState?>(null)
+  private var dispatch: (AppInfoBottomSheetAction) -> Unit = {}
 
-  private var onAction: (AppInfoBottomSheetAction) -> Unit = {}
-
-  private val actionAdapter = BindOnlyAdapter(::AppInfoItemView) { item: AppInfoActionItem ->
-    bind(item) { onAction(AppInfoBottomSheetAction.OpenExternal(it)) }
+  fun bind(state: AppInfoBottomSheetState, onAction: (AppInfoBottomSheetAction) -> Unit) {
+    display = state
+    dispatch = onAction
   }
 
-  private val functionsContainer = LinearLayout(context).apply {
-    weightSum = ACTION_COLUMN_COUNT.toFloat()
-    isBaselineAligned = false
-    layoutParams = LayoutParams(
-      LayoutParams.MATCH_PARENT,
-      LayoutParams.WRAP_CONTENT
-    )
-  }
-
-  private val launch = AppInfoItemView(context).apply {
-    layoutParams = primaryActionLayoutParams()
-    setIcon(R.drawable.ic_launch)
-    setIconBackgroundTintColor(R.color.material_deep_purple_300)
-    setIconTintColor(Color.WHITE)
-    setText(R.string.app_info_launch)
-  }
-
-  private val setting = AppInfoItemView(context).apply {
-    layoutParams = primaryActionLayoutParams()
-    setIcon(R.drawable.ic_settings)
-    setIconBackgroundTintColor(R.color.material_blue_grey_300)
-    setIconTintColor(Color.WHITE)
-    setText(R.string.app_info_settings)
-  }
-
-  private val share = AppInfoItemView(context).apply {
-    layoutParams = primaryActionLayoutParams()
-    setIcon(R.drawable.ic_share)
-    setIconBackgroundTintColor(R.color.material_indigo_300)
-    setIconTintColor(Color.WHITE)
-    setText(R.string.app_info_share)
-  }
-
-  private val list = BottomSheetRecyclerView(context).apply {
-    layoutParams = LayoutParams(
-      LayoutParams.MATCH_PARENT,
-      LayoutParams.WRAP_CONTENT
-    )
-    overScrollMode = OVER_SCROLL_NEVER
-    adapter = actionAdapter
-    layoutManager = GridLayoutManager(context, ACTION_COLUMN_COUNT)
-    setHasFixedSize(true)
-  }
-
-  init {
-    layoutParams = ViewGroup.LayoutParams(
-      ViewGroup.LayoutParams.MATCH_PARENT,
-      ViewGroup.LayoutParams.WRAP_CONTENT
-    )
-    setPadding(24.dp, 16.dp, 24.dp, 0)
-    header.title.text = context.getString(R.string.further_operation)
-    addView(functionsContainer)
-    functionsContainer.addView(launch)
-    functionsContainer.addView(setting)
-    functionsContainer.addView(share)
-    addFullWidthList(list)
-  }
-
-  fun bind(
-    state: AppInfoBottomSheetState,
-    onAction: (AppInfoBottomSheetAction) -> Unit
-  ) {
-    this.onAction = onAction
-    launch.apply {
-      setOnClickListener { onAction(state.launchAction()) }
-      setOnLongClickListener(null)
-      state.launcherActivityCopyText?.let {
-        setLongClickCopiedToClipboard(it)
+  @Composable
+  override fun ColumnScope.Body() {
+    val state = display ?: return
+    GlassCard(Modifier.fillMaxWidth()) {
+      BasicComponent(
+        title = stringResource(R.string.app_info_launch),
+        startAction = { Icon(painterResource(R.drawable.ic_launch), null, Modifier.size(24.dp)) },
+        modifier = Modifier.combinedClickable(
+          onClick = { dispatch(state.launchAction()) },
+          onLongClick = state.launcherActivityCopyText?.let { text -> { context.copyToClipboard(text) } }
+        )
+      )
+      ArrowPreference(
+        title = stringResource(R.string.app_info_settings),
+        startAction = { Icon(painterResource(R.drawable.ic_settings), null, Modifier.size(24.dp)) },
+        onClick = { dispatch(state.settingsAction()) }
+      )
+      BasicComponent(
+        title = stringResource(R.string.app_info_share),
+        startAction = { Icon(painterResource(R.drawable.ic_share), null, Modifier.size(24.dp)) },
+        modifier = Modifier.combinedClickable(
+          onClick = { dispatch(AppInfoBottomSheetAction.Share(state.packageName)) },
+          onLongClick = { dispatch(AppInfoBottomSheetAction.Export(state.packageName)) }
+        )
+      )
+    }
+    if (state.externalActions.isNotEmpty()) {
+      GlassCard(Modifier.fillMaxWidth()) {
+        state.externalActions.forEach { item ->
+          ArrowPreference(
+            title = item.label.toString(),
+            startAction = { AppIcon(item.icon, size = 32.dp) },
+            onClick = { dispatch(AppInfoBottomSheetAction.OpenExternal(item)) }
+          )
+        }
       }
     }
-    setting.setOnClickListener {
-      onAction(state.settingsAction())
-    }
-    share.apply {
-      setOnClickListener {
-        onAction(AppInfoBottomSheetAction.Share(state.packageName))
-      }
-      setOnLongClickListener {
-        onAction(AppInfoBottomSheetAction.Export(state.packageName))
-        true
-      }
-    }
-    actionAdapter.setList(state.externalActions)
-  }
-
-  private fun primaryActionLayoutParams() = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
-
-  private companion object {
-    const val ACTION_COLUMN_COUNT = 4
   }
 }

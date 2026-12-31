@@ -13,8 +13,6 @@ import com.absinthe.libchecker.domain.settings.model.CloudRulesDialogState
 import com.absinthe.libchecker.domain.settings.model.cloudRulesDialogState
 import com.absinthe.libchecker.domain.settings.presentation.SettingsViewModel
 import com.absinthe.libchecker.ui.base.BaseBottomSheetViewDialogFragment
-import com.absinthe.libchecker.utils.extensions.addPaddingTop
-import com.absinthe.libchecker.utils.extensions.dp
 import com.absinthe.libchecker.utils.extensions.getOrElseRecoverable
 import com.absinthe.libchecker.utils.showToast
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -33,7 +31,6 @@ class CloudRulesDialogFragment : BaseBottomSheetViewDialogFragment<CloudRulesDia
   override fun initRootView(): CloudRulesDialogView = CloudRulesDialogView(requireContext())
 
   override fun init() {
-    root.addPaddingTop(16.dp)
     root.bind(CloudRulesDialogState.Loading, ::handleAction)
   }
 

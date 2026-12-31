@@ -1,74 +1,44 @@
 package com.absinthe.libchecker.view.app
 
 import android.content.Context
-import android.view.LayoutInflater
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.core.view.isVisible
-import androidx.core.widget.NestedScrollView
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.R
-import com.absinthe.libchecker.ui.preference.model.PreferenceItemGroupPosition
-import com.absinthe.libchecker.ui.preference.model.PreferenceItemRenderState
-import com.absinthe.libchecker.ui.preference.view.PreferenceItemView
-import com.absinthe.libchecker.utils.extensions.dp
-import com.absinthe.libraries.utils.manager.SystemBarManager
+import com.absinthe.libchecker.view.app.ComposeSheetBody
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 
-class PreferenceActionSheetView(context: Context, @StringRes title: Int) : BottomSheetScaffoldView(context) {
-  private val items = LinearLayout(context).apply { orientation = VERTICAL }
+class PreferenceActionSheetView(context: Context, @StringRes title: Int) : ComposeSheetBody(context, title) {
+  private data class Action(val key: String, val icon: Int, val title: Int, val summary: Int, val click: () -> Unit)
 
-  init {
-    val padding = 16.dp
-    setPadding(
-      padding,
-      padding,
-      padding,
-      (padding - SystemBarManager.navigationBarSize).coerceAtLeast(0)
-    )
-    header.title.setText(title)
-    addView(
-      NestedScrollView(context).apply {
-        isVerticalScrollBarEnabled = false
-        addView(items)
-      }
-    )
+  private val actions = mutableListOf<Action>()
+
+  fun addAction(key: String, @DrawableRes iconRes: Int, @StringRes titleRes: Int, @StringRes summaryRes: Int, onClick: () -> Unit) {
+    actions += Action(key, iconRes, titleRes, summaryRes, onClick)
   }
 
-  fun addAction(
-    key: String,
-    @DrawableRes iconRes: Int,
-    @StringRes titleRes: Int,
-    @StringRes summaryRes: Int,
-    groupPosition: PreferenceItemGroupPosition,
-    onClick: () -> Unit
-  ) {
-    val title = context.getString(titleRes)
-    val summary = context.getString(summaryRes)
-    val item = LayoutInflater.from(context)
-      .inflate(R.layout.preference_m3e, items, false)
-      .let { it as PreferenceItemView }
-      .apply {
-        findViewById<ImageView>(android.R.id.icon).setImageResource(iconRes)
-        findViewById<TextView>(android.R.id.title).text = title
-        findViewById<TextView>(android.R.id.summary).apply {
-          text = summary
-          isVisible = true
-        }
-        bind(
-          PreferenceItemRenderState(
-            preferenceKey = key,
-            title = title,
-            summary = summary,
-            toggleChecked = null,
-            showChevron = true,
-            badgeDescription = null,
-            groupPosition = groupPosition
-          )
+  @Composable
+  override fun ColumnScope.Body() {
+    GlassCard(Modifier.fillMaxWidth()) {
+      actions.forEach { action ->
+        ArrowPreference(
+          modifier = Modifier.testTag(action.key),
+          title = stringResource(action.title),
+          summary = stringResource(action.summary),
+          startAction = { Icon(painterResource(action.icon), null, Modifier.size(24.dp)) },
+          onClick = action.click
         )
-        setOnClickListener { onClick() }
       }
-    items.addView(item)
+    }
   }
 }

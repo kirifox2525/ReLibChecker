@@ -12,11 +12,9 @@ import com.absinthe.libchecker.domain.app.detail.presentation.DetailViewModel
 import com.absinthe.libchecker.domain.app.detail.presentation.DetailViewModel.ElfDetailResult
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailFact
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailFactsSheet
-import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.base.BaseBottomSheetViewDialogFragment
 import com.absinthe.libchecker.utils.extensions.putArguments
 import kotlinx.coroutines.launch
-import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import timber.log.Timber
 
@@ -25,7 +23,6 @@ const val EXTRA_RULE_ICON = "EXTRA_RULE_ICON"
 
 class ELFDetailDialogFragment : BaseBottomSheetViewDialogFragment<DetailFactsSheet>() {
 
-  private val appearance: AppearanceSettingsRepository by inject()
   private val viewModel: DetailViewModel by activityViewModel()
   private val packageName by lazy { arguments?.getString(EXTRA_PACKAGE_NAME).orEmpty() }
   private val elfPath by lazy { arguments?.getString(EXTRA_ELF_PATH).orEmpty() }
@@ -34,7 +31,7 @@ class ELFDetailDialogFragment : BaseBottomSheetViewDialogFragment<DetailFactsShe
     arguments?.getInt(EXTRA_RULE_ICON) ?: com.absinthe.lc.rulesbundle.R.drawable.ic_sdk_placeholder
   }
 
-  override fun initRootView() = DetailFactsSheet(requireContext(), appearance, R.string.lib_detail_elf_info)
+  override fun initRootView() = DetailFactsSheet(requireContext(), R.string.lib_detail_elf_info)
 
   override fun init() {
     renderElfDetail(null)

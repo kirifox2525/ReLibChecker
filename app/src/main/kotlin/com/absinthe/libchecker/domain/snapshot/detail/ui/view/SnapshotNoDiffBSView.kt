@@ -2,71 +2,78 @@ package com.absinthe.libchecker.domain.snapshot.detail.ui.view
 
 import android.content.Context
 import android.view.View
-import android.view.View.OnClickListener
-import android.view.ViewGroup
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.snapshot.detail.ui.model.SnapshotNoDiffMode
 import com.absinthe.libchecker.domain.snapshot.detail.ui.model.SnapshotNoDiffRenderState
 import com.absinthe.libchecker.domain.snapshot.detail.ui.model.SnapshotNoDiffTitleIconRenderState
-import com.absinthe.libchecker.utils.extensions.dp
-import com.absinthe.libchecker.view.app.BottomSheetScaffoldView
+import com.absinthe.libchecker.domain.snapshot.model.SnapshotPackageIconSource
+import com.absinthe.libchecker.ui.components.AppIcon
+import com.absinthe.libchecker.view.app.ComposeSheetBody
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.glass.GlassCard
 
-class SnapshotNoDiffBSView(context: Context) : BottomSheetScaffoldView(context) {
-
-  private val title = SnapshotTitleView(context).apply {
-    layoutParams = LayoutParams(
-      LayoutParams.MATCH_PARENT,
-      LayoutParams.WRAP_CONTENT
-    )
-  }
-
-  private var stubView: View? = null
-
-  init {
-    layoutParams =
-      LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-    setPadding(24.dp, 16.dp, 24.dp, 0)
-    header.title.text = context.getString(R.string.detail)
-    addView(title)
-  }
+class SnapshotNoDiffBSView(context: Context) : ComposeSheetBody(context, R.string.detail) {
+  internal var display by mutableStateOf<SnapshotNoDiffRenderState?>(null)
+    private set
+  private var icon by mutableStateOf<SnapshotNoDiffTitleIconRenderState>(SnapshotNoDiffTitleIconRenderState.Fallback)
+  private var open by mutableStateOf<View.OnClickListener?>(null)
 
   fun render(state: SnapshotNoDiffRenderState) {
-    title.render(state.title, copyPrimaryText = false)
-    setMode(state)
+    display = state
   }
 
-  fun renderTitleIcon(
-    state: SnapshotNoDiffTitleIconRenderState,
-    onClickListener: OnClickListener? = null
-  ) {
-    title.setIconSource(state.iconSource)
-    title.setIconClickListener(onClickListener.takeIf { state.opensDetailOnClick })
+  fun renderTitleIcon(state: SnapshotNoDiffTitleIconRenderState, onClickListener: View.OnClickListener? = null) {
+    icon = state
+    open = onClickListener.takeIf { state.opensDetailOnClick }
   }
 
-  private fun setMode(state: SnapshotNoDiffRenderState) {
-    stubView?.let {
-      if (it.parent != null) {
-        (it.parent as ViewGroup).removeView(it)
+  @Composable
+  override fun ColumnScope.Body() {
+    val state = display ?: return
+    val info = state.title
+    val (symbol, message) = when (state.mode) {
+      SnapshotNoDiffMode.New -> R.drawable.ic_yes to R.string.snapshot_detail_new_install_title
+      SnapshotNoDiffMode.Deleted -> R.drawable.ic_no to R.string.snapshot_detail_deleted_title
+      SnapshotNoDiffMode.NothingChanged -> R.drawable.ic_notebook to R.string.snapshot_empty_list_title
+    }
+    GlassCard(Modifier.fillMaxWidth()) {
+      BasicComponent(
+        title = info.appName.toString(),
+        summary = info.packageName.toString(),
+        startAction = { AppIcon((icon.iconSource as? SnapshotPackageIconSource.InstalledPackage)?.packageInfo) },
+        onClick = open?.let { listener -> { listener.onClick(this@SnapshotNoDiffBSView) } }
+      )
+      BasicComponent(
+        title = stringResource(message),
+        summary = state.incompleteMessage?.let { stringResource(it) },
+        startAction = { Image(painterResource(symbol), null, Modifier.size(32.dp)) }
+      )
+    }
+    GlassCard(Modifier.fillMaxWidth()) {
+      SelectionContainer {
+        androidx.compose.foundation.layout.Column {
+          BasicComponent(title = stringResource(R.string.signature_version), summary = info.versionInfo.toString())
+          if (info.apis.isNotBlank()) {
+            BasicComponent(title = stringResource(R.string.snapshot_detail_sdk_label), summary = info.apis.toString())
+          }
+          info.packageSize?.let {
+            BasicComponent(title = stringResource(R.string.snapshot_detail_size_label), summary = it.text.toString())
+          }
+        }
       }
     }
-    stubView = when (state.mode) {
-      SnapshotNoDiffMode.New -> SnapshotPackageChangeView(
-        context,
-        R.drawable.ic_yes,
-        R.string.snapshot_detail_new_install_title,
-        state.incompleteMessage
-      )
-
-      SnapshotNoDiffMode.Deleted -> SnapshotPackageChangeView(
-        context,
-        R.drawable.ic_no,
-        R.string.snapshot_detail_deleted_title,
-        state.incompleteMessage
-      )
-
-      SnapshotNoDiffMode.NothingChanged -> SnapshotEmptyView(context)
-    }.apply {
-      layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-    }.also(::addView)
   }
 }

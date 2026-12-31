@@ -1,36 +1,40 @@
 package com.absinthe.libchecker.ui.app
 
-import android.os.SystemClock
-import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.list.ui.AdvancedMenuBSDFragment
 import com.absinthe.libchecker.domain.home.ui.MainActivity
-import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
 class BottomSheetAppearanceInstrumentedTest {
+  @get:Rule val compose = createEmptyComposeRule()
+
   @Test
   fun miuixSheetHostsOneHeaderAndDismissesOnBack() {
     ActivityScenario.launch(MainActivity::class.java).use { scenario ->
       val tag = "appearance-test"
       scenario.onActivity { AdvancedMenuBSDFragment().showNow(it.supportFragmentManager, tag) }
-      fun awaitState(condition: (MainActivity) -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 5000
-        var ready = false
-        while (!ready && SystemClock.uptimeMillis() < deadline) {
-          scenario.onActivity { ready = condition(it) }
-          if (!ready) SystemClock.sleep(50)
-        }
-        assertTrue(ready)
+      val context = InstrumentationRegistry.getInstrumentation().targetContext
+      val title = context.getString(R.string.advanced_menu)
+      val section = context.getString(R.string.adv_app_appearance)
+      compose.waitUntil(5000) {
+        compose.onAllNodesWithText(section, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
       }
-      awaitState {
-        val sheet = it.supportFragmentManager.findFragmentByTag(tag) as? AdvancedMenuBSDFragment
-        sheet?.view is ComposeView && sheet.root.isShown && sheet.root.height > 0 &&
-          !sheet.root.getHeaderView().isShown && sheet.root.isNestedScrollingEnabled
-      }
+      compose.onNodeWithText(title, useUnmergedTree = true).assertIsDisplayed()
+      compose.onNodeWithText(section, useUnmergedTree = true).assertIsDisplayed()
+      compose.waitForIdle()
       InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-      awaitState { it.supportFragmentManager.findFragmentByTag(tag) == null }
+      compose.waitUntil(5000) {
+        var dismissed = false
+        scenario.onActivity { dismissed = it.supportFragmentManager.findFragmentByTag(tag) == null }
+        dismissed
+      }
     }
   }
 }
