@@ -22,7 +22,7 @@ class TrackViewModel(
 
   private var loadJob: Job? = null
   private var allItems = emptyList<TrackedAppListItem>()
-  private var query = ""
+  private val query get() = _uiState.value.query
 
   fun loadTrackList() {
     if (loadJob?.isActive == true) {
@@ -50,6 +50,7 @@ class TrackViewModel(
         val firstLoad = allItems.isEmpty()
         allItems = applySwitches(apps)
         _uiState.value = TrackListUiState(
+          query = query,
           items = if (firstLoad) filterTrackItems(allItems, query) else applySwitches(_uiState.value.items),
           isLoading = false,
           isSearchVisible = true
@@ -59,8 +60,8 @@ class TrackViewModel(
   }
 
   fun setQuery(query: String) {
-    this.query = query
     _uiState.value = _uiState.value.copy(
+      query = query,
       items = filterTrackItems(allItems, query)
     )
   }
@@ -88,5 +89,6 @@ data class TrackListUiState(
   val items: List<TrackedAppListItem> = emptyList(),
   val isLoading: Boolean = true,
   val loadFailed: Boolean = false,
-  val isSearchVisible: Boolean = false
+  val isSearchVisible: Boolean = false,
+  val query: String = ""
 )

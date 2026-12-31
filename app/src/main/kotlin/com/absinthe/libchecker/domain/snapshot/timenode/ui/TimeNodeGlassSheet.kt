@@ -126,8 +126,10 @@ internal fun TimeNodeGlassSheet(
 
   GlassBottomSheet(
     show = visible,
-    title = state.title.ifEmpty {
-      stringResource(if (managementMode) R.string.dialog_title_select_to_delete else R.string.dialog_title_change_timestamp)
+    title = if (managementMode) {
+      stringResource(R.string.album_item_management_title)
+    } else {
+      state.title.ifEmpty { stringResource(R.string.dialog_title_change_timestamp) }
     },
     backdrop = backdrop,
     progressiveBlur = blurActive,
@@ -253,45 +255,42 @@ private fun SnapshotContributionWallSection(
     data.days.values.maxOfOrNull { it.updateCount }?.coerceAtLeast(1) ?: 1
   }
 
-  Column(
+  Card(
     modifier = Modifier.fillMaxWidth(),
-    verticalArrangement = Arrangement.spacedBy(8.dp)
+    cornerRadius = LcSize.cardRadius,
+    colors = CardDefaults.defaultColors(color = colors.surfaceContainer)
   ) {
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 4.dp),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = LcSize.pageInset, vertical = LcSize.groupGap),
+      verticalArrangement = Arrangement.spacedBy(LcSize.groupGap)
     ) {
-      Text(
-        text = stringResource(
-          R.string.snapshot_contribution_recent_days,
-          ComputeSnapshotContributionsUseCase.RECENT_DAYS_COUNT
-        ),
-        style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
-        color = colors.onSurfaceVariantSummary
-      )
-      Text(
-        text = pluralStringResource(
-          R.plurals.snapshot_contribution_updates_count,
-          data.totalUpdates,
-          data.totalUpdates
-        ),
-        style = MiuixTheme.textStyles.footnote1,
-        color = colors.onSurfaceVariantSummary
-      )
-    }
-
-    Card(
-      modifier = Modifier.fillMaxWidth(),
-      cornerRadius = 18.dp,
-      colors = CardDefaults.defaultColors(color = colors.surfaceContainer)
-    ) {
-      BoxWithConstraints(
+      Row(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(10.dp)
+          .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text(
+          text = stringResource(
+            R.string.snapshot_contribution_recent_days,
+            ComputeSnapshotContributionsUseCase.RECENT_DAYS_COUNT
+          ),
+          style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
+          color = colors.onSurfaceVariantSummary
+        )
+        Text(
+          text = pluralStringResource(
+            R.plurals.snapshot_contribution_updates_count,
+            data.totalUpdates,
+            data.totalUpdates
+          ),
+          style = MiuixTheme.textStyles.footnote1,
+          color = colors.onSurfaceVariantSummary
+        )
+      }
+      BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth()
       ) {
         val gap = 3.dp
         val cols = weeks.size.coerceAtLeast(1)
@@ -323,7 +322,7 @@ private fun SnapshotContributionWallSection(
                 val cellShape = RoundedCornerShape(4.dp)
                 Box(
                   modifier = Modifier
-                    .size(cellSize)
+                    .size(width = cellSize, height = cellSize.coerceAtMost(18.dp))
                     .clip(cellShape)
                     .background(baseColor)
                     .then(
@@ -357,31 +356,31 @@ private fun SnapshotContributionWallSection(
           }
         }
       }
-    }
 
-    val selectedDay = selectedDate?.let { data.days[it] ?: DayContribution(date = it) }
-    val detailText = if (selectedDay == null) {
-      stringResource(R.string.snapshot_contribution_hint)
-    } else {
-      val dateStr = DAY_FORMATTER.format(selectedDay.date)
-      val updateStr = pluralStringResource(
-        R.plurals.snapshot_contribution_updates_count,
-        selectedDay.updateCount,
-        selectedDay.updateCount
-      )
-      if (selectedDay.isSnapshotDay) {
-        stringResource(R.string.snapshot_contribution_tile_detail_with_snapshot, dateStr, updateStr)
+      val selectedDay = selectedDate?.let { data.days[it] ?: DayContribution(date = it) }
+      val detailText = if (selectedDay == null) {
+        stringResource(R.string.snapshot_contribution_hint)
       } else {
-        stringResource(R.string.snapshot_contribution_tile_detail, dateStr, updateStr)
+        val dateStr = DAY_FORMATTER.format(selectedDay.date)
+        val updateStr = pluralStringResource(
+          R.plurals.snapshot_contribution_updates_count,
+          selectedDay.updateCount,
+          selectedDay.updateCount
+        )
+        if (selectedDay.isSnapshotDay) {
+          stringResource(R.string.snapshot_contribution_tile_detail_with_snapshot, dateStr, updateStr)
+        } else {
+          stringResource(R.string.snapshot_contribution_tile_detail, dateStr, updateStr)
+        }
       }
+      Text(
+        text = detailText,
+        style = MiuixTheme.textStyles.footnote1,
+        color = colors.onSurfaceVariantSummary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth()
+      )
     }
-    Text(
-      text = detailText,
-      style = MiuixTheme.textStyles.footnote1,
-      color = colors.onSurfaceVariantSummary,
-      textAlign = TextAlign.Center,
-      modifier = Modifier.fillMaxWidth()
-    )
   }
 }
 
@@ -393,34 +392,22 @@ private fun TimeNodeItemCard(
   onClick: () -> Unit
 ) {
   val colors = MiuixTheme.colorScheme
-  val shape = RoundedCornerShape(18.dp)
-  val cardColor = if (item.isSelected) {
-    colors.primary.copy(alpha = 0.08f)
-  } else {
-    colors.surfaceContainer
-  }
   Card(
     modifier = Modifier
       .fillMaxWidth()
-      .then(
-        if (item.isSelected) {
-          Modifier.border(1.5.dp, colors.primary, shape)
-        } else {
-          Modifier
-        }
-      )
       .semantics {
         contentDescription = item.description
         role = Role.Button
       },
-    cornerRadius = 18.dp,
-    colors = CardDefaults.defaultColors(color = cardColor),
+    cornerRadius = LcSize.cardRadius,
+    colors = CardDefaults.defaultColors(color = colors.surfaceContainer),
+    showIndication = true,
     onClick = onClick
   ) {
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 14.dp, vertical = 12.dp),
+        .padding(horizontal = LcSize.pageInset, vertical = LcSize.groupGap),
       verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
       Row(
@@ -457,7 +444,7 @@ private fun TimeNodeItemCard(
             item.appCount
           ),
           style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
-          color = if (item.isSelected) colors.primary else colors.onSurfaceVariantSummary
+          color = colors.onSurfaceVariantSummary
         )
       }
 
@@ -467,6 +454,7 @@ private fun TimeNodeItemCard(
         horizontalArrangement = Arrangement.SpaceBetween
       ) {
         Row(
+          modifier = Modifier.weight(1f),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -487,7 +475,7 @@ private fun TimeNodeItemCard(
                   null -> imageView.load(R.drawable.ic_icon_blueprint)
                 }
               },
-              modifier = Modifier.size(20.dp)
+              modifier = Modifier.size(24.dp)
             )
           }
           if (item.appCount > icons.size) {
@@ -503,7 +491,7 @@ private fun TimeNodeItemCard(
           Icon(
             painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
             contentDescription = stringResource(R.string.dialog_action_delete),
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(22.dp),
             tint = colors.error
           )
         } else if (item.isSelected) {

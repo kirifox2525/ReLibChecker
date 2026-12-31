@@ -48,6 +48,7 @@ class SnapshotComparisonViewModel(
 
   private val inputs = MutableStateFlow(SnapshotComparisonInputs())
   private val result = MutableStateFlow<ComparisonResult>(ComparisonResult.Idle)
+  internal val selections = inputs.asStateFlow()
   internal val comparison = result.asStateFlow()
   private var comparisonJob: Job? = null
   private var receivedIntent = false

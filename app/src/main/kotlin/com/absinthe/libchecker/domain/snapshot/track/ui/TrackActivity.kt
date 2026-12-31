@@ -1,183 +1,147 @@
 package com.absinthe.libchecker.domain.snapshot.track.ui
 
-import android.graphics.Color
 import android.os.Bundle
-import android.view.Gravity
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
-import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
-import androidx.appcompat.widget.SearchView
-import androidx.core.view.MenuProvider
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.SimpleItemAnimator
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.databinding.ActivityTrackBinding
-import com.absinthe.libchecker.domain.app.list.GetRandomAppIconUseCase
-import com.absinthe.libchecker.domain.snapshot.track.presentation.TrackListUiState
+import com.absinthe.libchecker.domain.snapshot.SnapshotPage
+import com.absinthe.libchecker.domain.snapshot.track.model.TrackedAppListItem
 import com.absinthe.libchecker.domain.snapshot.track.presentation.TrackViewModel
-import com.absinthe.libchecker.domain.snapshot.track.ui.adapter.TrackAdapter
-import com.absinthe.libchecker.domain.snapshot.track.ui.view.TrackItemView
 import com.absinthe.libchecker.ui.base.BaseActivity
-import com.absinthe.libchecker.ui.base.animateSearchAction
-import com.absinthe.libchecker.utils.extensions.applySystemBarsPadding
-import com.absinthe.libchecker.view.app.BlurCoordinatorLayout
-import com.absinthe.libchecker.view.app.DotLoadingView
-import com.absinthe.libchecker.view.app.EmptyListView
-import com.absinthe.libchecker.view.app.installAppbarBlur
-import kotlinx.coroutines.launch
-import me.zhanghai.android.fastscroll.FastScrollerBuilder
-import org.koin.android.ext.android.inject
+import com.absinthe.libchecker.ui.components.AppIcon
+import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
+import com.absinthe.libchecker.ui.home.HomeTopBarSearch
+import com.absinthe.libchecker.ui.theme.LcSize
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import org.koin.androidx.viewmodel.ext.android.viewModel
-import rikka.widget.borderview.BorderView
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.verticalScrollBar
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 
-class TrackActivity :
-  BaseActivity<ActivityTrackBinding>(),
-  SearchView.OnQueryTextListener,
-  MenuProvider {
-
+@OptIn(ExperimentalScrollBarApi::class)
+class TrackActivity : BaseActivity<ActivityTrackBinding>() {
   override fun inflateBinding(inflater: LayoutInflater) = ActivityTrackBinding.inflate(inflater)
 
   private val viewModel: TrackViewModel by viewModel()
-  private val getRandomAppIcon: GetRandomAppIconUseCase by inject()
-  private val adapter = TrackAdapter { packageName, checked -> viewModel.setPackageTracked(packageName, checked) }
-  private var menu: Menu? = null
-  private var isEmptyStateViewReady = false
-  private var blurContainer: BlurCoordinatorLayout? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    initView()
-    observeTrackList()
     viewModel.loadTrackList()
-  }
-
-  private fun initView() {
-    addMenuProvider(this, this, Lifecycle.State.CREATED)
-    setSupportActionBar(binding.toolbar)
-    blurContainer = binding.container.installAppbarBlur(android.R.id.list, appearanceSettings.isBlurDesign)
-    binding.appbar.setLiftOnScrollTargetView(binding.list)
-    (binding.appbar.parent as ViewGroup).bringChildToFront(binding.appbar)
-    supportActionBar?.setDisplayHomeAsUpEnabled(true)
-    binding.toolbar.title = getString(R.string.album_item_track_title)
-
-    binding.list.apply {
-      (itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
-      adapter = this@TrackActivity.adapter
-      applySystemBarsPadding(top = true, bottom = true)
-      layoutManager = LinearLayoutManager(this@TrackActivity)
-      borderVisibilityChangedListener =
-        BorderView.OnBorderVisibilityChangedListener { top: Boolean, _: Boolean, _: Boolean, _: Boolean ->
-          blurContainer?.setAppbarContentUnderlap(!top)
-          if (blurContainer?.blurEnabled != true) {
-            binding.appbar.isLifted = !top
+    binding.root.setLibCheckerContent(appearanceSettings) {
+      val state by viewModel.uiState.collectAsStateWithLifecycle()
+      var expanded by rememberSaveable { mutableStateOf(false) }
+      val list = rememberLazyListState()
+      val closeSearch = {
+        viewModel.setQuery("")
+        expanded = false
+      }
+      BackHandler(enabled = expanded, onBack = closeSearch)
+      val search = HomeTopBarSearch(
+        visible = state.isSearchVisible,
+        query = state.query,
+        expanded = expanded,
+        onQueryChange = viewModel::setQuery,
+        onExpandedChange = { if (it) expanded = true else closeSearch() }
+      )
+      LaunchedEffect(state.query) {
+        if (state.isSearchVisible) list.scrollToItem(0)
+      }
+      SnapshotPage(
+        title = stringResource(R.string.album_item_track_title),
+        config = HomeTopBarPageConfig(search = search),
+        scrolled = list.canScrollBackward,
+        onBack = { onBackPressedDispatcher.onBackPressed() }
+      ) { top ->
+        when {
+          state.isLoading -> Box(Modifier.fillMaxSize().testTag("track_loading"), Alignment.Center) {
+            CircularProgressIndicator()
           }
-        }
-      FastScrollerBuilder(this).useMd2Style().build()
-    }
-    adapter.apply {
-      setOnItemClickListener { _, view, _ ->
-        (view as TrackItemView).container.switch.toggle()
-      }
-      stateView = DotLoadingView(this@TrackActivity).apply {
-        loadingView.setAppIconHighlightProvider { getRandomAppIcon() }
-      }
-      isStateViewEnable = true
-    }
-  }
-
-  override fun onBlurDesignChanged(enabled: Boolean) {
-    blurContainer?.setBlurEnabled(enabled)
-  }
-
-  private fun observeTrackList() {
-    lifecycleScope.launch {
-      lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-        viewModel.uiState.collect(::renderTrackList)
-      }
-    }
-  }
-
-  private fun renderTrackList(state: TrackListUiState) {
-    if (state.loadFailed) {
-      adapter.stateView = EmptyListView(this).apply {
-        text.setText(R.string.package_list_load_failed)
-        isFocusable = true
-        setOnClickListener { viewModel.loadTrackList() }
-      }
-      return
-    }
-    menu?.findItem(R.id.search)?.isVisible = state.isSearchVisible
-    // Prevent BRVAH from inserting the new rows before removing its state view.
-    val shouldRestoreStateView =
-      adapter.data.isEmpty() && state.items.isNotEmpty() && adapter.isStateViewEnable
-    if (shouldRestoreStateView) {
-      adapter.isStateViewEnable = false
-    }
-    adapter.setDiffNewData(state.items.toMutableList()) {
-      if (!state.isLoading && !isEmptyStateViewReady) {
-        adapter.stateView =
-          EmptyListView(this@TrackActivity).apply {
-            layoutParams = FrameLayout.LayoutParams(
-              FrameLayout.LayoutParams.MATCH_PARENT,
-              FrameLayout.LayoutParams.MATCH_PARENT
-            ).also {
-              it.gravity = Gravity.CENTER
+          state.loadFailed -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+            TextButton(text = stringResource(R.string.package_list_load_failed), onClick = viewModel::loadTrackList)
+          }
+          state.items.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+            Text(stringResource(R.string.empty_list), modifier = Modifier.testTag("track_empty"))
+          }
+          else -> {
+            val groups = remember(state.items) { state.items.partition { it.switchState } }
+            val padding = PaddingValues(
+              start = LcSize.pageInset,
+              end = LcSize.pageInset,
+              top = top,
+              bottom = LcSize.pageInset
+            )
+            LazyColumn(
+              state = list,
+              modifier = Modifier.fillMaxSize().testTag("track_list")
+                .verticalScrollBar(list, trackPadding = PaddingValues(top = top)),
+              contentPadding = padding
+            ) {
+              trackGroup(R.string.track_enabled, groups.first, viewModel::setPackageTracked)
+              trackGroup(R.string.track_disabled, groups.second, viewModel::setPackageTracked)
             }
           }
-        isEmptyStateViewReady = true
-      }
-      if (shouldRestoreStateView) {
-        adapter.isStateViewEnable = true
+        }
       }
     }
   }
+}
 
-  override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-    menuInflater.inflate(R.menu.common_search_menu, menu)
-    this.menu = menu
-
-    val searchView = SearchView(this).apply {
-      setIconifiedByDefault(false)
-      setOnQueryTextListener(this@TrackActivity)
-      queryHint = getText(R.string.search_hint)
-      isQueryRefinementEnabled = true
-
-      findViewById<View>(androidx.appcompat.R.id.search_plate).apply {
-        setBackgroundColor(Color.TRANSPARENT)
-      }
-    }
-
-    menu.findItem(R.id.search)?.apply {
-      setShowAsAction(MenuItem.SHOW_AS_ACTION_COLLAPSE_ACTION_VIEW or MenuItem.SHOW_AS_ACTION_IF_ROOM)
-      actionView = searchView
-      animateSearchAction(binding.toolbar)
-
-      if (!viewModel.uiState.value.isSearchVisible) {
-        isVisible = false
-      }
-    }
+private fun LazyListScope.trackGroup(
+  title: Int,
+  apps: List<TrackedAppListItem>,
+  onChange: (String, Boolean) -> Unit
+) {
+  if (apps.isEmpty()) return
+  item(key = title) {
+    SmallTitle(
+      text = stringResource(title, apps.size),
+      insideMargin = PaddingValues(horizontal = LcSize.pageInset, vertical = 8.dp)
+    )
   }
-
-  override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-    if (menuItem.itemId == android.R.id.home) {
-      onBackPressedDispatcher.onBackPressed()
+  itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
+    val top = if (index == 0) LcSize.cardRadius else 0.dp
+    val bottom = if (index == apps.lastIndex) LcSize.cardRadius else 0.dp
+    Card(
+      modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, bottom, bottom)),
+      cornerRadius = 0.dp
+    ) {
+      SwitchPreference(
+        title = app.label,
+        summary = app.packageName,
+        checked = app.switchState,
+        onCheckedChange = { onChange(app.packageName, it) },
+        startAction = { AppIcon(app.packageInfo, modifier = Modifier.padding(end = LcSize.groupGap), size = 36.dp) },
+        modifier = Modifier.testTag("track_app_" + app.packageName)
+      )
     }
-    return true
-  }
-
-  override fun onQueryTextSubmit(query: String?): Boolean {
-    return false
-  }
-
-  override fun onQueryTextChange(newText: String): Boolean {
-    viewModel.setQuery(newText)
-    return false
   }
 }

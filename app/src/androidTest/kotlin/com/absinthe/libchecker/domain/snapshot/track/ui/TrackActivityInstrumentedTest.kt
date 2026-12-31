@@ -1,34 +1,42 @@
 package com.absinthe.libchecker.domain.snapshot.track.ui
 
-import android.content.Intent
-import android.os.SystemClock
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelStore
-import androidx.recyclerview.widget.RecyclerView
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.data.snapshot.GlobalSnapshotTrackChangeRepository
 import com.absinthe.libchecker.database.entity.TrackItem
+import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
+import com.absinthe.libchecker.domain.settings.repository.NavigationEffect
 import com.absinthe.libchecker.domain.snapshot.SnapshotRepository
 import com.absinthe.libchecker.domain.snapshot.track.presentation.TrackViewModel
 import com.absinthe.libchecker.domain.snapshot.track.presentation.TrackWorkflow
-import com.absinthe.libchecker.domain.snapshot.track.ui.adapter.TrackAdapter
-import com.absinthe.libchecker.view.app.DotLoadingView
-import com.absinthe.libchecker.view.app.EmptyListView
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
 
 @RunWith(AndroidJUnit4::class)
 class TrackActivityInstrumentedTest {
+  @get:Rule val compose = createEmptyComposeRule()
 
   @Test
   fun retainedSearchReflectsReplacementTrackedPackages() = runBlocking {
@@ -67,142 +75,65 @@ class TrackActivityInstrumentedTest {
 
   @Test
   fun stateHolderIsDisabledBeforeInitialListRowsAreInserted() {
-    val instrumentation = InstrumentationRegistry.getInstrumentation()
-    val intent = Intent(instrumentation.targetContext, TrackActivity::class.java).apply {
-      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    withLoadedList {
+      compose.onNodeWithTag("track_loading").assertDoesNotExist()
+      compose.onNodeWithTag("track_empty").assertDoesNotExist()
+      compose.onAllNodes(isToggleable())[0].assertIsDisplayed()
     }
-    val monitor = instrumentation.addMonitor(TrackActivity::class.java.name, null, false)
-    instrumentation.targetContext.startActivity(intent)
-    val activity = instrumentation.waitForMonitorWithTimeout(monitor, 2_000L) as TrackActivity
-
-    val commitObserved = AtomicBoolean(false)
-    val stateHolderEnabledAtInsert = AtomicBoolean(true)
-    var adapter: TrackAdapter? = null
-    var observer: RecyclerView.AdapterDataObserver? = null
-
-    try {
-      instrumentation.runOnMainSync {
-        val trackAdapter = activity.findViewById<RecyclerView>(android.R.id.list).adapter as TrackAdapter
-        adapter = trackAdapter
-        assertTrue("The initial adapter state is not loading", trackAdapter.stateView is DotLoadingView)
-        assertTrue("The initial state holder is not enabled", trackAdapter.isStateViewEnable)
-        val commitObserver = object : RecyclerView.AdapterDataObserver() {
-          override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
-            if (itemCount <= 0 || trackAdapter.data.isEmpty()) return
-            stateHolderEnabledAtInsert.set(trackAdapter.isStateViewEnable)
-            commitObserved.set(true)
-          }
-        }
-        observer = commitObserver
-        trackAdapter.registerAdapterDataObserver(commitObserver)
-      }
-
-      val deadline = SystemClock.uptimeMillis() + 10_000L
-      while (!commitObserved.get() && SystemClock.uptimeMillis() < deadline) {
-        SystemClock.sleep(16L)
-      }
-    } finally {
-      instrumentation.runOnMainSync {
-        val trackAdapter = adapter
-        val commitObserver = observer
-        if (trackAdapter != null && commitObserver != null) {
-          trackAdapter.unregisterAdapterDataObserver(commitObserver)
-        }
-        activity.finish()
-      }
-      instrumentation.removeMonitor(monitor)
-    }
-
-    assertTrue("The initial track list was never committed", commitObserved.get())
-    assertFalse("The loading holder was still enabled while list rows were inserted", stateHolderEnabledAtInsert.get())
   }
 
   @Test
   fun emptyHolderIsDisabledBeforeFilteredRowsAreRestored() {
-    val instrumentation = InstrumentationRegistry.getInstrumentation()
-    val intent = Intent(instrumentation.targetContext, TrackActivity::class.java).apply {
-      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    withLoadedList {
+      compose.onNodeWithTag("home_action_search").performClick()
+      val field = compose.onNode(hasSetTextAction())
+      field.performTextReplacement("__codex_no_track_item_should_match_8f31c__")
+      waitFor("track_empty")
+      compose.onNodeWithTag("track_list").assertDoesNotExist()
+      field.performTextReplacement("")
+      waitFor("track_list")
+      compose.onNodeWithTag("track_empty").assertDoesNotExist()
+      compose.onAllNodes(isToggleable())[0].assertIsDisplayed()
     }
-    val monitor = instrumentation.addMonitor(TrackActivity::class.java.name, null, false)
-    instrumentation.targetContext.startActivity(intent)
-    val activity = instrumentation.waitForMonitorWithTimeout(monitor, 2_000L) as TrackActivity
-
-    val rowsRestored = AtomicBoolean(false)
-    val stateHolderEnabledAtInsert = AtomicBoolean(true)
-    var adapter: TrackAdapter? = null
-    var observer: RecyclerView.AdapterDataObserver? = null
-
-    try {
-      assertTrue(
-        "The initial track list did not load",
-        waitUntil(instrumentation) {
-          val trackAdapter = activity.findViewById<RecyclerView>(android.R.id.list).adapter as TrackAdapter
-          adapter = trackAdapter
-          trackAdapter.data.isNotEmpty()
-        }
-      )
-
-      instrumentation.runOnMainSync {
-        activity.onQueryTextChange("__codex_no_track_item_should_match_8f31c__")
-      }
-      assertTrue(
-        "Filtering did not show the empty holder",
-        waitUntil(instrumentation) {
-          val trackAdapter = checkNotNull(adapter)
-          trackAdapter.data.isEmpty() &&
-            trackAdapter.stateView is EmptyListView &&
-            trackAdapter.isStateViewEnable
-        }
-      )
-
-      instrumentation.runOnMainSync {
-        val trackAdapter = checkNotNull(adapter)
-        val restoreObserver = object : RecyclerView.AdapterDataObserver() {
-          override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
-            if (itemCount <= 0 || trackAdapter.data.isEmpty()) return
-            stateHolderEnabledAtInsert.set(trackAdapter.isStateViewEnable)
-            rowsRestored.set(true)
-          }
-        }
-        observer = restoreObserver
-        trackAdapter.registerAdapterDataObserver(restoreObserver)
-        activity.onQueryTextChange("")
-      }
-
-      val deadline = SystemClock.uptimeMillis() + 10_000L
-      while (!rowsRestored.get() && SystemClock.uptimeMillis() < deadline) {
-        SystemClock.sleep(16L)
-      }
-    } finally {
-      instrumentation.runOnMainSync {
-        val trackAdapter = adapter
-        val restoreObserver = observer
-        if (trackAdapter != null && restoreObserver != null) {
-          trackAdapter.unregisterAdapterDataObserver(restoreObserver)
-        }
-        activity.finish()
-      }
-      instrumentation.removeMonitor(monitor)
-    }
-
-    assertTrue("The filtered track rows were never restored", rowsRestored.get())
-    assertFalse("The empty holder was still enabled while list rows were inserted", stateHolderEnabledAtInsert.get())
   }
 
-  private fun waitUntil(
-    instrumentation: android.app.Instrumentation,
-    condition: () -> Boolean
-  ): Boolean {
-    val conditionMet = AtomicBoolean(false)
-    val deadline = SystemClock.uptimeMillis() + 10_000L
-    while (!conditionMet.get() && SystemClock.uptimeMillis() < deadline) {
-      instrumentation.runOnMainSync {
-        conditionMet.set(condition())
+  @Test
+  fun titleStaysFixedAfterScrollingRelayoutAndBlurChanges() {
+    val settings = GlobalContext.get().get<AppearanceSettingsRepository>()
+    val original = settings.navigationEffect
+    try {
+      withLoadedList { scenario ->
+        val list = compose.onNodeWithTag("track_list")
+        val title = compose.onNodeWithTag("home_title_bar")
+        // The glass container includes the status bar inset. Measure the visible action in both modes.
+        val search = compose.onNodeWithTag("home_action_search")
+        fun actionCenter() = search.getUnclippedBoundsInRoot().let { (it.top + it.bottom) / 2 }
+        val center = actionCenter()
+        for (effect in listOf(NavigationEffect.OFF, NavigationEffect.BLUR, NavigationEffect.OFF)) {
+          compose.runOnIdle { settings.navigationEffect = effect }
+          list.performScrollToIndex(8)
+          scenario.onActivity { it.window.decorView.requestLayout() }
+          title.assertIsDisplayed()
+          assertEquals(center, actionCenter())
+          val scroll = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+          compose.runOnIdle { assertTrue(scroll.value() > 0f) }
+          list.performScrollToIndex(0)
+          title.assertIsDisplayed()
+        }
       }
-      if (!conditionMet.get()) {
-        SystemClock.sleep(16L)
-      }
+    } finally {
+      compose.runOnIdle { settings.navigationEffect = original }
     }
-    return conditionMet.get()
+  }
+
+  private fun waitFor(tag: String) {
+    compose.waitUntil(20_000) { compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
+  }
+
+  private fun withLoadedList(test: (ActivityScenario<TrackActivity>) -> Unit) {
+    ActivityScenario.launch(TrackActivity::class.java).use {
+      waitFor("track_list")
+      test(it)
+    }
   }
 }

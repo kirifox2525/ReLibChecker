@@ -56,12 +56,6 @@ internal data class ComparisonDashboardState(
   }
 }
 
-internal sealed interface ComparisonDashboardAction {
-  data class SelectSide(
-    val side: SnapshotComparisonSide
-  ) : ComparisonDashboardAction
-}
-
 internal fun buildComparisonDashboardDescription(
   labels: ComparisonDashboardLabels,
   timestampText: String,

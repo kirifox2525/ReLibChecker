@@ -1,97 +1,104 @@
 package com.absinthe.libchecker.domain.snapshot.comparison.ui
 
 import android.content.Intent
-import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.Bundle
-import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
-import android.view.ViewGroup
-import android.widget.FrameLayout
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
-import androidx.core.view.MenuProvider
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.absinthe.libchecker.R
-import com.absinthe.libchecker.database.entity.SnapshotItem
 import com.absinthe.libchecker.databinding.ActivityComparisonBinding
-import com.absinthe.libchecker.domain.app.list.GetRandomAppIconUseCase
-import com.absinthe.libchecker.domain.snapshot.comparison.model.ComparisonDashboardAction
+import com.absinthe.libchecker.domain.snapshot.SnapshotPage
 import com.absinthe.libchecker.domain.snapshot.comparison.model.ComparisonDashboardLabels
+import com.absinthe.libchecker.domain.snapshot.comparison.model.ComparisonDashboardSideState
 import com.absinthe.libchecker.domain.snapshot.comparison.model.ComparisonDashboardState
-import com.absinthe.libchecker.domain.snapshot.comparison.model.SnapshotComparisonPlan
 import com.absinthe.libchecker.domain.snapshot.comparison.model.SnapshotComparisonSide
 import com.absinthe.libchecker.domain.snapshot.comparison.presentation.ComparisonShareIntentParser
 import com.absinthe.libchecker.domain.snapshot.comparison.presentation.SnapshotComparisonViewModel
 import com.absinthe.libchecker.domain.snapshot.comparison.presentation.SnapshotComparisonViewModel.ComparisonResult
-import com.absinthe.libchecker.domain.snapshot.comparison.ui.view.ComparisonDashboardView
 import com.absinthe.libchecker.domain.snapshot.detail.ui.launchSnapshotDetail
-import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotEmptyView
 import com.absinthe.libchecker.domain.snapshot.display.BuildSnapshotItemDisplayDataUseCase
-import com.absinthe.libchecker.domain.snapshot.list.model.SnapshotListRenderState
-import com.absinthe.libchecker.domain.snapshot.list.ui.VF_LIST
-import com.absinthe.libchecker.domain.snapshot.list.ui.adapter.SnapshotAdapter
+import com.absinthe.libchecker.domain.snapshot.display.SnapshotItemCardPresentation
+import com.absinthe.libchecker.domain.snapshot.list.ui.SnapshotListRow
 import com.absinthe.libchecker.domain.snapshot.list.usecase.GetSnapshotPackageIconSourcesUseCase
+import com.absinthe.libchecker.domain.snapshot.model.SnapshotPackageIconSource
 import com.absinthe.libchecker.domain.snapshot.timenode.ui.TimeNodeBottomSheetDialogFragment
-import com.absinthe.libchecker.ui.adapter.addSpacingDecoration
 import com.absinthe.libchecker.ui.base.BaseActivity
-import com.absinthe.libchecker.ui.base.BaseAlertDialogBuilder
-import com.absinthe.libchecker.ui.base.LandscapeListLayoutManager
-import com.absinthe.libchecker.utils.UiUtils
-import com.absinthe.libchecker.utils.extensions.applySystemBarsPadding
-import com.absinthe.libchecker.utils.extensions.dp
+import com.absinthe.libchecker.ui.home.HomeTopBarAction
+import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
+import com.absinthe.libchecker.ui.theme.LcSize
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.extensions.getColorByAttr
 import com.absinthe.libchecker.utils.extensions.launchDocument
 import com.absinthe.libchecker.utils.showToast
-import com.absinthe.libchecker.view.app.BlurCoordinatorLayout
-import com.absinthe.libchecker.view.app.installAppbarBlur
-import com.absinthe.libraries.utils.utils.AntiShakeUtils
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
-import rikka.widget.borderview.BorderView
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.verticalScrollBar
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ConvertFile
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-const val VF_LOADING = 0
-const val VF_LIST = 1
-
-class ComparisonActivity :
-  BaseActivity<ActivityComparisonBinding>(),
-  MenuProvider {
-
+@OptIn(ExperimentalScrollBarApi::class)
+class ComparisonActivity : BaseActivity<ActivityComparisonBinding>() {
   override fun inflateBinding(inflater: LayoutInflater) = ActivityComparisonBinding.inflate(inflater)
 
   private val viewModel: SnapshotComparisonViewModel by viewModel()
-  private val getRandomAppIcon: GetRandomAppIconUseCase by inject()
   private val buildSnapshotItemDisplayData: BuildSnapshotItemDisplayDataUseCase by inject()
   private val getSnapshotPackageIconSources: GetSnapshotPackageIconSourcesUseCase by inject()
-  private val adapter by lazy(LazyThreadSafetyMode.NONE) {
-    SnapshotAdapter(buildSnapshotItemDisplayData)
-  }
-  private var blurContainer: BlurCoordinatorLayout? = null
   private var archiveChoosingSide = SnapshotComparisonSide.LEFT
 
   private lateinit var chooseApkResultLauncher: ActivityResultLauncher<Array<String>>
 
-  private val dashboardView by lazy {
-    ComparisonDashboardView(
-      ContextThemeWrapper(this, R.style.AlbumMaterialCard)
-    )
-  }
   private val dashboardLabels by lazy(LazyThreadSafetyMode.NONE) {
     ComparisonDashboardLabels(
       timestampTitle = getString(R.string.snapshot_current_timestamp),
@@ -112,31 +119,6 @@ class ComparisonActivity :
   override fun onSaveInstanceState(outState: Bundle) {
     outState.putBoolean(TimeNodeBottomSheetDialogFragment.LEFT, archiveChoosingSide == SnapshotComparisonSide.LEFT)
     super.onSaveInstanceState(outState)
-  }
-
-  override fun onBlurDesignChanged(enabled: Boolean) {
-    blurContainer?.setBlurEnabled(enabled)
-  }
-
-  override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-    menuInflater.inflate(R.menu.comparison_menu, menu)
-  }
-
-  override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-    if (menuItem.itemId == R.id.compare) {
-      if (binding.vfContainer.displayedChild == VF_LOADING) {
-        return false
-      }
-      compareSelectedItems()
-    }
-    return true
-  }
-
-  override fun onOptionsItemSelected(item: MenuItem): Boolean {
-    if (item.itemId == android.R.id.home) {
-      onBackPressedDispatcher.onBackPressed()
-    }
-    return super.onOptionsItemSelected(item)
   }
 
   private fun registerCallbacks() {
@@ -162,77 +144,170 @@ class ComparisonActivity :
   }
 
   private fun initView() {
-    addMenuProvider(this, this, Lifecycle.State.CREATED)
-    setSupportActionBar(binding.toolbar)
-    blurContainer = binding.container.installAppbarBlur(R.id.vf_container, appearanceSettings.isBlurDesign)
-    binding.appbar.setLiftOnScrollTargetView(binding.recyclerview)
-    binding.appbar.bringToFront()
-    supportActionBar?.setDisplayHomeAsUpEnabled(true)
-    binding.toolbar.title = getString(R.string.album_item_comparison_title)
-
-    dashboardView.apply {
-      layoutParams = ViewGroup.MarginLayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
+    binding.root.setLibCheckerContent(appearanceSettings) {
+      val dashboard by remember { viewModel.dashboard(dashboardLabels) }.collectAsStateWithLifecycle(null)
+      val inputs by viewModel.selections.collectAsStateWithLifecycle()
+      val result by viewModel.comparison.collectAsStateWithLifecycle()
+      val grid = rememberLazyGridState()
+      val action = HomeTopBarAction(
+        id = R.id.compare,
+        symbol = MiuixIcons.Symbol.ConvertFile,
+        contentDescriptionRes = R.string.comparison_start,
+        testTag = "comparison_start",
+        enabled = inputs.canCompare && result != ComparisonResult.Loading,
+        onClick = ::compareSelectedItems
       )
-    }
-
-    binding.apply {
-      recyclerview.apply {
-        adapter = this@ComparisonActivity.adapter
-        applySystemBarsPadding(top = true, bottom = true)
-        layoutManager = getSuitableLayoutManager()
-        borderVisibilityChangedListener =
-          BorderView.OnBorderVisibilityChangedListener { top: Boolean, _: Boolean, _: Boolean, _: Boolean ->
-            updateAppbarUnderlap(!top)
+      SnapshotPage(
+        title = stringResource(R.string.album_item_comparison_title),
+        config = HomeTopBarPageConfig(actions = listOf(action)),
+        scrolled = grid.canScrollBackward,
+        onBack = { onBackPressedDispatcher.onBackPressed() },
+        overlay = { backdrop ->
+          val pair = (result as? ComparisonResult.PairReady)?.takeIf { it.plan.requiresDifferentPackageConfirmation }
+          val dismiss = { if (pair != null) viewModel.dismiss(pair) }
+          GlassDialog(
+            show = pair != null,
+            title = stringResource(R.string.dialog_title_compare_diff_apk),
+            summary = stringResource(R.string.dialog_message_compare_diff_apk),
+            backdrop = backdrop,
+            onDismissRequest = dismiss
+          ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LcSize.groupGap)) {
+              GlassDialogButton(onClick = dismiss, role = GlassDialogButtonRole.Normal, modifier = Modifier.weight(1f)) {
+                Text(stringResource(android.R.string.cancel))
+              }
+              GlassDialogButton(
+                onClick = { if (pair != null) viewModel.confirm(pair) },
+                role = GlassDialogButtonRole.Primary,
+                modifier = Modifier.weight(1f)
+              ) { Text(stringResource(android.R.string.ok)) }
+            }
           }
-
-        if (itemDecorationCount == 0) {
-          addSpacingDecoration(
-            resources.getDimension(R.dimen.normal_padding).toInt() / 2,
-            RecyclerView.HORIZONTAL
-          )
         }
-      }
-      vfContainer.apply {
-        setInAnimation(this@ComparisonActivity, R.anim.anim_fade_in)
-        setOutAnimation(this@ComparisonActivity, R.anim.anim_fade_out)
-        displayedChild = VF_LIST
-      }
-      loading.loadingView.setAppIconHighlightProvider { getRandomAppIcon() }
-    }
-
-    adapter.apply {
-      val emptyView = SnapshotEmptyView(this@ComparisonActivity).apply {
-        layoutParams = FrameLayout.LayoutParams(
-          FrameLayout.LayoutParams.MATCH_PARENT,
-          FrameLayout.LayoutParams.WRAP_CONTENT
-        )
-      }
-      stateView = emptyView
-      isUseStateViewSize = true
-      isStateViewEnable = true
-      setHeaderView(dashboardView)
-      setOnItemClickListener { _, view, position ->
-        if (AntiShakeUtils.isInvalidClick(view)) {
-          return@setOnItemClickListener
-        }
-
-        val item = getItem(position)
-        lifecycleScope.launch {
-          launchSnapshotDetail(this@ComparisonActivity, item)
-        }
-      }
-    }
-
-    lifecycleScope.launch {
-      repeatOnLifecycle(Lifecycle.State.STARTED) {
-        viewModel.dashboard(dashboardLabels).collect(::renderDashboardState)
+      ) { top ->
+        ComparisonList(top, grid, dashboard, result, inputs.canCompare)
       }
     }
     lifecycleScope.launch {
       repeatOnLifecycle(Lifecycle.State.RESUMED) {
         viewModel.comparison.collectLatest(::renderComparison)
+      }
+    }
+  }
+
+  @Composable
+  private fun ComparisonList(
+    top: Dp,
+    grid: LazyGridState,
+    dashboard: ComparisonDashboardState?,
+    result: ComparisonResult,
+    canCompare: Boolean
+  ) {
+    val rows = (result as? ComparisonResult.Rows)?.items.orEmpty()
+    val icons by produceState<Map<String, SnapshotPackageIconSource>>(emptyMap(), rows) {
+      value = if (rows.isEmpty()) emptyMap() else getSnapshotPackageIconSources(rows.map { it.packageName })
+    }
+    LaunchedEffect(result) { grid.scrollToItem(0) }
+    LazyVerticalGrid(
+      columns = GridCells.Adaptive(360.dp),
+      state = grid,
+      modifier = Modifier.fillMaxSize().verticalScrollBar(grid, trackPadding = PaddingValues(top = top)),
+      contentPadding = PaddingValues(LcSize.pageInset, top + 8.dp, LcSize.pageInset, LcSize.pageInset),
+      horizontalArrangement = Arrangement.spacedBy(LcSize.groupGap),
+      verticalArrangement = Arrangement.spacedBy(LcSize.groupGap)
+    ) {
+      if (dashboard != null) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+          BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth >= 540.dp) {
+              Row(horizontalArrangement = Arrangement.spacedBy(LcSize.groupGap)) {
+                SourceCard(SnapshotComparisonSide.LEFT, dashboard.left, Modifier.weight(1f))
+                SourceCard(SnapshotComparisonSide.RIGHT, dashboard.right, Modifier.weight(1f))
+              }
+            } else {
+              Column(verticalArrangement = Arrangement.spacedBy(LcSize.groupGap)) {
+                SourceCard(SnapshotComparisonSide.LEFT, dashboard.left, Modifier.fillMaxWidth())
+                SourceCard(SnapshotComparisonSide.RIGHT, dashboard.right, Modifier.fillMaxWidth())
+              }
+            }
+          }
+        }
+      }
+      if (rows.isEmpty()) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+          Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), Alignment.Center) {
+            if (result == ComparisonResult.Loading || dashboard == null) {
+              CircularProgressIndicator()
+            } else if (canCompare && result !is ComparisonResult.Rows) {
+              TextButton(
+                text = stringResource(R.string.comparison_start),
+                onClick = ::compareSelectedItems,
+                colors = ButtonDefaults.textButtonColorsPrimary()
+              )
+            } else {
+              Text(
+                stringResource(if (result is ComparisonResult.Rows) R.string.snapshot_empty_list_title else R.string.comparison_hint),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = MiuixTheme.textStyles.body2
+              )
+            }
+          }
+        }
+      }
+      items(rows.size) { index ->
+        val item = rows[index]
+        val icon = icons[item.packageName]
+        val data = remember(item, icon) {
+          buildSnapshotItemDisplayData(
+            BuildSnapshotItemDisplayDataUseCase.Request(
+              item = item,
+              cardPresentation = SnapshotItemCardPresentation.Normal,
+              iconSource = icon,
+              showUpdateTime = false,
+              isApexPackage = false,
+              animateStateIndicator = false,
+              tintChangedAbiBadge = false,
+              highlightDiffColor = null,
+              emphasizeDiffs = false,
+              highlightText = ""
+            )
+          )
+        }
+        Card(
+          modifier = Modifier.fillMaxWidth().semantics { contentDescription = data.contentDescription },
+          cornerRadius = LcSize.cardRadius,
+          showIndication = true,
+          onClick = {
+            lifecycleScope.launch { launchSnapshotDetail(this@ComparisonActivity, item) }
+          }
+        ) { SnapshotListRow(data) }
+      }
+    }
+  }
+
+  @Composable
+  private fun SourceCard(side: SnapshotComparisonSide, state: ComparisonDashboardSideState, modifier: Modifier) {
+    val label = stringResource(if (side == SnapshotComparisonSide.LEFT) R.string.comparison_first else R.string.comparison_second)
+    Card(
+      modifier = modifier.testTag("comparison_" + side.name),
+      cornerRadius = LcSize.cardRadius,
+      showIndication = true,
+      onClick = { showTimeNodePicker(side) }
+    ) {
+      Column(Modifier.fillMaxWidth().padding(LcSize.pageInset), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          Text(label, modifier = Modifier.weight(1f), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+          if (state.dashboardCountTimestamp != null) {
+            val count = state.appsCountText.toIntOrNull() ?: 0
+            Text(
+              pluralStringResource(R.plurals.snapshot_time_node_apps_count, count, count),
+              style = MiuixTheme.textStyles.footnote1,
+              color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
+          }
+          Icon(rememberSymbolPainter(MiuixIcons.Symbol.ExpandList), null, modifier = Modifier.size(20.dp))
+        }
+        Text(state.timestampText, style = MiuixTheme.textStyles.main, color = MiuixTheme.colorScheme.primary)
       }
     }
   }
@@ -265,32 +340,13 @@ class ComparisonActivity :
     }
   }
 
-  private fun renderDashboardState(state: ComparisonDashboardState) {
-    dashboardView.bind(state) { action ->
-      when (action) {
-        is ComparisonDashboardAction.SelectSide -> showTimeNodePicker(action.side)
-      }
-    }
-  }
-
   private fun compareSelectedItems() {
     viewModel.compare(resources.getDimensionPixelSize(R.dimen.lib_detail_icon_size))
   }
 
   private suspend fun renderComparison(result: ComparisonResult) {
-    if (result !is ComparisonResult.Rows) flip(if (result == ComparisonResult.Loading) VF_LOADING else VF_LIST)
     when (result) {
-      ComparisonResult.Loading -> adapter.setList(emptyList())
-
-      ComparisonResult.Idle -> adapter.setList(emptyList())
-
-      is ComparisonResult.Rows -> {
-        val icons = getSnapshotPackageIconSources(result.items.map { it.packageName })
-        adapter.bind(SnapshotListRenderState(packageIconSources = icons))
-        adapter.setList(result.items)
-        flip(VF_LIST)
-      }
-
+      ComparisonResult.Loading, ComparisonResult.Idle, is ComparisonResult.Rows -> Unit
       is ComparisonResult.Failed -> {
         showToast(if (result.insufficientSpace) R.string.toast_not_enough_storage_space else R.string.album_item_comparison_invalid_compare)
         viewModel.dismiss(result)
@@ -298,20 +354,7 @@ class ComparisonActivity :
 
       is ComparisonResult.PairReady -> {
         val plan = result.plan
-        if (plan.requiresDifferentPackageConfirmation) {
-          val dialog = BaseAlertDialogBuilder(this)
-            .setTitle(R.string.dialog_title_compare_diff_apk)
-            .setMessage(R.string.dialog_message_compare_diff_apk)
-            .setPositiveButton(android.R.string.ok) { _, _ -> viewModel.confirm(result) }
-            .setNegativeButton(android.R.string.cancel) { _, _ -> viewModel.dismiss(result) }
-            .setOnCancelListener { viewModel.dismiss(result) }
-            .show()
-          try {
-            awaitCancellation()
-          } finally {
-            dialog.dismiss()
-          }
-        }
+        if (plan.requiresDifferentPackageConfirmation) return
         launchSnapshotDetail(
           this,
           viewModel.buildSnapshotPairDiff(plan.left.snapshotItem, plan.right.snapshotItem),
@@ -320,29 +363,6 @@ class ComparisonActivity :
         viewModel.dismiss(result)
       }
     }
-  }
-
-  private fun getSuitableLayoutManager(): RecyclerView.LayoutManager {
-    return when (resources.configuration.orientation) {
-      Configuration.ORIENTATION_PORTRAIT -> LinearLayoutManager(this)
-      Configuration.ORIENTATION_LANDSCAPE -> LandscapeListLayoutManager()
-      else -> throw IllegalStateException("Wrong orientation at AppListFragment.")
-    }
-  }
-
-  private fun flip(child: Int) {
-    if (binding.vfContainer.displayedChild == child) {
-      return
-    }
-
-    binding.vfContainer.displayedChild = child
-    updateAppbarUnderlap(binding.recyclerview.canScrollVertically(-1))
-  }
-
-  private fun updateAppbarUnderlap(scrolled: Boolean) {
-    val underlaps = binding.vfContainer.displayedChild == VF_LIST && scrolled
-    blurContainer?.setAppbarContentUnderlap(underlaps)
-    if (blurContainer?.blurEnabled != true) binding.appbar.isLifted = underlaps
   }
 
   private fun getIconsCombo(leftIconOrigin: Bitmap, rightIconOrigin: Bitmap): Bitmap {
@@ -362,8 +382,8 @@ class ComparisonActivity :
           iconSize / 2f,
           iconSize.toFloat(),
           Paint().apply {
-            color = getColorByAttr(com.google.android.material.R.attr.colorOnSurface)
-            strokeWidth = 2.dp.toFloat()
+            color = getColorByAttr(android.R.attr.textColorPrimary)
+            strokeWidth = 2f * resources.displayMetrics.density
           }
         )
       }
