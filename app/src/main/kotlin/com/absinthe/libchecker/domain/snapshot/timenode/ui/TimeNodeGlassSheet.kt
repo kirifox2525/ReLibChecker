@@ -6,13 +6,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -57,6 +57,7 @@ import com.absinthe.libchecker.domain.snapshot.timenode.model.SnapshotTimeNodeIt
 import com.absinthe.libchecker.domain.snapshot.timenode.model.SnapshotUpdatedAppItem
 import com.absinthe.libchecker.domain.snapshot.timenode.model.TimeNodeBottomSheetState
 import com.absinthe.libchecker.domain.snapshot.timenode.model.TimeNodeHeaderState
+import com.absinthe.libchecker.domain.snapshot.timenode.usecase.ComputeSnapshotContributionsUseCase
 import com.absinthe.libchecker.ui.base.LocalThemedListBackdrop
 import com.absinthe.libchecker.ui.base.LocalThemedListPopupTracker
 import com.absinthe.libchecker.ui.theme.LcSize
@@ -234,9 +235,8 @@ private fun SnapshotContributionWallSection(
   onSelectDay: (DayContribution) -> Unit
 ) {
   val colors = MiuixTheme.colorScheme
-  val totalDays = (ChronoUnit.DAYS.between(data.startDate, data.endDate).toInt() + 1).coerceAtLeast(1)
   val weeks = remember(data.startDate, data.endDate) {
-    val startOfFirstWeek = data.startDate.minusDays((data.startDate.dayOfWeek.value % 7).toLong())
+    val startOfFirstWeek = data.startDate.minusDays((data.startDate.dayOfWeek.value - 1).toLong())
     val totalSlots = ChronoUnit.DAYS.between(startOfFirstWeek, data.endDate).toInt() + 1
     val weekCount = (totalSlots + 6) / 7
     List(weekCount) { weekIndex ->
@@ -262,7 +262,10 @@ private fun SnapshotContributionWallSection(
       verticalAlignment = Alignment.CenterVertically
     ) {
       Text(
-        text = stringResource(R.string.snapshot_contribution_recent_days, totalDays),
+        text = stringResource(
+          R.string.snapshot_contribution_recent_days,
+          ComputeSnapshotContributionsUseCase.RECENT_DAYS_COUNT
+        ),
         style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
         color = colors.onSurfaceVariantSummary
       )
@@ -282,66 +285,69 @@ private fun SnapshotContributionWallSection(
       cornerRadius = 18.dp,
       colors = CardDefaults.defaultColors(color = colors.surfaceContainer)
     ) {
-      Row(
+      BoxWithConstraints(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+          .padding(10.dp)
       ) {
-        weeks.forEach { week ->
-          Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-          ) {
-            week.forEach { date ->
-              val day = date?.let { data.days[it] }
-              val isSelected = date != null && date == selectedDate
-              val baseColor = when {
-                date == null -> Color.Transparent
+        val gap = 3.dp
+        val cols = weeks.size.coerceAtLeast(1)
+        val cellSize = ((maxWidth - gap * (cols - 1)) / cols).coerceAtLeast(4.dp)
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)
+        ) {
+          weeks.forEach { week ->
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+              week.forEach { date ->
+                val day = date?.let { data.days[it] }
+                val isSelected = date != null && date == selectedDate
+                val baseColor = when {
+                  date == null -> colors.onSurface.copy(alpha = 0.05f)
 
-                day != null && (day.updateCount > 0 || day.isSnapshotDay) -> {
-                  val paletteColor = day.snapshotColor?.let(::Color) ?: colors.primary
-                  val fraction = if (day.isSnapshotDay) {
-                    1f
-                  } else {
-                    (0.32f + 0.68f * (day.updateCount.toFloat() / maxUpdates)).coerceIn(0.32f, 1f)
+                  day != null && (day.updateCount > 0 || day.isSnapshotDay) -> {
+                    val paletteColor = day.snapshotColor?.let(::Color) ?: colors.primary
+                    val fraction = if (day.isSnapshotDay) {
+                      1f
+                    } else {
+                      (0.32f + 0.68f * (day.updateCount.toFloat() / maxUpdates)).coerceIn(0.32f, 1f)
+                    }
+                    paletteColor.copy(alpha = fraction)
                   }
-                  paletteColor.copy(alpha = fraction)
-                }
 
-                else -> colors.surfaceVariant
-              }
-              val cellShape = RoundedCornerShape(4.dp)
-              Box(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .aspectRatio(1f)
-                  .clip(cellShape)
-                  .background(baseColor)
-                  .then(
-                    if (isSelected) {
-                      Modifier.border(1.5.dp, colors.primary, cellShape)
-                    } else {
-                      Modifier
-                    }
-                  )
-                  .then(
-                    if (date != null) {
-                      val targetDay = day ?: DayContribution(date = date)
-                      Modifier.clickable { onSelectDay(targetDay) }
-                    } else {
-                      Modifier
-                    }
-                  ),
-                contentAlignment = Alignment.Center
-              ) {
-                if (day?.isSnapshotDay == true) {
-                  Box(
-                    modifier = Modifier
-                      .size(4.dp)
-                      .clip(CircleShape)
-                      .background(Color.White)
-                  )
+                  else -> colors.onSurface.copy(alpha = 0.09f)
+                }
+                val cellShape = RoundedCornerShape(4.dp)
+                Box(
+                  modifier = Modifier
+                    .size(cellSize)
+                    .clip(cellShape)
+                    .background(baseColor)
+                    .then(
+                      if (isSelected) {
+                        Modifier.border(1.5.dp, colors.primary, cellShape)
+                      } else {
+                        Modifier
+                      }
+                    )
+                    .then(
+                      if (date != null) {
+                        val targetDay = day ?: DayContribution(date = date)
+                        Modifier.clickable { onSelectDay(targetDay) }
+                      } else {
+                        Modifier
+                      }
+                    ),
+                  contentAlignment = Alignment.Center
+                ) {
+                  if (day?.isSnapshotDay == true) {
+                    Box(
+                      modifier = Modifier
+                        .size(4.dp)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                    )
+                  }
                 }
               }
             }
