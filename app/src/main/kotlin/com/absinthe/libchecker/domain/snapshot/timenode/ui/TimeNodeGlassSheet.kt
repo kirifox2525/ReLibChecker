@@ -40,6 +40,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +72,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassDialog
@@ -527,6 +530,7 @@ private fun AutoRemoveThresholdGlassDialog(
     mutableFloatStateOf((initialThreshold.takeIf { it in 2..10 } ?: 5).toFloat())
   }
   val count = sliderValue.roundToInt().coerceIn(2, 10)
+  val keyPoints = remember { (2..10).map(Int::toFloat) }
 
   GlassDialog(
     show = visible,
@@ -535,36 +539,75 @@ private fun AutoRemoveThresholdGlassDialog(
     onDismissRequest = onDismiss
   ) {
     val colors = MiuixTheme.colorScheme
+    val countText = count.toString()
+    val rawLabel = stringResource(
+      R.string.album_item_management_snapshot_auto_remove_specific_title,
+      count
+    )
+    val styledLabel = buildAnnotatedString {
+      append(rawLabel)
+      val index = rawLabel.indexOf(countText)
+      if (index >= 0) {
+        addStyle(
+          SpanStyle(fontWeight = FontWeight.Bold, color = colors.onSurface),
+          index,
+          index + countText.length
+        )
+      }
+    }
     Column(
-      modifier = Modifier.fillMaxWidth(),
-      verticalArrangement = Arrangement.spacedBy(12.dp)
+      modifier = Modifier.fillMaxWidth()
     ) {
       Text(
         text = stringResource(
           R.string.album_item_management_snapshot_auto_remove_desc,
           stringResource(android.R.string.ok)
         ),
-        style = MiuixTheme.textStyles.body2,
-        color = colors.onSurfaceVariantSummary
-      )
-      Text(
-        text = stringResource(
-          R.string.album_item_management_snapshot_auto_remove_specific_title,
-          count
-        ),
-        style = MiuixTheme.textStyles.main.copy(fontWeight = FontWeight.Medium),
-        color = colors.primary,
-        textAlign = TextAlign.Center,
+        style = MiuixTheme.textStyles.body1,
+        color = colors.onSurfaceSecondary,
+        textAlign = TextAlign.Start,
         modifier = Modifier.fillMaxWidth()
       )
+      Spacer(Modifier.height(14.dp))
+      Text(
+        text = styledLabel,
+        style = MiuixTheme.textStyles.body2,
+        color = colors.onSurfaceVariantSummary,
+        textAlign = TextAlign.Start,
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 4.dp)
+      )
+      Spacer(Modifier.height(10.dp))
       Slider(
         value = sliderValue,
         onValueChange = { sliderValue = it },
         valueRange = 2f..10f,
         steps = 7,
+        showKeyPoints = true,
+        keyPoints = keyPoints,
+        hapticEffect = SliderDefaults.SliderHapticEffect.Step,
         modifier = Modifier.fillMaxWidth()
       )
-      Spacer(Modifier.height(4.dp))
+      Spacer(Modifier.height(6.dp))
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+      ) {
+        Text(
+          text = "2",
+          style = MiuixTheme.textStyles.footnote1,
+          color = colors.onSurfaceVariantSummary
+        )
+        Text(
+          text = "10",
+          style = MiuixTheme.textStyles.footnote1,
+          color = colors.onSurfaceVariantSummary
+        )
+      }
+      Spacer(Modifier.height(20.dp))
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -607,47 +650,37 @@ private fun DeleteTimeNodeGlassDialog(
   GlassDialog(
     show = target != null,
     title = stringResource(R.string.dialog_title_confirm_to_delete),
+    summary = stringResource(R.string.dialog_message_confirm_to_delete, timestampText),
     backdrop = LocalThemedListBackdrop.current,
     onDismissRequest = onDismiss
   ) {
-    val colors = MiuixTheme.colorScheme
-    Column(
+    Row(
       modifier = Modifier.fillMaxWidth(),
-      verticalArrangement = Arrangement.spacedBy(16.dp)
+      horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-      Text(
-        text = stringResource(R.string.dialog_message_confirm_to_delete, timestampText),
-        style = MiuixTheme.textStyles.body1,
-        color = colors.onSurface
-      )
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+      GlassDialogButton(
+        onClick = onDismiss,
+        role = GlassDialogButtonRole.Normal,
+        modifier = Modifier.weight(1f)
       ) {
-        GlassDialogButton(
-          onClick = onDismiss,
-          role = GlassDialogButtonRole.Normal,
-          modifier = Modifier.weight(1f)
-        ) {
-          Text(
-            text = stringResource(android.R.string.cancel),
-            style = MiuixTheme.textStyles.button
-          )
-        }
-        GlassDialogButton(
-          onClick = {
-            val current = target
-            onDismiss()
-            if (current != null) onConfirm(current)
-          },
-          role = GlassDialogButtonRole.Destructive,
-          modifier = Modifier.weight(1f)
-        ) {
-          Text(
-            text = stringResource(R.string.dialog_action_delete),
-            style = MiuixTheme.textStyles.button
-          )
-        }
+        Text(
+          text = stringResource(android.R.string.cancel),
+          style = MiuixTheme.textStyles.button
+        )
+      }
+      GlassDialogButton(
+        onClick = {
+          val current = target
+          onDismiss()
+          if (current != null) onConfirm(current)
+        },
+        role = GlassDialogButtonRole.Destructive,
+        modifier = Modifier.weight(1f)
+      ) {
+        Text(
+          text = stringResource(R.string.dialog_action_delete),
+          style = MiuixTheme.textStyles.button
+        )
       }
     }
   }
