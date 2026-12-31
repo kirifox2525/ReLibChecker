@@ -412,40 +412,42 @@ private fun SnapshotStateSegments(
   }
 }
 
-private fun CharSequence.toStyledAnnotatedString(
+internal fun CharSequence.toStyledAnnotatedString(
   highlightText: String = "",
   highlightColor: Color = Color.Unspecified
-): AnnotatedString = buildAnnotatedString {
+): AnnotatedString {
   val raw = toString()
-  append(raw)
-  val spanned = this@toStyledAnnotatedString as? Spanned
-  if (spanned != null) {
-    for (span in spanned.getSpans(0, spanned.length, Any::class.java)) {
-      val start = spanned.getSpanStart(span).coerceIn(0, raw.length)
-      val end = spanned.getSpanEnd(span).coerceIn(start, raw.length)
-      if (start >= end) continue
-      when (span) {
-        is ForegroundColorSpan -> addStyle(SpanStyle(color = Color(span.foregroundColor)), start, end)
+  val spanned = this as? Spanned
+  return buildAnnotatedString {
+    append(raw)
+    if (spanned != null) {
+      for (span in spanned.getSpans(0, spanned.length, Any::class.java)) {
+        val start = spanned.getSpanStart(span).coerceIn(0, raw.length)
+        val end = spanned.getSpanEnd(span).coerceIn(start, raw.length)
+        if (start >= end) continue
+        when (span) {
+          is ForegroundColorSpan -> addStyle(SpanStyle(color = Color(span.foregroundColor)), start, end)
 
-        is StyleSpan -> {
-          val weight = if (span.style == Typeface.BOLD || span.style == Typeface.BOLD_ITALIC) FontWeight.Bold else null
-          val style = if (span.style == Typeface.ITALIC || span.style == Typeface.BOLD_ITALIC) FontStyle.Italic else null
-          addStyle(SpanStyle(fontWeight = weight, fontStyle = style), start, end)
+          is StyleSpan -> {
+            val weight = if (span.style == Typeface.BOLD || span.style == Typeface.BOLD_ITALIC) FontWeight.Bold else null
+            val style = if (span.style == Typeface.ITALIC || span.style == Typeface.BOLD_ITALIC) FontStyle.Italic else null
+            addStyle(SpanStyle(fontWeight = weight, fontStyle = style), start, end)
+          }
+
+          is StrikethroughSpan -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough), start, end)
         }
-
-        is StrikethroughSpan -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough), start, end)
       }
     }
-  }
-  if (highlightText.isNotEmpty() && highlightColor != Color.Unspecified) {
-    var index = raw.indexOf(highlightText, ignoreCase = true)
-    while (index >= 0) {
-      addStyle(
-        SpanStyle(color = highlightColor, fontWeight = FontWeight.SemiBold),
-        index,
-        index + highlightText.length
-      )
-      index = raw.indexOf(highlightText, index + highlightText.length, ignoreCase = true)
+    if (highlightText.isNotEmpty() && highlightColor != Color.Unspecified) {
+      var index = raw.indexOf(highlightText, ignoreCase = true)
+      while (index >= 0) {
+        addStyle(
+          SpanStyle(color = highlightColor, fontWeight = FontWeight.SemiBold),
+          index,
+          index + highlightText.length
+        )
+        index = raw.indexOf(highlightText, index + highlightText.length, ignoreCase = true)
+      }
     }
   }
 }

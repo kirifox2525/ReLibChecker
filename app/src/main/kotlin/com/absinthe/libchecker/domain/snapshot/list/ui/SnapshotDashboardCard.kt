@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -40,7 +39,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -101,9 +100,9 @@ internal fun SnapshotDashboardCard(
               overflow = TextOverflow.Ellipsis
             )
             Icon(
-              painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+              painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
               contentDescription = null,
-              modifier = Modifier.size(16.dp).rotate(-90f),
+              modifier = Modifier.size(16.dp),
               tint = colors.onSurfaceVariantSummary
             )
           }
