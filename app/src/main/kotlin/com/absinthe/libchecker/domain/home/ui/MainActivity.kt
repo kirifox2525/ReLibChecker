@@ -20,6 +20,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewGroupCompat
 import androidx.core.view.WindowInsetsCompat
@@ -47,6 +48,8 @@ import com.absinthe.libchecker.domain.statistics.reference.repository.LibReferen
 import com.absinthe.libchecker.ui.base.BaseActivity
 import com.absinthe.libchecker.ui.base.IAppBarContainer
 import com.absinthe.libchecker.ui.base.ListInsetsHost
+import com.absinthe.libchecker.ui.base.RootOverlayHost
+import com.absinthe.libchecker.ui.base.RootOverlayHostView
 import com.absinthe.libchecker.ui.home.AppListHost
 import com.absinthe.libchecker.ui.home.HomeTopBarHost
 import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
@@ -80,7 +83,24 @@ class MainActivity :
   INavViewContainer,
   ListInsetsHost,
   IAppBarContainer,
-  HomeTopBarHost {
+  HomeTopBarHost,
+  RootOverlayHost {
+
+  private val rootOverlayHost by lazy(LazyThreadSafetyMode.NONE) {
+    RootOverlayHostView(
+      context = this,
+      appearance = appearanceSettings,
+      backdropSource = { binding.root.findViewById(R.id.container) }
+    )
+  }
+
+  override fun registerOverlay(key: Any, content: @Composable () -> Unit) {
+    rootOverlayHost.registerOverlay(key, content)
+  }
+
+  override fun unregisterOverlay(key: Any) {
+    rootOverlayHost.unregisterOverlay(key)
+  }
 
   private var pendingRestoreUri: Uri? = null
   private val fragmentLifecycleCallbacks =
@@ -424,6 +444,15 @@ class MainActivity :
     )
     appearance.bind(navView)
     setupTopBar()
+    if (rootOverlayHost.parent == null) {
+      binding.root.addView(
+        rootOverlayHost,
+        ConstraintLayout.LayoutParams(
+          ConstraintLayout.LayoutParams.MATCH_PARENT,
+          ConstraintLayout.LayoutParams.MATCH_PARENT
+        )
+      )
+    }
     lifecycleScope.launch {
       repeatOnLifecycle(Lifecycle.State.STARTED) {
         appearanceSettings.appearanceValues.collectLatest { settings ->

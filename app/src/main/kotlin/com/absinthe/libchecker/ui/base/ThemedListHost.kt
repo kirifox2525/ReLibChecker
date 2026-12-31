@@ -63,6 +63,9 @@ internal class ThemedListHost(
   private var backdropEpoch by mutableIntStateOf(0)
   private var backdropInvalidationPending = false
   private var activePopupCount = 0
+  private val rootOverlayKey = Any()
+  private val rootDialogs: @Composable () -> Unit = dialogs
+  private val rootOverlayHost: RootOverlayHost? = context.findRootOverlayHost()
   private val topBarView: ComposeView? = topBar?.let { ComposeView(context) }
   private val overlay = ComposeView(context)
   private val overlayContainer = object : FrameLayout(context) {
@@ -175,7 +178,9 @@ internal class ThemedListHost(
               surfaceArgb = argb
               setBackgroundColor(argb)
             }
-            dialogs()
+            if (rootOverlayHost == null) {
+              dialogs()
+            }
           }
         }
       } else {
@@ -185,7 +190,9 @@ internal class ThemedListHost(
           surfaceArgb = argb
           setBackgroundColor(argb)
         }
-        dialogs()
+        if (rootOverlayHost == null) {
+          dialogs()
+        }
       }
     }
   }
@@ -229,7 +236,13 @@ internal class ThemedListHost(
     }
   }
 
+  override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    rootOverlayHost?.registerOverlay(rootOverlayKey, rootDialogs)
+  }
+
   override fun onDetachedFromWindow() {
+    rootOverlayHost?.unregisterOverlay(rootOverlayKey)
     super.onDetachedFromWindow()
     activePopupCount = 0
     contentNode = null

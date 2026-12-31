@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,6 +66,9 @@ import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.URLManager
 import com.absinthe.libchecker.domain.about.model.DeveloperInfo
 import com.absinthe.libchecker.domain.about.model.DevelopersDialogState
+import com.absinthe.libchecker.ui.base.LocalThemedListBackdrop
+import com.absinthe.libchecker.ui.base.LocalThemedListPopupTracker
+import com.absinthe.libchecker.ui.base.RootOverlay
 import com.absinthe.libchecker.ui.components.AppIcon
 import com.absinthe.libchecker.ui.components.SubpageTopBar
 import com.absinthe.libchecker.ui.theme.LcSize
@@ -272,104 +276,126 @@ internal fun AboutScreen(
       )
     }
 
-    GlassBottomSheet(
-      backdrop = if (blurActive) backdrop else null,
-      show = showDevelopersSheet,
-      progressiveBlur = blurActive,
-      title = stringResource(R.string.about_devs),
-      onDismissRequest = { onShowDevelopers(false) },
-      insideMargin = DpSize(0.dp, 0.dp)
-    ) { innerPadding ->
-      val sheetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-      when (developersState) {
-        DevelopersDialogState.Loading -> {
-          Box(
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(
-                top = innerPadding.calculateTopPadding() + 48.dp,
-                bottom = innerPadding.calculateBottomPadding() + sheetBottom + 64.dp
-              ),
-            contentAlignment = Alignment.Center
-          ) {
-            CircularProgressIndicator()
-          }
+    RootOverlay {
+      val trackPopup = LocalThemedListPopupTracker.current
+      val overlayBackdrop = if (trackPopup != null) {
+        LocalThemedListBackdrop.current
+      } else if (blurActive) {
+        backdrop
+      } else {
+        null
+      }
+      val anyPopupVisible = showDevelopersSheet || showLicensesSheet || message != null
+      DisposableEffect(anyPopupVisible, trackPopup) {
+        if (anyPopupVisible) {
+          trackPopup?.invoke(true)
         }
-
-        is DevelopersDialogState.Content -> {
-          val items = developersState.items
-          LazyColumn(
-            modifier = Modifier.fillMaxWidth().testTag("about_developers_list"),
-            contentPadding = PaddingValues(
-              start = LcSize.pageInset,
-              end = LcSize.pageInset,
-              top = innerPadding.calculateTopPadding() + 8.dp,
-              bottom = innerPadding.calculateBottomPadding() + sheetBottom + 16.dp
-            )
-          ) {
-            itemsIndexed(items, key = { _, dev -> "${dev.name}_${dev.github}" }) { index, developer ->
-              DeveloperRow(
-                developer = developer,
-                first = index == 0,
-                last = index == items.lastIndex,
-                onClick = { onOpenUrl(developer.github) }
-              )
-            }
+        onDispose {
+          if (anyPopupVisible) {
+            trackPopup?.invoke(false)
           }
         }
       }
-    }
 
-    GlassBottomSheet(
-      backdrop = if (blurActive) backdrop else null,
-      show = showLicensesSheet,
-      progressiveBlur = blurActive,
-      title = stringResource(R.string.about_libraries),
-      onDismissRequest = { onShowLicenses(false) },
-      insideMargin = DpSize(0.dp, 0.dp)
-    ) { innerPadding ->
-      val sheetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-      val items = libraries.orEmpty()
-      LazyColumn(
-        modifier = Modifier.fillMaxWidth().testTag("about_licenses_list"),
-        contentPadding = PaddingValues(
-          start = LcSize.pageInset,
-          end = LcSize.pageInset,
-          top = innerPadding.calculateTopPadding() + 8.dp,
-          bottom = innerPadding.calculateBottomPadding() + sheetBottom + 16.dp
-        )
-      ) {
-        if (items.isEmpty()) {
-          item(key = "empty") {
+      GlassBottomSheet(
+        backdrop = overlayBackdrop,
+        show = showDevelopersSheet,
+        progressiveBlur = blurActive,
+        title = stringResource(R.string.about_devs),
+        onDismissRequest = { onShowDevelopers(false) },
+        insideMargin = DpSize(0.dp, 0.dp)
+      ) { innerPadding ->
+        val sheetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        when (developersState) {
+          DevelopersDialogState.Loading -> {
             Box(
-              modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                  top = innerPadding.calculateTopPadding() + 48.dp,
+                  bottom = innerPadding.calculateBottomPadding() + sheetBottom + 64.dp
+                ),
               contentAlignment = Alignment.Center
             ) {
-              Text(
-                text = stringResource(if (libraries == null) R.string.loading else R.string.about_libraries_unavailable),
-                color = colors.onSurfaceSecondary
-              )
+              CircularProgressIndicator()
             }
           }
-        } else {
-          itemsIndexed(items, key = { _, lib -> lib.uniqueId }) { index, library ->
-            LibraryRow(
-              library = library,
-              first = index == 0,
-              last = index == items.lastIndex,
-              onClick = { onSelectLibrary(library) }
-            )
+
+          is DevelopersDialogState.Content -> {
+            val items = developersState.items
+            LazyColumn(
+              modifier = Modifier.fillMaxWidth().testTag("about_developers_list"),
+              contentPadding = PaddingValues(
+                start = LcSize.pageInset,
+                end = LcSize.pageInset,
+                top = innerPadding.calculateTopPadding() + 8.dp,
+                bottom = innerPadding.calculateBottomPadding() + sheetBottom + 16.dp
+              )
+            ) {
+              itemsIndexed(items, key = { _, dev -> "${dev.name}_${dev.github}" }) { index, developer ->
+                DeveloperRow(
+                  developer = developer,
+                  first = index == 0,
+                  last = index == items.lastIndex,
+                  onClick = { onOpenUrl(developer.github) }
+                )
+              }
+            }
           }
         }
       }
-    }
 
-    AboutMessageDialog(
-      message = message,
-      backdrop = if (blurActive) backdrop else null,
-      openWebsite = onOpenUrl,
-      dismiss = onDismissMessage
-    )
+      GlassBottomSheet(
+        backdrop = overlayBackdrop,
+        show = showLicensesSheet,
+        progressiveBlur = blurActive,
+        title = stringResource(R.string.about_libraries),
+        onDismissRequest = { onShowLicenses(false) },
+        insideMargin = DpSize(0.dp, 0.dp)
+      ) { innerPadding ->
+        val sheetBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val items = libraries.orEmpty()
+        LazyColumn(
+          modifier = Modifier.fillMaxWidth().testTag("about_licenses_list"),
+          contentPadding = PaddingValues(
+            start = LcSize.pageInset,
+            end = LcSize.pageInset,
+            top = innerPadding.calculateTopPadding() + 8.dp,
+            bottom = innerPadding.calculateBottomPadding() + sheetBottom + 16.dp
+          )
+        ) {
+          if (items.isEmpty()) {
+            item(key = "empty") {
+              Box(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                contentAlignment = Alignment.Center
+              ) {
+                Text(
+                  text = stringResource(if (libraries == null) R.string.loading else R.string.about_libraries_unavailable),
+                  color = colors.onSurfaceSecondary
+                )
+              }
+            }
+          } else {
+            itemsIndexed(items, key = { _, lib -> lib.uniqueId }) { index, library ->
+              LibraryRow(
+                library = library,
+                first = index == 0,
+                last = index == items.lastIndex,
+                onClick = { onSelectLibrary(library) }
+              )
+            }
+          }
+        }
+      }
+
+      AboutMessageDialog(
+        message = message,
+        backdrop = overlayBackdrop,
+        openWebsite = onOpenUrl,
+        dismiss = onDismissMessage
+      )
+    }
   }
 }
 
