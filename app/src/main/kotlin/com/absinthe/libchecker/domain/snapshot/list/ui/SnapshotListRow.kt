@@ -7,7 +7,6 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.view.ViewGroup
-import androidx.appcompat.widget.AppCompatImageView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -55,9 +54,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import coil3.load
 import com.absinthe.libchecker.R
+import com.absinthe.libchecker.domain.snapshot.SnapshotAppIcon
 import com.absinthe.libchecker.domain.snapshot.display.BuildSnapshotItemDisplayDataUseCase
 import com.absinthe.libchecker.domain.snapshot.display.SnapshotAbiDisplayItem
 import com.absinthe.libchecker.domain.snapshot.display.SnapshotItemCardPresentation
@@ -67,7 +65,6 @@ import com.absinthe.libchecker.domain.snapshot.display.SnapshotUpdateTimeText
 import com.absinthe.libchecker.domain.snapshot.list.ui.adapter.ARROW
 import com.absinthe.libchecker.domain.snapshot.list.ui.adapter.SnapshotAdapter
 import com.absinthe.libchecker.domain.snapshot.model.SnapshotDiffItem
-import com.absinthe.libchecker.domain.snapshot.model.SnapshotPackageIconSource
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.chad.library.adapter.base.viewholder.BaseViewHolder
 import top.yukonga.miuix.kmp.basic.Card
@@ -193,22 +190,7 @@ internal fun SnapshotListRow(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(LcSize.groupGap)
     ) {
-      AndroidView(
-        factory = { ctx ->
-          AppCompatImageView(ctx).apply {
-            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
-          }
-        },
-        update = { imageView ->
-          when (val source = data.iconSource) {
-            is SnapshotPackageIconSource.InstalledPackage -> imageView.load(source.packageInfo)
-
-            SnapshotPackageIconSource.Fallback,
-            null -> imageView.load(R.drawable.ic_icon_blueprint)
-          }
-        },
-        modifier = Modifier.size(LcSize.listIcon)
-      )
+      SnapshotAppIcon(data.iconSource)
 
       Column(modifier = Modifier.weight(1f)) {
         Row(
