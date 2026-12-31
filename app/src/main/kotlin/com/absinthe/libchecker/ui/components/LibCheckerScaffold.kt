@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -24,6 +26,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.absinthe.libchecker.ui.base.LocalThemedListPopupTracker
+import com.absinthe.libchecker.ui.base.RootOverlay
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.LocalAppearance
 import top.yukonga.miuix.kmp.basic.Icon
@@ -46,6 +50,7 @@ import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 internal fun LibCheckerScaffold(
   blurEnabled: Boolean = LocalAppearance.current.effectiveBlurEnabled,
   hostPopups: Boolean = true,
+  modalVisible: Boolean = false,
   topBar: @Composable BoxScope.(Backdrop?) -> Unit,
   overlays: @Composable (Backdrop?) -> Unit = {},
   content: @Composable () -> Unit
@@ -56,7 +61,20 @@ internal fun LibCheckerScaffold(
     modifier = Modifier.fillMaxSize(),
     containerColor = surface,
     contentWindowInsets = WindowInsets(0),
-    popupHost = { if (hostPopups) MiuixPopupHost() }
+    popupHost = {
+      if (hostPopups) {
+        // Keep the page's Miuix popup queues, but place their scrim above the entire home shell.
+        val pageContext = currentCompositionLocalContext
+        RootOverlay {
+          val tracker = LocalThemedListPopupTracker.current
+          DisposableEffect(modalVisible, tracker) {
+            if (modalVisible) tracker?.invoke(true)
+            onDispose { if (modalVisible) tracker?.invoke(false) }
+          }
+          CompositionLocalProvider(pageContext) { MiuixPopupHost() }
+        }
+      }
+    }
   ) {
     Box(Modifier.fillMaxSize()) {
       Box(Modifier.fillMaxSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {

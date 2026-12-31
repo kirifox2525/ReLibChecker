@@ -25,6 +25,7 @@ import com.absinthe.libchecker.domain.about.repository.GitHubContributorsReposit
 import com.absinthe.libchecker.domain.settings.presentation.SettingsViewModel
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.settings.repository.GitHubCredentialsRepository
+import com.absinthe.libchecker.domain.settings.ui.SettingsContainerFragment
 import com.absinthe.libchecker.ui.base.IAppBarContainer
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.JsonUtil
@@ -82,7 +83,10 @@ class AboutFragment : Fragment() {
         blurActive = blurActive,
         centerObstructionStart = centerObstructionStart,
         updateBadgeVisible = updateBadgeVisible,
-        onBack = { activity?.onBackPressedDispatcher?.onBackPressed() },
+        onBack = {
+          (parentFragment as? SettingsContainerFragment)?.navigateUp()
+            ?: activity?.onBackPressedDispatcher?.onBackPressed()
+        },
         onCheckUpdates = {
           parentFragmentManager.setFragmentResult(REQUEST_CHECK_UPDATES, Bundle.EMPTY)
           Telemetry.recordEvent(

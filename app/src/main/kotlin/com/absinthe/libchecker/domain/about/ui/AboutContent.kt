@@ -123,6 +123,7 @@ internal fun AboutScreen(
 
   LibCheckerScaffold(
     blurEnabled = blurActive,
+    modalVisible = showDevelopersSheet || showLicensesSheet || message != null,
     topBar = { backdrop ->
       SubpageTopBar(
         title = stringResource(R.string.settings_about),

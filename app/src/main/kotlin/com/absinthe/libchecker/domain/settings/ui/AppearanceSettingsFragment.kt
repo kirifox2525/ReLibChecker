@@ -47,7 +47,10 @@ class AppearanceSettingsFragment : Fragment() {
         startInset = startInset,
         blurActive = currentAppearance.effectiveBlurEnabled,
         centerObstructionStart = centerObstructionStart,
-        onBack = { activity?.onBackPressedDispatcher?.onBackPressed() },
+        onBack = {
+          (parentFragment as? SettingsContainerFragment)?.navigateUp()
+            ?: activity?.onBackPressedDispatcher?.onBackPressed()
+        },
         onSelectDarkMode = ::applyDarkMode,
         onMaterialColorsChange = { enabled ->
           settingsViewModel.setMaterialColors(enabled)
