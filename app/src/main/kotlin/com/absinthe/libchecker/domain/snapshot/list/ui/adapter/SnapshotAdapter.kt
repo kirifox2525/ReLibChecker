@@ -13,16 +13,16 @@ import com.chad.library.adapter.base.viewholder.BaseViewHolder
 
 const val ARROW = "→"
 const val ARROW_REVERT = "←"
-class SnapshotAdapter(
-  private val buildSnapshotItemDisplayData: BuildSnapshotItemDisplayDataUseCase,
-  private val cardMode: CardMode = CardMode.NORMAL
+open class SnapshotAdapter(
+  protected val buildSnapshotItemDisplayData: BuildSnapshotItemDisplayDataUseCase,
+  protected val cardMode: CardMode = CardMode.NORMAL
 ) : HighlightAdapter<SnapshotDiffItem>(SnapshotDiffUtil()) {
 
   init {
     setHasStableIds(true)
   }
 
-  private var renderState = SnapshotListRenderState()
+  protected var renderState = SnapshotListRenderState()
 
   fun bind(state: SnapshotListRenderState) {
     renderState = state

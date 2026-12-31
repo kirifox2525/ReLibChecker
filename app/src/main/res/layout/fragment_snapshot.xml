@@ -7,7 +7,7 @@
   android:layout_height="match_parent"
   tools:context=".domain.snapshot.list.ui.SnapshotFragment">
 
-  <com.absinthe.libchecker.view.app.DotLoadingView
+  <androidx.compose.ui.platform.ComposeView
     android:id="@+id/loading"
     android:layout_width="match_parent"
     android:layout_height="match_parent" />

@@ -5,22 +5,23 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.text.Html
-import android.text.Spannable
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.method.LinkMovementMethod
-import android.text.style.ClickableSpan
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
+import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.view.ContextThemeWrapper
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.core.view.marginBottom
 import androidx.core.view.marginTop
@@ -30,13 +31,12 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.databinding.FragmentSnapshotBinding
-import com.absinthe.libchecker.domain.app.list.GetRandomAppIconUseCase
+import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.snapshot.backup.ui.SnapshotBackupBottomSheetDialogFragment
 import com.absinthe.libchecker.domain.snapshot.comparison.ui.ComparisonActivity
 import com.absinthe.libchecker.domain.snapshot.detail.ui.launchSnapshotDetail
 import com.absinthe.libchecker.domain.snapshot.detail.ui.model.shouldShowSnapshotNoDiffPopup
 import com.absinthe.libchecker.domain.snapshot.detail.ui.saveSnapshotDetail
-import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotEmptyView
 import com.absinthe.libchecker.domain.snapshot.detail.ui.whileSnapshotNavigationResumed
 import com.absinthe.libchecker.domain.snapshot.display.BuildSnapshotItemDisplayDataUseCase
 import com.absinthe.libchecker.domain.snapshot.list.model.SnapshotCapturePlan
@@ -47,26 +47,23 @@ import com.absinthe.libchecker.domain.snapshot.list.model.buildSnapshotDashboard
 import com.absinthe.libchecker.domain.snapshot.list.model.buildSnapshotDashboardTimestampDescription
 import com.absinthe.libchecker.domain.snapshot.list.presentation.SnapshotListViewModel
 import com.absinthe.libchecker.domain.snapshot.list.presentation.SnapshotUiState
-import com.absinthe.libchecker.domain.snapshot.list.ui.adapter.SnapshotAdapter
-import com.absinthe.libchecker.domain.snapshot.list.ui.view.SnapshotDashboardView
 import com.absinthe.libchecker.domain.snapshot.timenode.ui.TimeNodeBottomSheetDialogFragment
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import com.absinthe.libchecker.services.ShootService
 import com.absinthe.libchecker.ui.base.BaseActivity
-import com.absinthe.libchecker.ui.base.BaseAlertDialogBuilder
 import com.absinthe.libchecker.ui.base.BaseListControllerFragment
+import com.absinthe.libchecker.ui.base.ThemedListHost
+import com.absinthe.libchecker.ui.components.EmptyState
 import com.absinthe.libchecker.ui.home.HomeTopBarAction
 import com.absinthe.libchecker.ui.home.INavViewContainer
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.OsUtils
 import com.absinthe.libchecker.utils.Telemetry
 import com.absinthe.libchecker.utils.Toasty
 import com.absinthe.libchecker.utils.extensions.copyToClipboard
 import com.absinthe.libchecker.utils.extensions.dp
-import com.absinthe.libchecker.utils.extensions.getColorByAttr
-import com.absinthe.libchecker.utils.extensions.getDrawable
 import com.absinthe.libchecker.utils.extensions.getOrElseRecoverable
 import com.absinthe.libchecker.utils.extensions.setSpaceFooterView
-import com.absinthe.libchecker.view.span.CenterAlignImageSpan
 import com.absinthe.libraries.utils.utils.AntiShakeUtils
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -79,10 +76,10 @@ import timber.log.Timber
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Menu
 import top.yukonga.miuix.kmp.icon.symbol.Save
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 const val VF_LOADING = 0
 const val VF_LIST = 1
-private val SNAPSHOT_SCHEME_TIP_PREFIX = Regex("""^.{1,12}?[：:]\s*""")
 
 internal fun resolveSnapshotDisplayedChild(
   isListReady: Boolean,
@@ -96,28 +93,73 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
   override fun inflateBinding(inflater: LayoutInflater) = FragmentSnapshotBinding.inflate(inflater)
 
   private val viewModel: SnapshotListViewModel by activityViewModel()
-  private val getRandomAppIcon: GetRandomAppIconUseCase by inject()
+  private val appearanceSettings: AppearanceSettingsRepository by inject()
   private val buildSnapshotItemDisplayData: BuildSnapshotItemDisplayDataUseCase by inject()
   private var renderer: SnapshotListRenderer? = null
+  private var rowAdapter: SnapshotListRowAdapter? = null
 
   private lateinit var requestPermissionLauncher: ActivityResultLauncher<String>
   private var actionsVisible = false
   private val advancedMenuTag = SnapshotMenuBSDFragment::class.java.name
 
+  private var showToolsSheet by mutableStateOf(false)
+  private var pendingKeepBridgeUri by mutableStateOf<String?>(null)
+  private var pendingKeepAction: ((Boolean) -> Unit)? = null
+  private var dashboardData by mutableStateOf<SnapshotDashboardDisplayData?>(null)
+  private var emptyMessageRes by mutableIntStateOf(R.string.snapshot_empty_list_title)
+  private var loadingProgress by mutableIntStateOf(0)
+
+  override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+    val content = super.onCreateView(inflater, container, savedInstanceState)
+    return ThemedListHost(
+      content = content,
+      appearance = appearanceSettings,
+      useSurfaceBackground = true,
+      enableGlassBackdrop = true,
+      dialogs = {
+        val primaryArgb = MiuixTheme.colorScheme.primary.toArgb()
+        SideEffect {
+          rowAdapter?.updateHighlightDiffColor(primaryArgb)
+        }
+        SnapshotToolsGlassSheet(
+          visible = showToolsSheet,
+          onSelect = { action -> handleDashboardAction(action) },
+          onDismiss = { showToolsSheet = false }
+        )
+        KeepPreviousSnapshotGlassDialog(
+          bridgeUri = pendingKeepBridgeUri,
+          onKeep = { pendingKeepAction?.invoke(false) },
+          onDrop = { pendingKeepAction?.invoke(true) },
+          onCopyScheme = { uri -> context?.copyToClipboard(uri) },
+          onDismiss = {
+            pendingKeepBridgeUri = null
+            pendingKeepAction = null
+          }
+        )
+      }
+    )
+  }
+
   override fun init() {
     val context = (this.context as? BaseActivity<*>) ?: return
-    val dashboard =
-      SnapshotDashboardView(ContextThemeWrapper(context, R.style.AlbumMaterialCard)).apply {
-        layoutParams = ViewGroup.MarginLayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT,
-          ViewGroup.LayoutParams.WRAP_CONTENT
-        ).also {
-          val horizontalMargin = resources.getDimensionPixelSize(R.dimen.main_list_horizontal_padding)
-          it.setMargins(horizontalMargin, 2.dp, horizontalMargin, 2.dp)
+    val dashboard = ComposeView(context).apply {
+      layoutParams = ViewGroup.MarginLayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      )
+      setLibCheckerContent(appearanceSettings) {
+        dashboardData?.let { data ->
+          SnapshotDashboardCard(
+            data = data,
+            onOpenActions = { showToolsSheet = true },
+            onChangeTimestamp = { changeTimeNode() }
+          )
         }
       }
+    }
 
-    val adapter = SnapshotAdapter(buildSnapshotItemDisplayData)
+    val adapter = SnapshotListRowAdapter(buildSnapshotItemDisplayData) { (view as? ThemedListHost)?.rowContext }
+    rowAdapter = adapter
     val scope = viewLifecycleOwner.lifecycleScope
     scope.launch {
       viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -131,59 +173,29 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
         viewModel.refreshSnapshotTimestamp(timestamp, shouldClearDiff = true)
       }
     }
-    fun changeTimeNode(manage: Boolean = false) {
-      val tag = TimeNodeBottomSheetDialogFragment::class.java.name
-      if (manager.isStateSaved || manager.findFragmentByTag(tag) != null) return
-      TimeNodeBottomSheetDialogFragment.newInstance(
-        selectedTimestamp = if (manage) 0L else viewModel.selectedSnapshotTimestamp,
-        manage = manage
-      ).showNow(manager, tag)
-    }
-    fun handleDashboardAction(action: SnapshotDashboardAction) {
-      when (action) {
-        SnapshotDashboardAction.Comparison -> startActivity(Intent(context, ComparisonActivity::class.java))
-
-        SnapshotDashboardAction.Track -> startActivity(Intent(context, TrackActivity::class.java))
-
-        SnapshotDashboardAction.Management -> changeTimeNode(manage = true)
-
-        SnapshotDashboardAction.BackupRestore -> {
-          val manager = context.supportFragmentManager
-          val tag = SnapshotBackupBottomSheetDialogFragment::class.java.name
-          if (!manager.isStateSaved && manager.findFragmentByTag(tag) == null) {
-            SnapshotBackupBottomSheetDialogFragment.newInstance().showNow(manager, tag)
-          }
-        }
-      }
-    }
-    childFragmentManager.setFragmentResultListener(SnapshotActionsSheet.RESULT_KEY, viewLifecycleOwner) { _, result ->
-      result.getString(SnapshotActionsSheet.ACTION)?.let { handleDashboardAction(SnapshotDashboardAction.valueOf(it)) }
-    }
     fun renderDashboard(state: SnapshotUiState) {
-      dashboard.bind(
-        data = buildDashboardDisplayData(
-          timestampText = if (state.timestamp == 0L) getString(R.string.snapshot_none) else viewModel.getFormatDateString(state.timestamp),
-          appsCountText = state.count?.let { String.format(Locale.getDefault(), "%d / %d", it.snapshotCount, it.appCount) }.orEmpty(),
-          systemProps = state.displaySystemProps(resources)
-        ),
-        onOpenActions = {
-          val manager = childFragmentManager
-          val tag = SnapshotActionsSheet::class.java.name
-          if (!manager.isStateSaved && manager.findFragmentByTag(tag) == null) {
-            SnapshotActionsSheet().showNow(manager, tag)
-          }
-        },
-        onChangeTimestamp = { changeTimeNode() }
+      dashboardData = buildDashboardDisplayData(
+        timestampText = if (state.timestamp == 0L) getString(R.string.snapshot_none) else viewModel.getFormatDateString(state.timestamp),
+        appsCountText = state.count?.let { String.format(Locale.getDefault(), "%d / %d", it.snapshotCount, it.appCount) }.orEmpty(),
+        systemProps = state.displaySystemProps(resources)
       )
     }
 
-    val emptyView = SnapshotEmptyView(context).apply {
+    emptyMessageRes = if (viewModel.selectedSnapshotTimestamp == 0L) {
+      R.string.snapshot_no_snapshot
+    } else {
+      R.string.snapshot_empty_list_title
+    }
+    val emptyView = ComposeView(context).apply {
       layoutParams = FrameLayout.LayoutParams(
         FrameLayout.LayoutParams.MATCH_PARENT,
         FrameLayout.LayoutParams.WRAP_CONTENT
       )
-      if (viewModel.selectedSnapshotTimestamp == 0L) {
-        text.text = getString(R.string.snapshot_no_snapshot)
+      setLibCheckerContent(appearanceSettings) {
+        EmptyState(
+          message = stringResource(emptyMessageRes),
+          modifier = Modifier.testTag("snapshot_list_empty")
+        )
       }
     }
 
@@ -210,9 +222,7 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     dashboard.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateEmptyStateHeight() }
 
     adapter.apply {
-      dashboard.also {
-        setHeaderView(it)
-      }
+      setHeaderView(dashboard)
       stateView = emptyView
       isUseStateViewSize = true
       isStateViewEnable = true
@@ -244,7 +254,11 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     }
 
     val listRenderer = SnapshotListRenderer(adapter, scope, ::renderDashboard) { rows ->
-      emptyView.text.setText(if (viewModel.uiState.value.timestamp == 0L) R.string.snapshot_no_snapshot else R.string.snapshot_empty_list_title)
+      emptyMessageRes = if (viewModel.uiState.value.timestamp == 0L) {
+        R.string.snapshot_no_snapshot
+      } else {
+        R.string.snapshot_empty_list_title
+      }
       renderControls(viewModel.uiState.value)
       onSearchResultsApplied(rows.renderState.highlightText, rows.items.isEmpty())
       scope.launch {
@@ -271,7 +285,9 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
           adapter.setSpaceFooterView()
         }
       }
-      loading.loadingView.setAppIconHighlightProvider { getRandomAppIcon() }
+      loading.setLibCheckerContent(appearanceSettings) {
+        SnapshotLoadingView(progress = loadingProgress)
+      }
     }
 
     viewModel.uiState.onEach { state ->
@@ -285,6 +301,36 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
             SnapshotListViewModel.Failure.PackageList -> Toasty.showShort(context, R.string.package_list_load_failed)
             is SnapshotListViewModel.Failure.Capture -> Toasty.showShort(context, R.string.snapshot_history_update_failed)
           }
+        }
+      }
+    }
+  }
+
+  private fun changeTimeNode(manage: Boolean = false) {
+    val activity = (this.context as? BaseActivity<*>) ?: return
+    val manager = activity.supportFragmentManager
+    val tag = TimeNodeBottomSheetDialogFragment::class.java.name
+    if (manager.isStateSaved || manager.findFragmentByTag(tag) != null) return
+    TimeNodeBottomSheetDialogFragment.newInstance(
+      selectedTimestamp = if (manage) 0L else viewModel.selectedSnapshotTimestamp,
+      manage = manage
+    ).showNow(manager, tag)
+  }
+
+  private fun handleDashboardAction(action: SnapshotDashboardAction) {
+    val activity = (this.context as? BaseActivity<*>) ?: return
+    when (action) {
+      SnapshotDashboardAction.Comparison -> startActivity(Intent(activity, ComparisonActivity::class.java))
+
+      SnapshotDashboardAction.Track -> startActivity(Intent(activity, TrackActivity::class.java))
+
+      SnapshotDashboardAction.Management -> changeTimeNode(manage = true)
+
+      SnapshotDashboardAction.BackupRestore -> {
+        val manager = activity.supportFragmentManager
+        val tag = SnapshotBackupBottomSheetDialogFragment::class.java.name
+        if (!manager.isStateSaved && manager.findFragmentByTag(tag) == null) {
+          SnapshotBackupBottomSheetDialogFragment.newInstance().showNow(manager, tag)
         }
       }
     }
@@ -309,6 +355,9 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
 
   override fun onPause() {
     super.onPause()
+    showToolsSheet = false
+    pendingKeepBridgeUri = null
+    pendingKeepAction = null
     (parentFragmentManager.findFragmentByTag(advancedMenuTag) as? SnapshotMenuBSDFragment)?.dismissAllowingStateLoss()
   }
 
@@ -316,8 +365,12 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     binding.list.adapter = null
     binding.list.itemAnimator = null
     renderer = null
+    rowAdapter = null
     isListReady = false
     actionsVisible = false
+    showToolsSheet = false
+    pendingKeepBridgeUri = null
+    pendingKeepAction = null
     super.onDestroyView()
   }
 
@@ -380,19 +433,8 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
       is SnapshotCapturePlan.Capture -> computeNewSnapshot(plan.dropPrevious)
 
       is SnapshotCapturePlan.ConfirmKeepPrevious -> {
-        BaseAlertDialogBuilder(context)
-          .setTitle(R.string.dialog_title_keep_previous_snapshot)
-          .setMessage(buildSnapshotSchemeDialogContent(context, plan.bridgeUri))
-          .setPositiveButton(R.string.btn_keep) { _, _ ->
-            computeNewSnapshot(false)
-          }
-          .setNegativeButton(R.string.btn_drop) { _, _ ->
-            computeNewSnapshot(true)
-          }
-          .setNeutralButton(android.R.string.cancel, null)
-          .show()
-          .findViewById<TextView>(android.R.id.message)
-          ?.movementMethod = LinkMovementMethod.getInstance()
+        pendingKeepAction = ::computeNewSnapshot
+        pendingKeepBridgeUri = plan.bridgeUri
       }
 
       SnapshotCapturePlan.NoAction -> Unit
@@ -406,64 +448,6 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     }
   }
 
-  private fun buildSnapshotSchemeDialogContent(context: Context, scheme: String): CharSequence {
-    val linkText = context.getString(R.string.url)
-    val hintColor =
-      context.getColorByAttr(com.google.android.material.R.attr.colorOnSurfaceVariant)
-    val tip = Html.fromHtml(
-      getString(R.string.snapshot_scheme_tip, linkText)
-        .replace("<br>", " ")
-        .replaceFirst(SNAPSHOT_SCHEME_TIP_PREFIX, ""),
-      Html.FROM_HTML_MODE_COMPACT
-    )
-    return SpannableStringBuilder()
-      .append(context.getString(R.string.dialog_message_keep_previous_snapshot))
-      .append('\n')
-      .apply {
-        val iconStart = length
-        append('\uFFFC')
-        append('\u00A0')
-        append(tip)
-        android.R.drawable.ic_dialog_info.getDrawable(context)?.mutate()?.let { drawable ->
-          val iconSize = 16.dp
-          drawable.setTint(hintColor)
-          drawable.setBounds(0, 0, iconSize, iconSize)
-          setSpan(
-            CenterAlignImageSpan(drawable),
-            iconStart,
-            iconStart + 1,
-            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-          )
-        }
-        setSpan(
-          RelativeSizeSpan(0.9f),
-          iconStart,
-          length,
-          Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-        )
-        setSpan(
-          ForegroundColorSpan(hintColor),
-          iconStart,
-          length,
-          Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-        )
-
-        val start = indexOf(linkText)
-        if (start >= 0) {
-          setSpan(
-            object : ClickableSpan() {
-              override fun onClick(widget: View) {
-                widget.context.copyToClipboard(scheme)
-              }
-            },
-            start,
-            start + linkText.length,
-            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-          )
-        }
-      }
-  }
-
   private fun renderControls(state: SnapshotUiState) {
     if (isDetached || !isBindingInitialized()) return
     isListReady = renderer?.hasCommitted(state) == true
@@ -473,7 +457,7 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     actionsVisible = enabled
     setSearchVisible(enabled)
     publishTopBar()
-    if (!enabled) binding.loading.setProgress(state.progress, state.progress > 1)
+    if (!enabled) loadingProgress = state.progress
     if (binding.vfContainer.displayedChild == child) return
     if (enabled) binding.list.scrollToPosition(0)
     binding.vfContainer.displayedChild = child
