@@ -10,7 +10,6 @@ import android.view.ViewGroup
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,10 +70,13 @@ import com.absinthe.libchecker.domain.snapshot.model.SnapshotDiffItem
 import com.absinthe.libchecker.domain.snapshot.model.SnapshotPackageIconSource
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.chad.library.adapter.base.viewholder.BaseViewHolder
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+internal val snapshotCardInset = LcSize.groupGap / 2
 
 internal class SnapshotListRowAdapter(
   buildSnapshotItemDisplayData: BuildSnapshotItemDisplayDataUseCase,
@@ -137,19 +139,24 @@ internal class SnapshotListRowView(context: Context) : AbstractComposeView(conte
   @Composable
   override fun Content() {
     val item = display ?: return
-    SnapshotListRow(
-      data = item,
+    Card(
       modifier = Modifier
-        .padding(horizontal = LcSize.pageInset)
+        .fillMaxWidth()
+        .padding(horizontal = snapshotCardInset)
+        .padding(bottom = LcSize.groupGap)
         .clearAndSetSemantics {
           testTag = "snapshot_row_${item.packageName}"
           contentDescription = item.contentDescription
           role = Role.Button
           onClick { performClick() }
-        }
-        .squircleClip(LcSize.cardRadius)
-        .clickable { performClick() }
-    )
+        },
+      cornerRadius = LcSize.cardRadius,
+      colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
+      showIndication = true,
+      onClick = { performClick() }
+    ) {
+      SnapshotListRow(data = item)
+    }
   }
 }
 

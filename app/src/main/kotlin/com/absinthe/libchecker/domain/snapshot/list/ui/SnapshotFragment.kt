@@ -12,30 +12,24 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.core.view.marginBottom
 import androidx.core.view.marginTop
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.RecyclerView
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.databinding.FragmentSnapshotBinding
@@ -81,6 +75,7 @@ import com.absinthe.libchecker.utils.extensions.getOrElseRecoverable
 import com.absinthe.libchecker.utils.extensions.setSpaceFooterView
 import com.absinthe.libraries.utils.utils.AntiShakeUtils
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
@@ -90,7 +85,6 @@ import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Menu
 import top.yukonga.miuix.kmp.icon.symbol.Save
@@ -342,12 +336,15 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     }
     renderer = listRenderer
     binding.apply {
-      snapshotGroup.setLibCheckerContent(appearanceSettings) {
-        SnapshotGroupCard(list)
-      }
       list.apply {
         this.adapter = adapter
         itemAnimator = listRenderer.animator
+        // Both columns use the same padding so a filtered row can move between spans.
+        updateLayoutParams<ViewGroup.MarginLayoutParams> {
+          val inset = ((LcSize.pageInset - snapshotCardInset).value * resources.displayMetrics.density).roundToInt()
+          leftMargin = inset
+          rightMargin = inset
+        }
         wireListScreenChrome(this)
         layoutManager = createListScreenLayoutManager(resources.configuration)
 
@@ -625,54 +622,4 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
       )
     )
   }
-}
-
-// The dashboard and empty state share this RecyclerView. Only app rows belong to the card.
-// Track attached rows so both staggered columns share one surface without composing offscreen items.
-@Composable
-private fun SnapshotGroupCard(list: RecyclerView) {
-  val top = remember { mutableIntStateOf(0) }
-  val bottom = remember { mutableIntStateOf(0) }
-  DisposableEffect(list) {
-    fun updateBounds() {
-      var start = Int.MAX_VALUE
-      var end = Int.MIN_VALUE
-      for (index in 0 until list.childCount) {
-        val row = list.getChildAt(index)
-        if (row !is SnapshotListRowView) continue
-        val y = row.top
-        start = minOf(start, y)
-        end = maxOf(end, y + row.height)
-      }
-      top.intValue = if (start < end) start else 0
-      bottom.intValue = if (start < end) end else 0
-    }
-
-    // Keep tracking the same RecyclerView across pager detach/reattach and window changes.
-    val layoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBounds() }
-    val scrollListener = object : RecyclerView.OnScrollListener() {
-      override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = updateBounds()
-    }
-    list.addOnLayoutChangeListener(layoutListener)
-    list.addOnScrollListener(scrollListener)
-    updateBounds()
-    onDispose {
-      list.removeOnLayoutChangeListener(layoutListener)
-      list.removeOnScrollListener(scrollListener)
-    }
-  }
-  Card(
-    modifier = Modifier
-      .fillMaxSize()
-      .padding(horizontal = LcSize.pageInset)
-      .layout { measurable, constraints ->
-        val start = top.intValue
-        val height = bottom.intValue - start
-        val card = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
-        layout(constraints.maxWidth, constraints.maxHeight) {
-          card.placeRelative(0, start)
-        }
-      },
-    cornerRadius = LcSize.cardRadius
-  ) {}
 }
