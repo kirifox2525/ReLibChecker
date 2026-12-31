@@ -9,7 +9,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:64046863267:android:df697e768acdcca9c54016",
         "android_client_info": {
-          "package_name": "com.kiri.project.relibchecker"
+          "package_name": "com.kiri.project.libchecker"
         }
       },
       "oauth_client": [],
@@ -28,7 +28,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:64046863267:android:1fbb06ff60f06eb4c54016",
         "android_client_info": {
-          "package_name": "com.kiri.project.relibchecker.debug"
+          "package_name": "com.kiri.project.libchecker.debug"
         }
       },
       "oauth_client": [],

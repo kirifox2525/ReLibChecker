@@ -9,16 +9,23 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -62,6 +69,7 @@ import com.absinthe.libchecker.ui.base.ThemedListHost
 import com.absinthe.libchecker.ui.components.EmptyState
 import com.absinthe.libchecker.ui.home.HomeTopBarAction
 import com.absinthe.libchecker.ui.home.INavViewContainer
+import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.LocalAppearance
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.OsUtils
@@ -85,6 +93,7 @@ import timber.log.Timber
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Menu
 import top.yukonga.miuix.kmp.icon.symbol.Save
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 const val VF_LOADING = 0
@@ -333,6 +342,9 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     }
     renderer = listRenderer
     binding.apply {
+      snapshotGroup.setLibCheckerContent(appearanceSettings) {
+        SnapshotGroupCard(list)
+      }
       list.apply {
         this.adapter = adapter
         itemAnimator = listRenderer.animator
@@ -613,4 +625,47 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
       )
     )
   }
+}
+
+// The dashboard and empty state share this RecyclerView. Only app rows belong to the card.
+// Track attached rows so both staggered columns share one surface without composing offscreen items.
+@Composable
+private fun SnapshotGroupCard(list: ViewGroup) {
+  val top = remember { mutableIntStateOf(0) }
+  val bottom = remember { mutableIntStateOf(0) }
+  DisposableEffect(list) {
+    val observer = list.viewTreeObserver
+    val listener = ViewTreeObserver.OnPreDrawListener {
+      var start = Int.MAX_VALUE
+      var end = Int.MIN_VALUE
+      for (index in 0 until list.childCount) {
+        val row = list.getChildAt(index)
+        if (row !is SnapshotListRowView) continue
+        val y = row.y.toInt()
+        start = minOf(start, y)
+        end = maxOf(end, y + row.height)
+      }
+      top.intValue = if (start < end) start else 0
+      bottom.intValue = if (start < end) end else 0
+      true
+    }
+    observer.addOnPreDrawListener(listener)
+    onDispose {
+      if (observer.isAlive) observer.removeOnPreDrawListener(listener)
+    }
+  }
+  Card(
+    modifier = Modifier
+      .fillMaxSize()
+      .padding(horizontal = LcSize.pageInset)
+      .layout { measurable, constraints ->
+        val start = top.intValue
+        val height = bottom.intValue - start
+        val card = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+          card.placeRelative(0, start)
+        }
+      },
+    cornerRadius = LcSize.cardRadius
+  ) {}
 }

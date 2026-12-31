@@ -77,6 +77,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBarState
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
@@ -443,7 +444,7 @@ private fun DeveloperRow(
     modifier = Modifier
       .fillMaxWidth()
       .clip(shape)
-      .background(colors.surfaceContainer)
+      .background(GlassCardDefaults.color())
       .clickable(role = Role.Button, onClick = onClick)
       .padding(horizontal = LcSize.pageInset, vertical = 12.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -490,7 +491,7 @@ internal fun LibraryRow(library: Library, first: Boolean, last: Boolean, onClick
   Column(
     Modifier.fillMaxWidth().testTag(library.uniqueId)
       .clip(RoundedCornerShape(top, top, bottom, bottom))
-      .background(colors.surfaceContainer)
+      .background(GlassCardDefaults.color())
       .clickable(role = Role.Button, onClick = onClick)
       .padding(horizontal = LcSize.pageInset, vertical = 12.dp),
     verticalArrangement = Arrangement.spacedBy(4.dp)

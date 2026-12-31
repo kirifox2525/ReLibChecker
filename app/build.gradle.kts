@@ -51,7 +51,7 @@ android {
   }
 
   defaultConfig {
-    applicationId = "com.kiri.project.relibchecker"
+    applicationId = "com.kiri.project.libchecker"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 

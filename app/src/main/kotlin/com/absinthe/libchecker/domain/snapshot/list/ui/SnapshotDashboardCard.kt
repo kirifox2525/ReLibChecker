@@ -53,7 +53,8 @@ internal fun SnapshotDashboardCard(
   Box(
     modifier = Modifier
       .fillMaxWidth()
-      .padding(horizontal = LcSize.pageInset, vertical = 6.dp)
+      .padding(horizontal = LcSize.pageInset)
+      .padding(top = 6.dp, bottom = LcSize.groupGap)
   ) {
     Card(
       modifier = Modifier

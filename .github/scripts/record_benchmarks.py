@@ -96,7 +96,7 @@ def record(serial, history, retry_percent):
     previous = sorted(root.glob("*/complete.json"))
     run = root / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
     package = subprocess.check_output(
-        ["adb", "-s", serial, "shell", "dumpsys", "package", "com.kiri.project.relibchecker.debug"], text=True
+        ["adb", "-s", serial, "shell", "dumpsys", "package", "com.kiri.project.libchecker.debug"], text=True
     )
     version = re.search(r"^\s*versionName=(.+)$", package, re.MULTILINE)
     code = re.search(r"^\s*versionCode=(\d+)", package, re.MULTILINE)

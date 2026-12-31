@@ -14,12 +14,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,6 +49,7 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -73,6 +73,7 @@ import com.absinthe.libchecker.ui.theme.LcSize
 import com.chad.library.adapter.base.viewholder.BaseViewHolder
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal class SnapshotListRowAdapter(
@@ -139,16 +140,30 @@ internal class SnapshotListRowView(context: Context) : AbstractComposeView(conte
     SnapshotListRow(
       data = item,
       modifier = Modifier
+        .padding(horizontal = LcSize.pageInset)
         .clearAndSetSemantics {
           testTag = "snapshot_row_${item.packageName}"
           contentDescription = item.contentDescription
           role = Role.Button
           onClick { performClick() }
         }
+        .squircleClip(LcSize.cardRadius)
         .clickable { performClick() }
     )
   }
 }
+
+private val snapshotDetailFont by lazy {
+  FontFamily(Typeface.create("sans-serif-condensed", Typeface.NORMAL))
+}
+
+private val snapshotDetailStyle
+  @Composable get() = MiuixTheme.textStyles.footnote1.copy(
+    fontFamily = snapshotDetailFont,
+    fontSize = 12.sp,
+    lineHeight = 15.sp,
+    letterSpacing = 0.sp
+  )
 
 @Composable
 internal fun SnapshotListRow(
@@ -159,151 +174,165 @@ internal fun SnapshotListRow(
   val isNewOrDeleted = data.isNewInstalled || data.isDeleted
   val secondaryColor = colors.onSurfaceVariantSummary
 
-  Row(
+  Box(
     modifier = modifier
       .fillMaxWidth()
-      .height(IntrinsicSize.Min)
       .heightIn(min = LcSize.minRow)
       .alpha(if (data.isDeleted) 0.65f else 1f)
-      .padding(horizontal = LcSize.pageInset, vertical = 10.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(LcSize.groupGap)
+      .padding(horizontal = LcSize.pageInset, vertical = 12.dp)
   ) {
-    AndroidView(
-      factory = { ctx ->
-        AppCompatImageView(ctx).apply {
-          importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-      },
-      update = { imageView ->
-        when (val source = data.iconSource) {
-          is SnapshotPackageIconSource.InstalledPackage -> imageView.load(source.packageInfo)
-
-          SnapshotPackageIconSource.Fallback,
-          null -> imageView.load(R.drawable.ic_icon_blueprint)
-        }
-      },
-      modifier = Modifier.size(LcSize.listIcon)
-    )
-
-    Column(
-      modifier = Modifier.weight(1f),
-      verticalArrangement = Arrangement.spacedBy(2.dp)
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(end = if (isNewOrDeleted) 0.dp else 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(LcSize.groupGap)
     ) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-      ) {
-        Text(
-          text = data.appName.text.toStyledAnnotatedString(
-            highlightText = data.highlightText,
-            highlightColor = colors.primary
-          ),
-          modifier = Modifier.weight(1f, fill = false),
-          style = MiuixTheme.textStyles.main.copy(
-            fontSize = 16.sp,
-            lineHeight = 21.sp,
-            fontWeight = FontWeight.Medium
-          ),
-          color = colors.onSurface,
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis
-        )
-        if (data.appName.showTrackIcon) {
-          Icon(
-            painter = painterResource(R.drawable.ic_track_two_tone),
-            contentDescription = null,
-            modifier = Modifier.size(15.dp),
-            tint = secondaryColor
-          )
-        }
-        data.appName.packageStateLabel?.let { stateLabel ->
-          SnapshotStateBadge(stateLabel)
-        }
-      }
+      AndroidView(
+        factory = { ctx ->
+          AppCompatImageView(ctx).apply {
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+          }
+        },
+        update = { imageView ->
+          when (val source = data.iconSource) {
+            is SnapshotPackageIconSource.InstalledPackage -> imageView.load(source.packageInfo)
 
-      Text(
-        text = data.packageName.toStyledAnnotatedString(
-          highlightText = data.highlightText,
-          highlightColor = colors.primary
-        ),
-        style = MiuixTheme.textStyles.body2,
-        color = secondaryColor,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis
+            SnapshotPackageIconSource.Fallback,
+            null -> imageView.load(R.drawable.ic_icon_blueprint)
+          }
+        },
+        modifier = Modifier.size(LcSize.listIcon)
       )
 
-      if (data.versionInfo.isNotEmpty()) {
-        Text(
-          text = data.versionInfo.toStyledAnnotatedString(),
-          style = MiuixTheme.textStyles.footnote1,
-          color = colors.onSurfaceSecondary
-        )
-      }
-
-      data.packageSize?.let { sizeData ->
-        Text(
-          text = sizeData.text.toStyledAnnotatedString(),
-          style = MiuixTheme.textStyles.footnote1,
-          color = secondaryColor
-        )
-      }
-
-      if (data.apiText.isNotBlank()) {
-        Text(
-          text = data.apiText.toStyledAnnotatedString(),
-          style = MiuixTheme.textStyles.footnote1,
-          color = secondaryColor,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis
-        )
-      }
-
-      SnapshotAbiRow(
-        old = data.abi.abiDisplayData.old,
-        new = data.abi.abiDisplayData.new,
-        showChangedAbi = data.abi.showChangedAbi,
-        tintChangedAbiBadge = data.abi.tintChangedAbiBadge
-      )
-
-      data.updateTimeDisplayData?.let { updateTime ->
-        val timeText = when (val t = updateTime.text) {
-          SnapshotUpdateTimeText.Preinstalled -> stringResource(R.string.snapshot_preinstalled_app)
-          is SnapshotUpdateTimeText.LastUpdated -> stringResource(R.string.format_last_updated).format(t.timeText)
-        }
+      Column(modifier = Modifier.weight(1f)) {
         Row(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
           Text(
-            text = timeText,
-            style = MiuixTheme.textStyles.footnote1,
+            text = data.appName.text.toStyledAnnotatedString(
+              highlightText = data.highlightText,
+              highlightColor = colors.primary
+            ),
+            modifier = Modifier.weight(1f, fill = false),
+            style = MiuixTheme.textStyles.main.copy(
+              fontSize = 16.sp,
+              lineHeight = 21.sp,
+              fontWeight = FontWeight.Medium
+            ),
+            color = colors.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+          )
+          if (data.appName.showTrackIcon) {
+            Icon(
+              painter = painterResource(R.drawable.ic_track_two_tone),
+              contentDescription = null,
+              modifier = Modifier.size(15.dp),
+              tint = secondaryColor
+            )
+          }
+          data.appName.packageStateLabel?.let { stateLabel ->
+            SnapshotStateBadge(stateLabel)
+          }
+        }
+
+        Text(
+          text = data.packageName.toStyledAnnotatedString(
+            highlightText = data.highlightText,
+            highlightColor = colors.primary
+          ),
+          style = MiuixTheme.textStyles.body2.copy(
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.Medium
+          ),
+          color = secondaryColor,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis
+        )
+
+        if (data.versionInfo.isNotEmpty()) {
+          Text(
+            text = data.versionInfo.toStyledAnnotatedString(),
+            style = snapshotDetailStyle,
+            color = secondaryColor
+          )
+        }
+
+        data.packageSize?.let { sizeData ->
+          val size = sizeData.text.toStyledAnnotatedString()
+          val split = sizeData.breakStart
+          if (split in 1 until size.length) {
+            // Keep the delta together when the comparison and delta cannot fit on one line.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+              val end = if (size[split - 1] == ' ') split - 1 else split
+              Text(size.subSequence(0, end), style = snapshotDetailStyle, color = secondaryColor)
+              Text(size.subSequence(split, size.length), style = snapshotDetailStyle, color = secondaryColor)
+            }
+          } else {
+            Text(size, style = snapshotDetailStyle, color = secondaryColor)
+          }
+        }
+
+        if (data.apiText.isNotBlank()) {
+          Text(
+            text = data.apiText.toStyledAnnotatedString(),
+            style = snapshotDetailStyle,
             color = secondaryColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
           )
-          if (updateTime.isApexPackage) {
+        }
+
+        SnapshotAbiRow(
+          old = data.abi.abiDisplayData.old,
+          new = data.abi.abiDisplayData.new,
+          showChangedAbi = data.abi.showChangedAbi,
+          tintChangedAbiBadge = data.abi.tintChangedAbiBadge
+        )
+
+        data.updateTimeDisplayData?.let { updateTime ->
+          val timeText = when (val t = updateTime.text) {
+            SnapshotUpdateTimeText.Preinstalled -> stringResource(R.string.snapshot_preinstalled_app)
+            is SnapshotUpdateTimeText.LastUpdated -> stringResource(R.string.format_last_updated).format(t.timeText)
+          }
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+          ) {
             Text(
-              text = "APEX",
-              style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Medium),
-              color = colors.primary,
-              modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .background(colors.primary.copy(alpha = 0.12f))
-                .padding(horizontal = 5.dp, vertical = 1.dp)
+              text = timeText,
+              style = snapshotDetailStyle,
+              color = secondaryColor,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis
             )
+            if (updateTime.isApexPackage) {
+              Text(
+                text = "APEX",
+                style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Medium),
+                color = colors.primary,
+                modifier = Modifier
+                  .clip(RoundedCornerShape(4.dp))
+                  .background(colors.primary.copy(alpha = 0.12f))
+                  .padding(horizontal = 5.dp, vertical = 1.dp)
+              )
+            }
           }
         }
       }
     }
 
+    // Measure the indicator after the text so wrapped size changes cannot clip the ABI row.
     if (!isNewOrDeleted) {
-      SnapshotStateSegments(
-        added = data.stateIndicator.added > 0,
-        removed = data.stateIndicator.removed > 0,
-        changed = data.stateIndicator.changed > 0,
-        moved = data.stateIndicator.moved > 0
-      )
+      Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
+        SnapshotStateSegments(
+          added = data.stateIndicator.added > 0,
+          removed = data.stateIndicator.removed > 0,
+          changed = data.stateIndicator.changed > 0,
+          moved = data.stateIndicator.moved > 0
+        )
+      }
     }
   }
 }
@@ -341,7 +370,7 @@ private fun SnapshotAbiRow(
     if (showChangedAbi && new != null) {
       Text(
         text = ARROW,
-        style = MiuixTheme.textStyles.footnote1,
+        style = snapshotDetailStyle,
         color = colors.onSurfaceVariantSummary
       )
       SnapshotAbiChip(
@@ -371,7 +400,7 @@ private fun SnapshotAbiChip(
     }
     Text(
       text = item.text,
-      style = MiuixTheme.textStyles.footnote1,
+      style = snapshotDetailStyle,
       color = tint,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis

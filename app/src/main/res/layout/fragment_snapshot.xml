@@ -12,14 +12,25 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent" />
 
-  <rikka.widget.borderview.BorderRecyclerView
-    android:id="@android:id/list"
+  <FrameLayout
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:clipToPadding="false"
-    android:scrollbars="none"
-    app:borderBottomVisibility="never"
-    app:borderTopDrawable="@null"
-    app:borderTopVisibility="whenTop" />
+    android:layout_height="match_parent">
+
+    <androidx.compose.ui.platform.ComposeView
+      android:id="@+id/snapshot_group"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:importantForAccessibility="noHideDescendants" />
+
+    <rikka.widget.borderview.BorderRecyclerView
+      android:id="@android:id/list"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:clipToPadding="false"
+      android:scrollbars="none"
+      app:borderBottomVisibility="never"
+      app:borderTopDrawable="@null"
+      app:borderTopVisibility="whenTop" />
+  </FrameLayout>
 
 </com.absinthe.libchecker.view.app.CustomViewFlipper>

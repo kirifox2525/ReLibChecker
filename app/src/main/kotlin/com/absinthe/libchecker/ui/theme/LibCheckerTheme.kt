@@ -64,18 +64,7 @@ internal fun AppearanceSettings.isDarkTheme(): Boolean = when (NightModeResolver
 @Composable
 internal fun LibCheckerTheme(appearance: AppearanceSettings, content: @Composable () -> Unit) {
   val dark = appearance.isDarkTheme()
-  val monet = appearance.useMaterialColors && OsUtils.atLeastS()
-  val controller = remember(dark, monet) {
-    ThemeController(
-      colorSchemeMode = when {
-        monet && dark -> ColorSchemeMode.MonetDark
-        monet -> ColorSchemeMode.MonetLight
-        dark -> ColorSchemeMode.Dark
-        else -> ColorSchemeMode.Light
-      },
-      isDark = dark
-    )
-  }
+  val controller = rememberAppearanceController(appearance, dark)
   val view = LocalView.current
   if (!view.isInEditMode) {
     SideEffect {
@@ -102,5 +91,21 @@ internal fun LibCheckerTheme(appearance: AppearanceSettings, content: @Composabl
   }
   CompositionLocalProvider(LocalAppearance provides appearance) {
     MiuixTheme(controller = controller, textStyles = typography, content = content)
+  }
+}
+
+@Composable
+internal fun rememberAppearanceController(appearance: AppearanceSettings, dark: Boolean): ThemeController {
+  val monet = appearance.useMaterialColors && OsUtils.atLeastS()
+  return remember(dark, monet) {
+    ThemeController(
+      colorSchemeMode = when {
+        monet && dark -> ColorSchemeMode.MonetDark
+        monet -> ColorSchemeMode.MonetLight
+        dark -> ColorSchemeMode.Dark
+        else -> ColorSchemeMode.Light
+      },
+      isDark = dark
+    )
   }
 }
