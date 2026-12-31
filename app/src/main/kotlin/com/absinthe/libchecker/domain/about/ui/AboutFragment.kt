@@ -1,6 +1,5 @@
 package com.absinthe.libchecker.domain.about.ui
 
-import android.animation.Animator
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -27,7 +26,6 @@ import com.absinthe.libchecker.domain.settings.presentation.SettingsViewModel
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.settings.repository.GitHubCredentialsRepository
 import com.absinthe.libchecker.ui.base.IAppBarContainer
-import com.absinthe.libchecker.ui.base.createMiuixNavAnimator
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.JsonUtil
 import com.absinthe.libchecker.utils.SPUtils
@@ -124,8 +122,6 @@ class AboutFragment : Fragment() {
       loaded.firstOrNull { it.uniqueId == selectedLibraryId }?.let(::openLibrary)
     }
   }
-
-  override fun onCreateAnimator(transit: Int, enter: Boolean, nextAnim: Int): Animator? = createMiuixNavAnimator(nextAnim) ?: super.onCreateAnimator(transit, enter, nextAnim)
 
   override fun onDestroyView() {
     developersLoadJob?.cancel()

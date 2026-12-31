@@ -208,7 +208,11 @@ class AppearanceSettingsNavigationInstrumentedTest {
         assertEquals(R.id.navigation_settings, activity.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId)
         activity.onBackPressedDispatcher.onBackPressed()
       }
-      scenario.await { ((it.currentSettings() as? SettingsFragment)?.listView?.childCount ?: 0) > 0 }
+      scenario.await {
+        val root = it.currentSettings() as? SettingsFragment
+        val layout = root?.listView?.layoutManager as? LinearLayoutManager
+        layout?.findViewByPosition(firstPosition)?.top == firstTop
+      }
       scenario.onActivity { activity ->
         val root = activity.currentSettings() as SettingsFragment
         val layout = root.listView.layoutManager as LinearLayoutManager
@@ -324,8 +328,7 @@ class AppearanceSettingsNavigationInstrumentedTest {
 
   private fun MainActivity.currentSettings(): Fragment? = supportFragmentManager.fragments
     .filterIsInstance<SettingsContainerFragment>().firstOrNull()
-    ?.childFragmentManager?.findFragmentById(R.id.settings_content)
-    ?.takeIf { it.isResumed && !it.isHidden }
+    ?.childFragmentManager?.fragments?.lastOrNull { it.isResumed && it.view?.isShown == true }
 
   private fun ActivityScenario<MainActivity>.await(condition: (MainActivity) -> Boolean) {
     val deadline = SystemClock.uptimeMillis() + 10_000L

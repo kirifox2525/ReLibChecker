@@ -30,6 +30,7 @@ android-test = { id = "com.android.test", version.ref = "agp" }
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version = "3.0.8" }
 gms = { id = "com.google.gms.google-services", version = "4.6.0" }
 hiddenApiRefine = { id = "dev.rikka.tools.refine", version.ref = "hiddenApiRefine" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version = "2.3.16" }
@@ -121,6 +122,9 @@ firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
 firebase-sessions = { module = "com.google.firebase:firebase-sessions", version = { strictly = "4.0.2" } }
 hiddenApiBypass = "org.lsposed.hiddenapibypass:hiddenapibypass:6.2"
 lc-rules = "com.github.LibChecker:LibChecker-Rules-Bundle:48"
+kotlinX-serialization-core = "org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0"
+miuix-nav = { module = "top.yukonga.miuix.kmp:miuix-nav", version.ref = "miuix" }
+androidX-fragmentCompose = "androidx.fragment:fragment-compose:1.9.2"
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference", version.ref = "miuix" }
 miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass", version.ref = "miuix" }

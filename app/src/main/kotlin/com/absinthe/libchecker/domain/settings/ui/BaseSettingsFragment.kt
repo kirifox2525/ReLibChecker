@@ -1,6 +1,5 @@
 package com.absinthe.libchecker.domain.settings.ui
 
-import android.animation.Animator
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -40,7 +39,6 @@ import com.absinthe.libchecker.domain.settings.presentation.SettingsViewModel
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.base.IAppBarContainer
 import com.absinthe.libchecker.ui.base.ThemedListHost
-import com.absinthe.libchecker.ui.base.createMiuixNavAnimator
 import com.absinthe.libchecker.ui.components.SubpageTopBar
 import com.absinthe.libchecker.ui.preference.buildPreferenceItemRenderState
 import com.absinthe.libchecker.ui.preference.findPreferencePosition
@@ -110,8 +108,6 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
 
   // The preference hierarchy owns persistence and visibility. Keep the existing scrolling
   // host for app-bar anchors, blur and restoration, with a single theme for all pooled rows.
-  override fun onCreateAnimator(transit: Int, enter: Boolean, nextAnim: Int): Animator? = createMiuixNavAnimator(nextAnim) ?: super.onCreateAnimator(transit, enter, nextAnim)
-
   override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
     val list = super.onCreateView(inflater, container, savedInstanceState)
     return ThemedListHost(

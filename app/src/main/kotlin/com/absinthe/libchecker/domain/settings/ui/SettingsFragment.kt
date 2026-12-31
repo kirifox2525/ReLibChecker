@@ -141,7 +141,7 @@ class SettingsFragment : BaseSettingsFragment() {
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     super.onCreatePreferences(savedInstanceState, rootKey)
     findPreference<ListPreference>(Constants.PREF_LOCALE)?.let(::bindLocalePreference)
-    findPreference<Preference>(APPEARANCE_PREFERENCE_KEY)?.bindDebouncedClick {
+    findPreference<Preference>(APPEARANCE_PREFERENCE_KEY)?.bindClick {
       (parentFragment as SettingsContainerFragment).openAppearance()
     }
     findPreference<TwoStatePreference>(Constants.PREF_APK_ANALYTICS)?.apply {
@@ -206,7 +206,7 @@ class SettingsFragment : BaseSettingsFragment() {
 
     findPreference<Preference>(Constants.PREF_ABOUT)?.apply {
       summary = "${BuildConfig.VERSION_NAME}(${BuildConfig.VERSION_CODE})"
-      bindDebouncedClick { (parentFragment as SettingsContainerFragment).openAbout() }
+      bindClick { (parentFragment as SettingsContainerFragment).openAbout() }
     }
     findPreference<Preference>(Constants.PREF_GITHUB_API_TOKEN)?.let(::bindGitHubTokenPreference)
     findPreference<TwoStatePreference>(Constants.PREF_ANONYMOUS_ANALYTICS)?.isVisible =
@@ -417,6 +417,7 @@ class SettingsFragment : BaseSettingsFragment() {
 
   override fun onResume() {
     super.onResume()
+    (parentFragment as? SettingsContainerFragment)?.restoreListAnchor(listView)
     settingsViewModel.checkForUpdates()
   }
 }

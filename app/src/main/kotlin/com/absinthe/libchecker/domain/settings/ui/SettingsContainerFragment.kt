@@ -2,124 +2,124 @@ package com.absinthe.libchecker.domain.settings.ui
 
 import android.os.Bundle
 import android.view.View
-import androidx.activity.OnBackPressedCallback
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentManager
-import androidx.fragment.app.commit
-import androidx.fragment.app.commitNow
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
+import androidx.fragment.compose.AndroidFragment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.absinthe.libchecker.R
-import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.domain.about.ui.AboutFragment
 import com.absinthe.libchecker.domain.home.presentation.HomeDestination
 import com.absinthe.libchecker.domain.home.presentation.HomeViewModel
 import com.absinthe.libchecker.domain.home.presentation.SettingsSubpage
-import kotlinx.coroutines.launch
+import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
+import com.absinthe.libchecker.ui.navigation.LibCheckerNavigation
+import com.absinthe.libchecker.ui.navigation.LibCheckerRoute
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
+import top.yukonga.miuix.kmp.nav.core.NavController
+import top.yukonga.miuix.kmp.nav.core.rememberNavController
 
 internal const val APPEARANCE_PREFERENCE_KEY = "appearance"
 
 class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container) {
   private val home: HomeViewModel by activityViewModel()
-  private val backStackListener = FragmentManager.OnBackStackChangedListener { updateNavigation() }
+  private val appearance: AppearanceSettingsRepository by inject()
+  private var navigator: NavController? = null
 
-  private val currentPage
-    get() = childFragmentManager.fragments.lastOrNull { it.id == R.id.settings_content && !it.isHidden }
-      ?: childFragmentManager.findFragmentById(R.id.settings_content)
+  // The root list can leave composition before its Fragment receives onSaveInstanceState.
+  private var listAnchor: IntArray? = null
 
-  private val subpage
-    get() = when (currentPage) {
-      is AppearanceSettingsFragment -> SettingsSubpage.APPEARANCE
-      is AboutFragment -> SettingsSubpage.ABOUT
-      else -> null
-    }
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    listAnchor = savedInstanceState?.getIntArray("settings_list_anchor")
+  }
 
-  private val backCallback = object : OnBackPressedCallback(false) {
-    override fun handleOnBackPressed() {
-      closeSubpage(immediate = false)
+  override fun onSaveInstanceState(outState: Bundle) {
+    super.onSaveInstanceState(outState)
+    listAnchor?.let { outState.putIntArray("settings_list_anchor", it) }
+  }
+
+  internal fun restoreListAnchor(list: RecyclerView) {
+    val anchor = listAnchor ?: return
+    val layout = list.layoutManager as? LinearLayoutManager ?: return
+    // PreferenceFragment binds its adapter asynchronously. Restore after the first real layout.
+    list.doOnPreDraw {
+      if (navigator?.backStack?.lastOrNull() != LibCheckerRoute.Settings || listAnchor !== anchor) return@doOnPreDraw
+      listAnchor = null
+      val row = layout.findViewByPosition(anchor[0])
+      if (row == null) {
+        layout.scrollToPositionWithOffset(anchor[0], anchor[1])
+      } else {
+        list.scrollBy(0, layout.getDecoratedTop(row) - list.paddingTop - anchor[1])
+      }
     }
   }
 
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
-    requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backCallback)
-    childFragmentManager.addOnBackStackChangedListener(backStackListener)
     childFragmentManager.setFragmentResultListener(AboutFragment.REQUEST_CHECK_UPDATES, viewLifecycleOwner) { _, _ ->
       val tag = InAppUpdateDialogFragment::class.java.name
       if (!childFragmentManager.isStateSaved && childFragmentManager.findFragmentByTag(tag) == null) {
         InAppUpdateDialogFragment().show(childFragmentManager, tag)
       }
     }
-    viewLifecycleOwner.lifecycleScope.launch {
-      viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-        home.navigation.collect { state ->
-          if (state.destination != HomeDestination.SETTINGS) closeSubpage(immediate = true)
+    (view as ComposeView).setLibCheckerContent(appearance) {
+      val controller = rememberNavController<LibCheckerRoute>(LibCheckerRoute.Settings)
+      DisposableEffect(controller) {
+        navigator = controller
+        onDispose { navigator = null }
+      }
+      val state by home.navigation.collectAsStateWithLifecycle()
+      val current = controller.backStack.lastOrNull()
+      LaunchedEffect(state.destination, current) {
+        if (state.destination != HomeDestination.SETTINGS) {
+          controller.popUntil { it == LibCheckerRoute.Settings }
+        } else {
+          home.showSettingsSubpage(
+            when (current) {
+              LibCheckerRoute.Appearance -> SettingsSubpage.APPEARANCE
+              LibCheckerRoute.About -> SettingsSubpage.ABOUT
+              else -> null
+            }
+          )
         }
       }
-    }
-    if (childFragmentManager.findFragmentById(R.id.settings_content) == null) {
-      childFragmentManager.commitNow {
-        replace(R.id.settings_content, SettingsFragment::class.java, null)
+
+      // AndroidFragment preserves the existing business owners while NavDisplay owns transitions and back.
+      LibCheckerNavigation(controller) {
+        entry<LibCheckerRoute.Settings> { AndroidFragment<SettingsFragment>(Modifier.fillMaxSize()) }
+        entry<LibCheckerRoute.Appearance> { AndroidFragment<AppearanceSettingsFragment>(Modifier.fillMaxSize()) }
+        entry<LibCheckerRoute.About> { AndroidFragment<AboutFragment>(Modifier.fillMaxSize()) }
       }
     }
   }
 
-  fun openAppearance() {
-    openSubpage(AppearanceSettingsFragment::class.java, APPEARANCE_PREFERENCE_KEY)
-  }
+  fun openAppearance() = open(LibCheckerRoute.Appearance)
 
-  fun openAbout() {
-    openSubpage(AboutFragment::class.java, Constants.PREF_ABOUT)
-  }
+  fun openAbout() = open(LibCheckerRoute.About)
 
-  private fun openSubpage(destination: Class<out Fragment>, key: String) {
-    if (childFragmentManager.isStateSaved || subpage != null) return
-    val base = currentPage
-    childFragmentManager.commit {
-      setReorderingAllowed(true)
-      setCustomAnimations(
-        R.anim.miuix_nav_enter,
-        R.anim.miuix_nav_exit,
-        R.anim.miuix_nav_pop_enter,
-        R.anim.miuix_nav_pop_exit
-      )
-      if (base != null) {
-        hide(base)
+  private fun open(route: LibCheckerRoute) {
+    val controller = navigator ?: return
+    if (controller.backStack.lastOrNull() == LibCheckerRoute.Settings && !childFragmentManager.isStateSaved) {
+      val root = childFragmentManager.fragments.filterIsInstance<SettingsFragment>().firstOrNull { it.view != null }
+      val list = root?.listView
+      val layout = list?.layoutManager as? LinearLayoutManager
+      if (layout != null) {
+        val position = layout.findFirstVisibleItemPosition()
+        layout.findViewByPosition(position)?.let { row ->
+          listAnchor = intArrayOf(position, layout.getDecoratedTop(row) - list.paddingTop)
+        }
       }
-      add(R.id.settings_content, destination, null)
-      addToBackStack(key)
+      controller.push(route)
     }
-  }
-
-  private fun closeSubpage(immediate: Boolean) {
-    if (!childFragmentManager.isStateSaved && childFragmentManager.backStackEntryCount > 0) {
-      if (immediate) {
-        childFragmentManager.popBackStackImmediate()
-      } else {
-        childFragmentManager.popBackStack()
-      }
-    }
-  }
-
-  override fun onResume() {
-    super.onResume()
-    updateNavigation()
-  }
-
-  override fun onPause() {
-    backCallback.isEnabled = false
-    super.onPause()
-  }
-
-  override fun onDestroyView() {
-    childFragmentManager.removeOnBackStackChangedListener(backStackListener)
-    super.onDestroyView()
-  }
-
-  private fun updateNavigation() {
-    backCallback.isEnabled = isResumed && subpage != null
-    home.showSettingsSubpage(subpage)
   }
 }

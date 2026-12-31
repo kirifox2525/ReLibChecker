@@ -55,12 +55,15 @@ internal fun ComposeView.setLibCheckerContent(
 }
 
 @Composable
+internal fun AppearanceSettings.isDarkTheme(): Boolean = when (NightModeResolver.resolve(darkMode)) {
+  AppCompatDelegate.MODE_NIGHT_YES -> true
+  AppCompatDelegate.MODE_NIGHT_NO -> false
+  else -> isSystemInDarkTheme()
+}
+
+@Composable
 internal fun LibCheckerTheme(appearance: AppearanceSettings, content: @Composable () -> Unit) {
-  val dark = when (NightModeResolver.resolve(appearance.darkMode)) {
-    AppCompatDelegate.MODE_NIGHT_YES -> true
-    AppCompatDelegate.MODE_NIGHT_NO -> false
-    else -> isSystemInDarkTheme()
-  }
+  val dark = appearance.isDarkTheme()
   val monet = appearance.useMaterialColors && OsUtils.atLeastS()
   val controller = remember(dark, monet) {
     ThemeController(

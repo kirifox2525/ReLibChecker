@@ -1,6 +1,5 @@
 package com.absinthe.libchecker.domain.settings.ui
 
-import android.animation.Animator
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -13,12 +12,11 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.domain.settings.presentation.SettingsViewModel
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.base.IAppBarContainer
-import com.absinthe.libchecker.ui.base.createMiuixNavAnimator
+import com.absinthe.libchecker.ui.theme.LocalAppearance
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.Telemetry
 import org.koin.android.ext.android.inject
@@ -42,9 +40,7 @@ class AppearanceSettingsFragment : Fragment() {
       val containerHost = activity as? IAppBarContainer
       val startInset = containerHost?.padContentStartInsetDp ?: 0.dp
       val centerObstructionStart = containerHost?.homeTopBarCenterObstructionStart ?: Dp.Unspecified
-      val currentAppearance by settingsViewModel.appearanceValues.collectAsStateWithLifecycle(
-        initialValue = settingsViewModel.appearance
-      )
+      val currentAppearance = LocalAppearance.current
       AppearanceScreen(
         appearance = currentAppearance,
         legacySnapshotDetail = legacySnapshotDetail,
@@ -74,8 +70,6 @@ class AppearanceSettingsFragment : Fragment() {
     }
     return host
   }
-
-  override fun onCreateAnimator(transit: Int, enter: Boolean, nextAnim: Int): Animator? = createMiuixNavAnimator(nextAnim) ?: super.onCreateAnimator(transit, enter, nextAnim)
 
   private fun applyDarkMode(selectedValue: String) {
     if (settingsViewModel.appearance.darkMode == selectedValue) return

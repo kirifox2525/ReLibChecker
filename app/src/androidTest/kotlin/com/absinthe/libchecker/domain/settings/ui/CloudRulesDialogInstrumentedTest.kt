@@ -61,7 +61,7 @@ class CloudRulesDialogInstrumentedTest {
       val update = context.getString(R.string.settings_update_available)
       fun MainActivity.settings(): SettingsFragment {
         val container = supportFragmentManager.fragments.filterIsInstance<SettingsContainerFragment>().single()
-        return container.childFragmentManager.findFragmentById(R.id.settings_content) as SettingsFragment
+        return container.childFragmentManager.fragments.filterIsInstance<SettingsFragment>().single()
       }
 
       fun awaitBadge(visible: Boolean) {

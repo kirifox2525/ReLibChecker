@@ -9,8 +9,6 @@ import android.view.View
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -35,9 +33,9 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
+import com.absinthe.libchecker.ui.components.LibCheckerOverlayScaffold
 import com.absinthe.libchecker.ui.theme.LocalAppearance
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
-import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -167,11 +165,7 @@ internal class ThemedListHost(
           LocalThemedListBackdrop provides if (blurEnabled) backdrop else null,
           LocalThemedListPopupTracker provides ::onPopupExpandedChange
         ) {
-          Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets(0)
-          ) {
+          LibCheckerOverlayScaffold {
             val parent = rememberCompositionContext()
             SideEffect {
               rowContext = parent

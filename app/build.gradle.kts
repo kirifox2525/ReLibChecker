@@ -4,6 +4,7 @@ import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
+  alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.kotlin.parcelize)
   alias(libs.plugins.protobuf)
   alias(libs.plugins.hiddenApiRefine)
@@ -178,6 +179,9 @@ dependencies {
   implementation(libs.androidX.activity.compose)
   implementation(libs.androidX.lifecycle.compose)
   implementation(libs.miuix.ui)
+  implementation(libs.miuix.nav)
+  implementation(libs.kotlinX.serialization.core)
+  implementation(libs.androidX.fragmentCompose)
   implementation(libs.miuix.glass)
   implementation(libs.miuix.preference)
   implementation(libs.miuix.icons)

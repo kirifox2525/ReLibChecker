@@ -2,6 +2,7 @@ package com.absinthe.libchecker.ui.components
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -16,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -23,14 +25,60 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.absinthe.libchecker.ui.theme.LcSize
+import com.absinthe.libchecker.ui.theme.LocalAppearance
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
+
+// Pages handle status, caption and navigation insets in their scrolling content.
+// Only the body is sampled: bars and dialogs must never sample their own pixels.
+@Composable
+internal fun LibCheckerScaffold(
+  blurEnabled: Boolean = LocalAppearance.current.effectiveBlurEnabled,
+  hostPopups: Boolean = true,
+  topBar: @Composable BoxScope.(Backdrop?) -> Unit,
+  overlays: @Composable (Backdrop?) -> Unit = {},
+  content: @Composable () -> Unit
+) {
+  val surface = MiuixTheme.colorScheme.surface
+  val backdrop = if (blurEnabled && isRuntimeShaderSupported()) rememberLayerBackdrop(backgroundColor = surface) else null
+  Scaffold(
+    modifier = Modifier.fillMaxSize(),
+    containerColor = surface,
+    contentWindowInsets = WindowInsets(0),
+    popupHost = { if (hostPopups) MiuixPopupHost() }
+  ) {
+    Box(Modifier.fillMaxSize()) {
+      Box(Modifier.fillMaxSize().then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
+        content()
+      }
+      topBar(backdrop)
+    }
+    overlays(backdrop)
+  }
+}
+
+// Embedded list and window overlays already receive a backdrop from their View host.
+@Composable
+internal fun LibCheckerOverlayScaffold(content: @Composable () -> Unit) {
+  Scaffold(
+    modifier = Modifier.fillMaxSize(),
+    containerColor = Color.Transparent,
+    contentWindowInsets = WindowInsets(0)
+  ) {
+    content()
+  }
+}
 
 /**
  * One per Compose root: Scaffold owns popups. An inset XML host keeps control of its window

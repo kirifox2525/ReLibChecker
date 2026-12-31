@@ -69,6 +69,7 @@ import org.junit.Test
 import org.koin.core.context.GlobalContext
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.darkColorScheme
 
 class MiuixInteropInstrumentedTest {
   @get:Rule
@@ -153,7 +154,7 @@ class MiuixInteropInstrumentedTest {
 
       page.settings.value = page.settings.value.copy(darkMode = Constants.DARK_MODE_ON)
       compose.waitUntil(5_000) { surface.luminance() < 0.5f }
-      assertTrue(surface != Color.Black)
+      assertEquals(darkColorScheme().surface, surface)
       assertEquals(false to false, barIcons())
       page.settings.value = page.settings.value.copy(isAmoledTheme = true)
       compose.waitUntil(5_000) { surface == Color.Black }
@@ -295,7 +296,7 @@ class MiuixInteropInstrumentedTest {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): ComposeView {
       val real = GlobalContext.get().get<AppearanceSettingsRepository>()
-      settings = MutableStateFlow(real.appearance.copy(darkMode = Constants.DARK_MODE_OFF, isAmoledTheme = false))
+      settings = MutableStateFlow(real.appearance.copy(darkMode = Constants.DARK_MODE_OFF, isAmoledTheme = false, useMaterialColors = false))
       val isolated = object : AppearanceSettingsRepository by real {
         override val appearance get() = settings.value
         override val appearanceValues = settings

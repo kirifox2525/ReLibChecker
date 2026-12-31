@@ -378,7 +378,7 @@ class FloatingNavigationPreferenceInstrumentedTest {
 
   private fun MainActivity.appearanceVisible(): Boolean {
     val page = supportFragmentManager.fragments.filterIsInstance<SettingsContainerFragment>().firstOrNull()
-      ?.childFragmentManager?.findFragmentById(R.id.settings_content)
+      ?.childFragmentManager?.fragments?.lastOrNull { it.isResumed && it.view?.isShown == true }
     return page is AppearanceSettingsFragment && page.isResumed && page.view?.isShown == true
   }
 

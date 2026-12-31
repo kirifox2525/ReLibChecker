@@ -32,7 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,21 +65,16 @@ import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.URLManager
 import com.absinthe.libchecker.domain.about.model.DeveloperInfo
 import com.absinthe.libchecker.domain.about.model.DevelopersDialogState
-import com.absinthe.libchecker.ui.base.LocalThemedListBackdrop
-import com.absinthe.libchecker.ui.base.LocalThemedListPopupTracker
-import com.absinthe.libchecker.ui.base.RootOverlay
 import com.absinthe.libchecker.ui.components.AppIcon
+import com.absinthe.libchecker.ui.components.LibCheckerScaffold
 import com.absinthe.libchecker.ui.components.SubpageTopBar
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.mikepenz.aboutlibraries.entity.Library
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBarState
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
@@ -116,7 +110,6 @@ internal fun AboutScreen(
   val colors = MiuixTheme.colorScheme
   val density = LocalDensity.current
   val shaderSupported = isRuntimeShaderSupported()
-  val backdrop = if (shaderSupported) rememberLayerBackdrop(backgroundColor = colors.surface) else null
   val heroTravel = remember { mutableIntStateOf(0) }
   var topBarHeightPx by remember { mutableIntStateOf(0) }
   val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -128,131 +121,9 @@ internal fun AboutScreen(
   val showTitle by remember(progress) { derivedStateOf { progress() >= 0.45f } }
   val titleAlpha by animateFloatAsState(if (showTitle) 1f else 0f, tween(200), label = "aboutTitleAlpha")
 
-  Scaffold(
-    modifier = Modifier.fillMaxSize(),
-    containerColor = colors.surface,
-    contentWindowInsets = WindowInsets(0)
-  ) {
-    Box(modifier = Modifier.fillMaxSize()) {
-      Os3BackgroundEffect(
-        modifier = Modifier
-          .fillMaxSize()
-          .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
-        isFullSize = true,
-        alpha = { 1f - progress() }
-      ) {
-        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val bottomPad = navBottom + 24.dp
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(start = startInset)) {
-          val viewport = (maxHeight - topInset - bottomPad).coerceAtLeast(0.dp)
-          val shortViewport = viewport < 480.dp
-          Layout(
-            modifier = Modifier.fillMaxSize(),
-            content = {
-              AboutHeroHeader(
-                progress = progress,
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .padding(
-                    top = topInset + if (shortViewport) 48.dp else 84.dp,
-                    bottom = if (shortViewport) 56.dp else 96.dp
-                  )
-              )
-              Column(
-                modifier = Modifier
-                  .fillMaxSize()
-                  .verticalScroll(scrollState)
-                  .testTag("about_list")
-                  .padding(
-                    start = LcSize.pageInset,
-                    end = LcSize.pageInset,
-                    top = topInset,
-                    bottom = bottomPad
-                  ),
-                horizontalAlignment = Alignment.CenterHorizontally
-              ) {
-                Spacer(
-                  Modifier.layout { measurable, constraints ->
-                    val height = heroTravel.intValue
-                    val spacer = measurable.measure(
-                      constraints.copy(minHeight = height, maxHeight = height)
-                    )
-                    layout(spacer.width, spacer.height) { spacer.placeRelative(0, 0) }
-                  }
-                )
-                Box(
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = viewport)
-                ) {
-                  Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                  ) {
-                    AboutCard(shaderSupported) {
-                      ArrowPreference(
-                        title = stringResource(R.string.settings_get_updates),
-                        endActions = {
-                          Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                          ) {
-                            AboutEndLabel(stringResource(R.string.about_check_updates))
-                            if (updateBadgeVisible) {
-                              Box(
-                                Modifier
-                                  .size(7.dp)
-                                  .clip(CircleShape)
-                                  .background(colors.error)
-                              )
-                            }
-                          }
-                        },
-                        onClick = onCheckUpdates
-                      )
-                    }
-                    AboutCard(shaderSupported) {
-                      ArrowPreference(
-                        title = stringResource(R.string.about_devs),
-                        onClick = onDevelopers
-                      )
-                      ArrowPreference(
-                        title = stringResource(R.string.about_contribs),
-                        onClick = onContributors
-                      )
-                      ArrowPreference(
-                        title = stringResource(R.string.about_credits),
-                        onClick = onCredits
-                      )
-                    }
-                    AboutCard(shaderSupported) {
-                      ArrowPreference(
-                        title = stringResource(R.string.about_view_source_code),
-                        endActions = { AboutEndLabel("GitHub") },
-                        onClick = { onOpenUrl(URLManager.GITHUB_REPO_PAGE) }
-                      )
-                      ArrowPreference(
-                        title = stringResource(R.string.about_libraries),
-                        modifier = Modifier.testTag("about_open_source_licenses"),
-                        onClick = { onShowLicenses(true) }
-                      )
-                    }
-                  }
-                }
-              }
-            }
-          ) { measurables, constraints ->
-            val hero = measurables[0].measure(constraints.copy(minHeight = 0))
-            heroTravel.intValue = (hero.height - topInset.roundToPx()).coerceAtLeast(0)
-            val info = measurables[1].measure(constraints)
-            layout(info.width, info.height) {
-              hero.placeRelative(0, 0)
-              info.placeRelative(0, 0)
-            }
-          }
-        }
-      }
-
+  LibCheckerScaffold(
+    blurEnabled = blurActive,
+    topBar = { backdrop ->
       SubpageTopBar(
         title = stringResource(R.string.settings_about),
         showBack = true,
@@ -274,29 +145,8 @@ internal fun AboutScreen(
             }
           }
       )
-    }
-
-    RootOverlay {
-      val trackPopup = LocalThemedListPopupTracker.current
-      val overlayBackdrop = if (trackPopup != null) {
-        LocalThemedListBackdrop.current
-      } else if (blurActive) {
-        backdrop
-      } else {
-        null
-      }
-      val anyPopupVisible = showDevelopersSheet || showLicensesSheet || message != null
-      DisposableEffect(anyPopupVisible, trackPopup) {
-        if (anyPopupVisible) {
-          trackPopup?.invoke(true)
-        }
-        onDispose {
-          if (anyPopupVisible) {
-            trackPopup?.invoke(false)
-          }
-        }
-      }
-
+    },
+    overlays = { overlayBackdrop ->
       GlassBottomSheet(
         backdrop = overlayBackdrop,
         show = showDevelopersSheet,
@@ -395,6 +245,122 @@ internal fun AboutScreen(
         openWebsite = onOpenUrl,
         dismiss = onDismissMessage
       )
+    }
+  ) {
+    Os3BackgroundEffect(
+      modifier = Modifier.fillMaxSize(),
+      alpha = { 1f - progress() }
+    ) {
+      val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+      val bottomPad = navBottom + 24.dp
+      BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(start = startInset)) {
+        val viewport = (maxHeight - topInset - bottomPad).coerceAtLeast(0.dp)
+        val shortViewport = viewport < 480.dp
+        Layout(
+          modifier = Modifier.fillMaxSize(),
+          content = {
+            AboutHeroHeader(
+              progress = progress,
+              modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                  top = topInset + if (shortViewport) 48.dp else 84.dp,
+                  bottom = if (shortViewport) 56.dp else 96.dp
+                )
+            )
+            Column(
+              modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .testTag("about_list")
+                .padding(
+                  start = LcSize.pageInset,
+                  end = LcSize.pageInset,
+                  top = topInset,
+                  bottom = bottomPad
+                ),
+              horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+              Spacer(
+                Modifier.layout { measurable, constraints ->
+                  val height = heroTravel.intValue
+                  val spacer = measurable.measure(
+                    constraints.copy(minHeight = height, maxHeight = height)
+                  )
+                  layout(spacer.width, spacer.height) { spacer.placeRelative(0, 0) }
+                }
+              )
+              Box(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .heightIn(min = viewport)
+              ) {
+                Column(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                  AboutCard(blurActive && shaderSupported) {
+                    ArrowPreference(
+                      title = stringResource(R.string.settings_get_updates),
+                      endActions = {
+                        Row(
+                          horizontalArrangement = Arrangement.spacedBy(6.dp),
+                          verticalAlignment = Alignment.CenterVertically
+                        ) {
+                          AboutEndLabel(stringResource(R.string.about_check_updates))
+                          if (updateBadgeVisible) {
+                            Box(
+                              Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(colors.error)
+                            )
+                          }
+                        }
+                      },
+                      onClick = onCheckUpdates
+                    )
+                  }
+                  AboutCard(blurActive && shaderSupported) {
+                    ArrowPreference(
+                      title = stringResource(R.string.about_devs),
+                      onClick = onDevelopers
+                    )
+                    ArrowPreference(
+                      title = stringResource(R.string.about_contribs),
+                      onClick = onContributors
+                    )
+                    ArrowPreference(
+                      title = stringResource(R.string.about_credits),
+                      onClick = onCredits
+                    )
+                  }
+                  AboutCard(blurActive && shaderSupported) {
+                    ArrowPreference(
+                      title = stringResource(R.string.about_view_source_code),
+                      endActions = { AboutEndLabel("GitHub") },
+                      onClick = { onOpenUrl(URLManager.GITHUB_REPO_PAGE) }
+                    )
+                    ArrowPreference(
+                      title = stringResource(R.string.about_libraries),
+                      modifier = Modifier.testTag("about_open_source_licenses"),
+                      onClick = { onShowLicenses(true) }
+                    )
+                  }
+                }
+              }
+            }
+          }
+        ) { measurables, constraints ->
+          val hero = measurables[0].measure(constraints.copy(minHeight = 0))
+          heroTravel.intValue = (hero.height - topInset.roundToPx()).coerceAtLeast(0)
+          val info = measurables[1].measure(constraints)
+          layout(info.width, info.height) {
+            hero.placeRelative(0, 0)
+            info.placeRelative(0, 0)
+          }
+        }
+      }
     }
   }
 }

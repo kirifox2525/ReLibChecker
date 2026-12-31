@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -48,11 +49,9 @@ import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.entity.License
 import com.mikepenz.aboutlibraries.util.withJson
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,23 +64,13 @@ class AboutSettingsInstrumentedTest {
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private val context = instrumentation.targetContext
 
-  @Before
-  fun pauseAmbientBackground() {
-    os3DynamicBackgroundEnabled = false
-  }
-
-  @After
-  fun restoreAmbientBackground() {
-    os3DynamicBackgroundEnabled = true
-  }
-
   @Test
   fun aboutRestoresInSettingsAndUpBackAndTabSelectionReturnToTheRoot() {
     launchSettings().use { scenario ->
       scenario.openAbout()
       scenario.recreate()
       scenario.await { it.settingsPage() is AboutFragment && it.toolbarShowsAbout() && it.hasExpectedAboutNavigation() }
-      compose.onNodeWithText(context.getString(R.string.settings_about)).assertIsDisplayed()
+      compose.onNodeWithTag("about_version").assertIsDisplayed()
       compose.onNodeWithTag("home_nav_back").assertIsDisplayed().performClick()
       scenario.await {
         it.settingsPage() is SettingsFragment && !it.showsTopBarBack &&
@@ -130,8 +119,10 @@ class AboutSettingsInstrumentedTest {
     launchSettings().use { scenario ->
       scenario.openAbout()
       compose.onNodeWithTag("about_open_source_licenses").assertIsDisplayed().performClick()
-      compose.onNodeWithTag("about_licenses_list").assertIsDisplayed()
+      val sheet = compose.onNodeWithTag("about_licenses_list")
+      compose.waitUntil(5_000) { sheet.isDisplayed() }
       scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+      compose.waitUntil(5_000) { !sheet.isDisplayed() }
       compose.onNodeWithTag("about_open_source_licenses").assertIsDisplayed()
     }
   }
@@ -232,7 +223,7 @@ class AboutSettingsInstrumentedTest {
 
   private fun MainActivity.settingsPage(): Fragment? = supportFragmentManager.fragments
     .filterIsInstance<SettingsContainerFragment>().firstOrNull()
-    ?.childFragmentManager?.findFragmentById(R.id.settings_content)?.takeIf { it.isResumed }
+    ?.childFragmentManager?.fragments?.lastOrNull { it.isResumed && it.view?.isShown == true }
 
   private fun MainActivity.hasExpectedAboutNavigation(): Boolean {
     val navigation = findViewById<HomeNavigationHost>(R.id.nav_view)
@@ -250,21 +241,22 @@ class AboutSettingsInstrumentedTest {
       val list = (it.settingsPage() as SettingsFragment).listView
       position = (list.adapter as PreferenceGroupAdapter).getPreferenceAdapterPosition(Constants.PREF_ABOUT)
       assertTrue(position >= 0)
-      list.scrollToPosition(position)
+      (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(position, 0)
     }
     await {
       val list = (it.settingsPage() as? SettingsFragment)?.listView
       list?.findViewHolderForAdapterPosition(position)?.itemView?.isShown == true
     }
-    compose.onNodeWithTag(Constants.PREF_ABOUT).performClick()
+    compose.onNodeWithTag(Constants.PREF_ABOUT).assertIsDisplayed().performClick()
     await { it.settingsPage() is AboutFragment && it.toolbarShowsAbout() && it.hasExpectedAboutNavigation() }
-    compose.onNodeWithText(context.getString(R.string.settings_about)).assertIsDisplayed()
+    compose.onNodeWithTag("about_version").assertIsDisplayed()
     onActivity { assertEquals(R.id.navigation_settings, it.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId) }
   }
 
   private fun ActivityScenario<MainActivity>.await(condition: (MainActivity) -> Boolean) {
     val deadline = SystemClock.uptimeMillis() + 10_000L
     do {
+      compose.waitForIdle()
       var ready = false
       onActivity { ready = condition(it) }
       if (ready) return
