@@ -9,12 +9,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.viewinterop.AndroidView
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.snapshot.list.model.SnapshotMenuAction
 import com.absinthe.libchecker.domain.snapshot.list.model.SnapshotMenuBottomSheetState
-import com.absinthe.libchecker.view.app.AppChangeCardView
-import com.absinthe.libchecker.view.app.AppIconPlaceholder
+import com.absinthe.libchecker.domain.snapshot.list.ui.SnapshotListRow
 import com.absinthe.libchecker.view.app.ComposeSheetBody
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -32,11 +30,7 @@ class SnapshotMenuBSDView(context: Context) : ComposeSheetBody(context, R.string
   override fun ColumnScope.Body() {
     val state = display ?: return
     GlassCard(Modifier.fillMaxWidth()) {
-      AndroidView(
-        factory = { AppChangeCardView(it).apply { setPlaceholderIconDrawable(AppIconPlaceholder.newDrawable(it)) } },
-        update = { it.render(state.demoDisplayData) },
-        modifier = Modifier.fillMaxWidth()
-      )
+      SnapshotListRow(data = state.demoDisplayData)
     }
     GlassCard(Modifier.fillMaxWidth()) {
       state.options.forEach { item ->

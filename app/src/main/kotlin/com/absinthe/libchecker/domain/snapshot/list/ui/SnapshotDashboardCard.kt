@@ -2,7 +2,6 @@ package com.absinthe.libchecker.domain.snapshot.list.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +63,7 @@ internal fun SnapshotDashboardCard(
         },
       cornerRadius = LcSize.cardRadius,
       colors = CardDefaults.defaultColors(color = colors.surfaceContainer),
+      showIndication = true,
       onClick = onOpenActions
     ) {
       Row(
@@ -81,31 +80,35 @@ internal fun SnapshotDashboardCard(
             color = colors.onSurfaceVariantSummary
           )
           Spacer(Modifier.height(2.dp))
-          Row(
-            modifier = Modifier
-              .clip(RoundedCornerShape(8.dp))
-              .clickable(onClick = onChangeTimestamp)
-              .semantics(mergeDescendants = true) {
-                contentDescription = data.timestampContentDescription
-                role = Role.Button
-              }
-              .padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+          Card(
+            modifier = Modifier.semantics(mergeDescendants = true) {
+              contentDescription = data.timestampContentDescription
+              role = Role.Button
+            },
+            cornerRadius = 8.dp,
+            colors = CardDefaults.defaultColors(color = Color.Transparent),
+            showIndication = true,
+            onClick = onChangeTimestamp
           ) {
-            Text(
-              text = data.timestampText.toString(),
-              style = MiuixTheme.textStyles.main.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-              color = colors.onSurface,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis
-            )
-            Icon(
-              painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
-              contentDescription = null,
-              modifier = Modifier.size(16.dp),
-              tint = colors.onSurfaceVariantSummary
-            )
+            Row(
+              modifier = Modifier.padding(vertical = 2.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+              Text(
+                text = data.timestampText.toString(),
+                style = MiuixTheme.textStyles.main.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+              )
+              Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = colors.onSurfaceVariantSummary
+              )
+            }
           }
 
           Spacer(Modifier.height(8.dp))
