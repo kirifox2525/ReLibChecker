@@ -63,7 +63,6 @@ import com.absinthe.libchecker.utils.extensions.isKeyboardShowing
 import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
 import com.absinthe.libchecker.view.app.FloatingNavigationBar
 import com.absinthe.libchecker.view.app.HomeNavigationHost
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
@@ -428,8 +427,6 @@ class MainActivity :
     lifecycleScope.launch {
       repeatOnLifecycle(Lifecycle.State.STARTED) {
         appearanceSettings.appearanceValues.collectLatest { settings ->
-          // Keep the existing in-place toggle animation; cancellation coalesces rapid changes.
-          delay(300)
           appearance.applySettings(settings)
         }
       }

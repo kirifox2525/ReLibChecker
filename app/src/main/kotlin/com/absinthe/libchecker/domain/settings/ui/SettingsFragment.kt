@@ -24,21 +24,31 @@ import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.constant.URLManager
 import com.absinthe.libchecker.domain.app.sync.AppListSyncCoordinator
+import com.absinthe.libchecker.domain.rules.CloudRulesChecks
+import com.absinthe.libchecker.domain.rules.CloudRulesUpdatePlan
+import com.absinthe.libchecker.domain.settings.model.CloudRulesDialogState
 import com.absinthe.libchecker.domain.settings.model.LocalePreferenceSummary
+import com.absinthe.libchecker.domain.settings.model.cloudRulesDialogState
 import com.absinthe.libchecker.domain.settings.repository.MonitorIntroPreferences
 import com.absinthe.libchecker.services.BadgeTouch
 import com.absinthe.libchecker.services.ComponentMonitorService
 import com.absinthe.libchecker.ui.base.BaseAlertDialogBuilder
+import com.absinthe.libchecker.ui.base.IAppBarContainer
 import com.absinthe.libchecker.ui.components.ConfirmationDialog
 import com.absinthe.libchecker.utils.OsUtils
 import com.absinthe.libchecker.utils.ShizukuManager
 import com.absinthe.libchecker.utils.Toasty
+import com.absinthe.libchecker.utils.extensions.getOrElseRecoverable
 import com.absinthe.libchecker.utils.extensions.openUrlInBrowser
+import com.absinthe.libchecker.utils.showToast
 import com.absinthe.libraries.utils.extensions.getBoolean
 import com.absinthe.libraries.utils.utils.AntiShakeUtils
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
@@ -160,10 +170,7 @@ class SettingsFragment : BaseSettingsFragment() {
       }
     }
     findPreference<Preference>(Constants.PREF_CLOUD_RULES)?.bindDebouncedClick {
-      CloudRulesDialogFragment().show(
-        childFragmentManager,
-        CloudRulesDialogFragment::class.java.name
-      )
+      openCloudRulesSheet()
       recordPreferenceEvent(Constants.PREF_CLOUD_RULES)
     }
     findPreference<Preference>(Constants.PREF_RELOAD_APPS)?.bindDebouncedClick {
@@ -297,9 +304,75 @@ class SettingsFragment : BaseSettingsFragment() {
   }
 
   private var dialog by mutableStateOf<String?>(null)
+  private var cloudRulesState by mutableStateOf<CloudRulesDialogState>(CloudRulesDialogState.Loading)
+  private var cloudRulesPlan: CloudRulesUpdatePlan? = null
+  private val cloudRulesRequests = MutableSharedFlow<CloudRulesUpdatePlan?>(extraBufferCapacity = 1)
+  private var cloudRulesJob: Job? = null
+
+  private fun openCloudRulesSheet() {
+    dialog = Constants.PREF_CLOUD_RULES
+    cloudRulesState = CloudRulesDialogState.Loading
+    cloudRulesPlan = null
+    cloudRulesJob?.cancel()
+    cloudRulesJob = viewLifecycleOwner.lifecycleScope.launch {
+      viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        settingsViewModel.ruleChecks.collectLatest { checks ->
+          cloudRulesRequests.onStart { emit(null) }.collectLatest { submittedPlan ->
+            loadCloudRulesVersionInfo(checks, submittedPlan)
+          }
+        }
+      }
+    }
+  }
+
+  private fun dismissCloudRulesSheet() {
+    if (dialog == Constants.PREF_CLOUD_RULES) {
+      dialog = null
+    }
+    cloudRulesJob?.cancel()
+    cloudRulesJob = null
+  }
+
+  private suspend fun loadCloudRulesVersionInfo(
+    checks: CloudRulesChecks,
+    submittedPlan: CloudRulesUpdatePlan?
+  ) {
+    cloudRulesPlan = null
+    cloudRulesState = CloudRulesDialogState.Loading
+    val update = settingsViewModel.awaitRulesUpdate()
+    val installed = update?.getOrElseRecoverable { failure ->
+      Timber.w(failure)
+      context?.showToast(R.string.toast_cloud_rules_update_error)
+      null
+    }
+    cloudRulesPlan = if (submittedPlan != null && installed != null) {
+      submittedPlan.copy(localVersion = installed)
+    } else {
+      checks.check()
+    }
+    cloudRulesState = cloudRulesPlan?.let { cloudRulesDialogState(it.localVersion, it.remoteVersion) }
+      ?: CloudRulesDialogState.Error(
+        runCatching { settingsViewModel.getCloudRulesLocalVersion() }.getOrElseRecoverable { e ->
+          Timber.w(e)
+          null
+        }
+      )
+  }
 
   @Composable
   override fun Dialogs() {
+    CloudRulesSheet(
+      visible = dialog == Constants.PREF_CLOUD_RULES,
+      blurActive = (activity as? IAppBarContainer)?.isBlurDesignActive ?: true,
+      state = cloudRulesState,
+      onUpdate = {
+        val plan = cloudRulesPlan ?: return@CloudRulesSheet
+        settingsViewModel.updateCloudRules(plan)
+        cloudRulesRequests.tryEmit(plan)
+      },
+      onRetry = { cloudRulesRequests.tryEmit(null) },
+      onDismiss = ::dismissCloudRulesSheet
+    )
     GitHubTokenDialog(
       visible = dialog == Constants.PREF_GITHUB_API_TOKEN,
       readToken = { settingsViewModel.githubApiToken },
@@ -325,6 +398,8 @@ class SettingsFragment : BaseSettingsFragment() {
   }
 
   override fun onDestroyView() {
+    cloudRulesJob?.cancel()
+    cloudRulesJob = null
     dialog = null
     super.onDestroyView()
   }

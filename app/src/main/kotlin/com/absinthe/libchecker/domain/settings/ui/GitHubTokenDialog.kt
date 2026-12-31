@@ -8,31 +8,37 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.ui.base.LocalThemedListBackdrop
 import com.absinthe.libchecker.ui.base.LocalThemedListPopupTracker
 import com.absinthe.libchecker.ui.theme.LcSize
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private val PasswordMaskTransformation = OutputTransformation {
+  for (index in 0 until length) {
+    replace(index, index + 1, "\u2022")
+  }
+}
 
 /** Keep the draft out of saved instance state, screen capture and ordinary settings state. */
 @Composable
@@ -43,9 +49,11 @@ internal fun GitHubTokenDialog(
   onDismiss: () -> Unit,
   backdrop: Backdrop? = LocalThemedListBackdrop.current
 ) {
-  var draft by remember { mutableStateOf("") }
+  val textFieldState = remember { TextFieldState() }
   LaunchedEffect(visible) {
-    if (visible) draft = readToken()
+    if (visible) {
+      textFieldState.setTextAndPlaceCursorAtEnd(readToken())
+    }
   }
   val popupTracker = LocalThemedListPopupTracker.current
   DisposableEffect(popupTracker, visible) {
@@ -81,9 +89,8 @@ internal fun GitHubTokenDialog(
       modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-      TextField(
-        value = draft,
-        onValueChange = { draft = it },
+      GlassTextField(
+        state = textFieldState,
         modifier = Modifier.fillMaxWidth(),
         label = stringResource(R.string.settings_github_token_dialog_hint),
         keyboardOptions = KeyboardOptions(
@@ -91,8 +98,8 @@ internal fun GitHubTokenDialog(
           autoCorrectEnabled = false,
           imeAction = ImeAction.Done
         ),
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation()
+        lineLimits = TextFieldLineLimits.SingleLine,
+        outputTransformation = PasswordMaskTransformation
       )
       GlassDialogButton(
         onClick = {
@@ -120,7 +127,7 @@ internal fun GitHubTokenDialog(
         }
         GlassDialogButton(
           onClick = {
-            onSave(draft.trim())
+            onSave(textFieldState.text.toString().trim())
             onDismiss()
           },
           modifier = Modifier.weight(1f),

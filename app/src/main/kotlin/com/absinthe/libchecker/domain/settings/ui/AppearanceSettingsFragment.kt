@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,7 +17,6 @@ import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.domain.settings.presentation.SettingsViewModel
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.base.IAppBarContainer
-import com.absinthe.libchecker.ui.base.ThemeTransitionController
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.Telemetry
 import org.koin.android.ext.android.inject
@@ -35,7 +33,9 @@ class AppearanceSettingsFragment : Fragment() {
   }
 
   override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-    val host = ComposeView(requireContext())
+    val host = ComposeView(requireContext()).apply {
+      translationZ = 1f
+    }
     host.setLibCheckerContent(appearanceRepository) {
       val containerHost = activity as? IAppBarContainer
       val startInset = containerHost?.padContentStartInsetDp ?: 0.dp
@@ -77,15 +77,7 @@ class AppearanceSettingsFragment : Fragment() {
     if (settingsViewModel.appearance.darkMode == selectedValue) return
     val nightMode = settingsViewModel.selectDarkMode(selectedValue)
     recordPreferenceEvent(Constants.PREF_DARK_MODE, selectedValue)
-    val hostActivity = activity
-    if (hostActivity is AppCompatActivity) {
-      ThemeTransitionController.applyNightMode(
-        activity = hostActivity,
-        nightMode = nightMode
-      )
-    } else {
-      AppCompatDelegate.setDefaultNightMode(nightMode)
-    }
+    AppCompatDelegate.setDefaultNightMode(nightMode)
   }
 
   private fun recordPreferenceEvent(key: String, value: Any) {

@@ -1,19 +1,22 @@
 package com.absinthe.libchecker.ui.theme
 
+import android.app.Activity
+import android.content.ContextWrapper
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.absinthe.libchecker.domain.settings.appearance.NightModeResolver
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettings
@@ -58,24 +61,30 @@ internal fun LibCheckerTheme(appearance: AppearanceSettings, content: @Composabl
     AppCompatDelegate.MODE_NIGHT_NO -> false
     else -> isSystemInDarkTheme()
   }
-  val controller = remember(dark, appearance.useMaterialColors) {
+  val monet = appearance.useMaterialColors && OsUtils.atLeastS()
+  val controller = remember(dark, monet) {
     ThemeController(
-      colorSchemeMode = if (appearance.useMaterialColors && OsUtils.atLeastS()) ColorSchemeMode.MonetSystem else ColorSchemeMode.System,
+      colorSchemeMode = when {
+        monet && dark -> ColorSchemeMode.MonetDark
+        monet -> ColorSchemeMode.MonetLight
+        dark -> ColorSchemeMode.Dark
+        else -> ColorSchemeMode.Light
+      },
       isDark = dark
     )
   }
-  val palette = controller.currentColors()
-  val colors = remember(palette, dark, appearance.isAmoledTheme) {
-    when {
-      !dark -> palette
-
-      // Keep cards and dialogs elevated above the page, including in pure black mode.
-      appearance.isAmoledTheme -> palette.copy(surface = Color.Black, background = Color.Black)
-
-      // The non-Monet Miuix dark surface is already black. Reserve black for AMOLED.
-      palette.surface == Color.Black -> palette.copy(surface = lerp(Color.Black, palette.surfaceContainer, 0.5f))
-
-      else -> palette
+  val view = LocalView.current
+  if (!view.isInEditMode) {
+    SideEffect {
+      var ctx = view.context
+      while (ctx is ContextWrapper && ctx !is Activity) {
+        ctx = ctx.baseContext
+      }
+      (ctx as? Activity)?.window?.let { window ->
+        val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+        insetsController.isAppearanceLightStatusBars = !dark
+        insetsController.isAppearanceLightNavigationBars = !dark
+      }
     }
   }
   // App names, package identifiers and fallback strings can run opposite to the page direction.
@@ -89,6 +98,6 @@ internal fun LibCheckerTheme(appearance: AppearanceSettings, content: @Composabl
     )
   }
   CompositionLocalProvider(LocalAppearance provides appearance) {
-    MiuixTheme(colors = colors, textStyles = typography, content = content)
+    MiuixTheme(controller = controller, textStyles = typography, content = content)
   }
 }

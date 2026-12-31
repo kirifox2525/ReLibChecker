@@ -25,7 +25,9 @@ class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container)
   private val home: HomeViewModel by activityViewModel()
   private val backStackListener = FragmentManager.OnBackStackChangedListener { updateNavigation() }
 
-  private val currentPage get() = childFragmentManager.findFragmentById(R.id.settings_content)
+  private val currentPage
+    get() = childFragmentManager.fragments.lastOrNull { it.id == R.id.settings_content && !it.isHidden }
+      ?: childFragmentManager.findFragmentById(R.id.settings_content)
 
   private val subpage
     get() = when (currentPage) {
@@ -36,7 +38,7 @@ class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container)
 
   private val backCallback = object : OnBackPressedCallback(false) {
     override fun handleOnBackPressed() {
-      closeSubpage()
+      closeSubpage(immediate = false)
     }
   }
 
@@ -53,11 +55,11 @@ class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container)
     viewLifecycleOwner.lifecycleScope.launch {
       viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
         home.navigation.collect { state ->
-          if (state.destination != HomeDestination.SETTINGS) closeSubpage()
+          if (state.destination != HomeDestination.SETTINGS) closeSubpage(immediate = true)
         }
       }
     }
-    if (currentPage == null) {
+    if (childFragmentManager.findFragmentById(R.id.settings_content) == null) {
       childFragmentManager.commitNow {
         replace(R.id.settings_content, SettingsFragment::class.java, null)
       }
@@ -74,6 +76,7 @@ class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container)
 
   private fun openSubpage(destination: Class<out Fragment>, key: String) {
     if (childFragmentManager.isStateSaved || subpage != null) return
+    val base = currentPage
     childFragmentManager.commit {
       setReorderingAllowed(true)
       setCustomAnimations(
@@ -82,14 +85,21 @@ class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container)
         R.anim.miuix_nav_pop_enter,
         R.anim.miuix_nav_pop_exit
       )
-      replace(R.id.settings_content, destination, null)
+      if (base != null) {
+        hide(base)
+      }
+      add(R.id.settings_content, destination, null)
       addToBackStack(key)
     }
   }
 
-  private fun closeSubpage() {
+  private fun closeSubpage(immediate: Boolean) {
     if (!childFragmentManager.isStateSaved && childFragmentManager.backStackEntryCount > 0) {
-      childFragmentManager.popBackStackImmediate()
+      if (immediate) {
+        childFragmentManager.popBackStackImmediate()
+      } else {
+        childFragmentManager.popBackStack()
+      }
     }
   }
 

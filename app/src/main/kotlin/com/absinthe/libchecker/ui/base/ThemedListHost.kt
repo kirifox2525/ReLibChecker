@@ -8,8 +8,11 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionContext
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,7 +33,9 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
+import com.absinthe.libchecker.ui.theme.LocalAppearance
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -136,11 +141,17 @@ internal class ThemedListHost(
   }
 
   init {
+    clipChildren = false
+    clipToPadding = false
     addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL))
     topBarView?.let { bar ->
+      bar.clipChildren = false
+      bar.clipToPadding = false
       addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP))
       bar.setLibCheckerContent(appearance) {
-        topBar?.invoke(backdrop)
+        Box(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+          topBar?.invoke(backdrop)
+        }
       }
     }
     addView(overlayContainer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -148,8 +159,9 @@ internal class ThemedListHost(
       val surface = if (useSurfaceBackground) MiuixTheme.colorScheme.surface else MiuixTheme.colorScheme.background
       val argb = surface.toArgb()
       if (enableGlassBackdrop) {
+        val blurEnabled = LocalAppearance.current.effectiveBlurEnabled
         CompositionLocalProvider(
-          LocalThemedListBackdrop provides backdrop,
+          LocalThemedListBackdrop provides if (blurEnabled) backdrop else null,
           LocalThemedListPopupTracker provides ::onPopupExpandedChange
         ) {
           Scaffold(

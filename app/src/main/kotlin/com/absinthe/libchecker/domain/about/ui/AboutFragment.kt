@@ -63,7 +63,9 @@ class AboutFragment : Fragment() {
   }
 
   override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-    val host = ComposeView(requireContext())
+    val host = ComposeView(requireContext()).apply {
+      translationZ = 1f
+    }
     host.setLibCheckerContent(appearance) {
       val containerHost = activity as? IAppBarContainer
       val startInset = containerHost?.padContentStartInsetDp ?: 0.dp
