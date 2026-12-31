@@ -26,6 +26,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.marginBottom
 import androidx.core.view.marginTop
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.absinthe.libchecker.R
@@ -47,7 +48,12 @@ import com.absinthe.libchecker.domain.snapshot.list.model.buildSnapshotDashboard
 import com.absinthe.libchecker.domain.snapshot.list.model.buildSnapshotDashboardTimestampDescription
 import com.absinthe.libchecker.domain.snapshot.list.presentation.SnapshotListViewModel
 import com.absinthe.libchecker.domain.snapshot.list.presentation.SnapshotUiState
-import com.absinthe.libchecker.domain.snapshot.timenode.ui.TimeNodeBottomSheetDialogFragment
+import com.absinthe.libchecker.domain.snapshot.model.SnapshotPackageIconSource
+import com.absinthe.libchecker.domain.snapshot.sync.SnapshotDropTarget
+import com.absinthe.libchecker.domain.snapshot.timenode.model.DayContribution
+import com.absinthe.libchecker.domain.snapshot.timenode.model.SnapshotUpdatedAppItem
+import com.absinthe.libchecker.domain.snapshot.timenode.presentation.TimeNodeViewModel
+import com.absinthe.libchecker.domain.snapshot.timenode.ui.TimeNodeGlassSheet
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import com.absinthe.libchecker.services.ShootService
 import com.absinthe.libchecker.ui.base.BaseActivity
@@ -56,6 +62,7 @@ import com.absinthe.libchecker.ui.base.ThemedListHost
 import com.absinthe.libchecker.ui.components.EmptyState
 import com.absinthe.libchecker.ui.home.HomeTopBarAction
 import com.absinthe.libchecker.ui.home.INavViewContainer
+import com.absinthe.libchecker.ui.theme.LocalAppearance
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.OsUtils
 import com.absinthe.libchecker.utils.Telemetry
@@ -66,12 +73,14 @@ import com.absinthe.libchecker.utils.extensions.getOrElseRecoverable
 import com.absinthe.libchecker.utils.extensions.setSpaceFooterView
 import com.absinthe.libraries.utils.utils.AntiShakeUtils
 import java.util.Locale
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Menu
@@ -93,6 +102,7 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
   override fun inflateBinding(inflater: LayoutInflater) = FragmentSnapshotBinding.inflate(inflater)
 
   private val viewModel: SnapshotListViewModel by activityViewModel()
+  private val timeNodeViewModel: TimeNodeViewModel by viewModel()
   private val appearanceSettings: AppearanceSettingsRepository by inject()
   private val buildSnapshotItemDisplayData: BuildSnapshotItemDisplayDataUseCase by inject()
   private var renderer: SnapshotListRenderer? = null
@@ -103,6 +113,13 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
   private val advancedMenuTag = SnapshotMenuBSDFragment::class.java.name
 
   private var showToolsSheet by mutableStateOf(false)
+  private var showTimeNodeSheet by mutableStateOf(false)
+  private var timeNodeManageMode by mutableStateOf(false)
+  private var showAutoRemoveDialog by mutableStateOf(false)
+  private var pendingDeleteTarget by mutableStateOf<SnapshotDropTarget?>(null)
+  private var selectedDayUpdates by mutableStateOf<DayContribution?>(null)
+  private var selectedDayIconSources by mutableStateOf<Map<String, SnapshotPackageIconSource>>(emptyMap())
+  private var dayUpdatesJob: Job? = null
   private var pendingKeepBridgeUri by mutableStateOf<String?>(null)
   private var pendingKeepAction: ((Boolean) -> Unit)? = null
   private var dashboardData by mutableStateOf<SnapshotDashboardDisplayData?>(null)
@@ -118,6 +135,8 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
       enableGlassBackdrop = true,
       dialogs = {
         val primaryArgb = MiuixTheme.colorScheme.primary.toArgb()
+        val blurActive = LocalAppearance.current.effectiveBlurEnabled
+        val timeNodeState by timeNodeViewModel.uiState.collectAsStateWithLifecycle()
         SideEffect {
           rowAdapter?.updateHighlightDiffColor(primaryArgb)
         }
@@ -125,6 +144,53 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
           visible = showToolsSheet,
           onSelect = { action -> handleDashboardAction(action) },
           onDismiss = { showToolsSheet = false }
+        )
+        TimeNodeGlassSheet(
+          visible = showTimeNodeSheet,
+          blurActive = blurActive,
+          managementMode = timeNodeManageMode,
+          state = timeNodeState,
+          showAutoRemoveDialog = showAutoRemoveDialog,
+          pendingDeleteTarget = pendingDeleteTarget,
+          pendingDeleteTimestampText = pendingDeleteTarget?.let { timeNodeViewModel.formatTimestamp(it.timestamp) }.orEmpty(),
+          selectedDayUpdates = selectedDayUpdates,
+          selectedDayIconSources = selectedDayIconSources,
+          onSelectItem = { item ->
+            val timestamp = item.timestamp
+            timeNodeViewModel.select(timestamp)
+            if (timeNodeManageMode) {
+              item.historyRevision?.let { rev ->
+                pendingDeleteTarget = SnapshotDropTarget(timestamp, rev)
+              }
+            } else if (viewModel.selectedSnapshotTimestamp != timestamp) {
+              viewModel.refreshSnapshotTimestamp(timestamp, shouldClearDiff = true)
+            }
+          },
+          onSelectDay = { day ->
+            timeNodeViewModel.selectTile(day)
+            loadContributionDayUpdates(day)
+          },
+          onSetAutoRemoveEnabled = { enabled ->
+            if (enabled) {
+              showAutoRemoveDialog = true
+            } else {
+              timeNodeViewModel.disableRetention()
+              recordAutoRemoveChanged(checked = false, threshold = -1)
+            }
+          },
+          onConfirmAutoRemoveThreshold = { threshold ->
+            recordAutoRemoveChanged(checked = true, threshold = threshold)
+            timeNodeViewModel.retainLatest(threshold)
+          },
+          onDismissAutoRemoveDialog = { showAutoRemoveDialog = false },
+          onConfirmDelete = { target -> timeNodeViewModel.delete(target) },
+          onDismissDeleteDialog = { pendingDeleteTarget = null },
+          onOpenUpdatedApp = ::openContributionUpdatedApp,
+          onDismissDayUpdates = {
+            selectedDayUpdates = null
+            selectedDayIconSources = emptyMap()
+          },
+          onDismiss = { showTimeNodeSheet = false }
         )
         KeepPreviousSnapshotGlassDialog(
           bridgeUri = pendingKeepBridgeUri,
@@ -166,13 +232,15 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
         viewModel.trackRevisions.collect(viewModel::onTrackRevision)
       }
     }
-    val manager = context.supportFragmentManager
-    manager.setFragmentResultListener(TimeNodeBottomSheetDialogFragment.RESULT, viewLifecycleOwner) { _, result ->
-      val timestamp = result.getLong(TimeNodeBottomSheetDialogFragment.TIMESTAMP)
-      if (viewModel.selectedSnapshotTimestamp != timestamp) {
-        viewModel.refreshSnapshotTimestamp(timestamp, shouldClearDiff = true)
+    timeNodeViewModel.uiState.onEach { state ->
+      if (state.updateFailed) {
+        Toasty.showLong(context, R.string.snapshot_history_update_failed)
+        timeNodeViewModel.acknowledgeFailure()
       }
-    }
+      if (state.closeRequested) {
+        showTimeNodeSheet = false
+      }
+    }.launchIn(scope)
     fun renderDashboard(state: SnapshotUiState) {
       dashboardData = buildDashboardDisplayData(
         timestampText = if (state.timestamp == 0L) getString(R.string.snapshot_none) else viewModel.getFormatDateString(state.timestamp),
@@ -307,14 +375,61 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
   }
 
   private fun changeTimeNode(manage: Boolean = false) {
-    val activity = (this.context as? BaseActivity<*>) ?: return
-    val manager = activity.supportFragmentManager
-    val tag = TimeNodeBottomSheetDialogFragment::class.java.name
-    if (manager.isStateSaved || manager.findFragmentByTag(tag) != null) return
-    TimeNodeBottomSheetDialogFragment.newInstance(
-      selectedTimestamp = if (manage) 0L else viewModel.selectedSnapshotTimestamp,
-      manage = manage
-    ).showNow(manager, tag)
+    timeNodeManageMode = manage
+    if (!manage && viewModel.selectedSnapshotTimestamp > 0L) {
+      timeNodeViewModel.select(viewModel.selectedSnapshotTimestamp)
+    }
+    timeNodeViewModel.bind(
+      getString(if (manage) R.string.dialog_title_select_to_delete else R.string.dialog_title_change_timestamp)
+    )
+    showTimeNodeSheet = true
+  }
+
+  private fun loadContributionDayUpdates(day: DayContribution) {
+    dayUpdatesJob?.cancel()
+    if (day.updatedApps.isEmpty()) {
+      selectedDayUpdates = null
+      selectedDayIconSources = emptyMap()
+      return
+    }
+    dayUpdatesJob = viewLifecycleOwner.lifecycleScope.launch {
+      val icons = timeNodeViewModel.iconSources(day.updatedApps.map { it.packageName })
+      selectedDayIconSources = icons
+      selectedDayUpdates = day
+    }
+  }
+
+  private fun openContributionUpdatedApp(app: SnapshotUpdatedAppItem) {
+    val host = activity ?: return
+    viewLifecycleOwner.lifecycleScope.launch {
+      val diffItem = runCatching {
+        timeNodeViewModel.diffFor(app)
+      }.getOrElseRecoverable { e ->
+        Timber.w(e, "Failed to open contribution detail")
+        null
+      }
+      if (!isAdded || isStateSaved) return@launch
+      if (diffItem != null) {
+        host.launchSnapshotDetail(viewLifecycleOwner, diffItem)
+      } else {
+        Toasty.showLong(host, R.string.toast_cant_open_app)
+      }
+    }
+  }
+
+  private fun recordAutoRemoveChanged(checked: Boolean, threshold: Int) {
+    val content = if (threshold <= 0) {
+      getString(R.string.album_item_management_snapshot_auto_remove_default_title)
+    } else {
+      getString(R.string.album_item_management_snapshot_auto_remove_specific_title, threshold)
+    }
+    Telemetry.recordEvent(
+      Constants.Event.SNAPSHOT_ADVANCED_MENU_ITEM_CHANGED,
+      mapOf(
+        Telemetry.Param.CONTENT to content,
+        Telemetry.Param.VALUE to checked
+      )
+    )
   }
 
   private fun handleDashboardAction(action: SnapshotDashboardAction) {
@@ -356,6 +471,13 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
   override fun onPause() {
     super.onPause()
     showToolsSheet = false
+    showTimeNodeSheet = false
+    showAutoRemoveDialog = false
+    pendingDeleteTarget = null
+    selectedDayUpdates = null
+    selectedDayIconSources = emptyMap()
+    dayUpdatesJob?.cancel()
+    dayUpdatesJob = null
     pendingKeepBridgeUri = null
     pendingKeepAction = null
     (parentFragmentManager.findFragmentByTag(advancedMenuTag) as? SnapshotMenuBSDFragment)?.dismissAllowingStateLoss()
@@ -369,6 +491,13 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     isListReady = false
     actionsVisible = false
     showToolsSheet = false
+    showTimeNodeSheet = false
+    showAutoRemoveDialog = false
+    pendingDeleteTarget = null
+    selectedDayUpdates = null
+    selectedDayIconSources = emptyMap()
+    dayUpdatesJob?.cancel()
+    dayUpdatesJob = null
     pendingKeepBridgeUri = null
     pendingKeepAction = null
     super.onDestroyView()
