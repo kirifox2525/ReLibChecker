@@ -1,5 +1,6 @@
 package com.absinthe.libchecker.domain.settings.ui
 
+import android.animation.Animator
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -17,6 +18,7 @@ import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.domain.settings.presentation.SettingsViewModel
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.base.IAppBarContainer
+import com.absinthe.libchecker.ui.base.createMiuixNavAnimator
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.Telemetry
 import org.koin.android.ext.android.inject
@@ -72,6 +74,8 @@ class AppearanceSettingsFragment : Fragment() {
     }
     return host
   }
+
+  override fun onCreateAnimator(transit: Int, enter: Boolean, nextAnim: Int): Animator? = createMiuixNavAnimator(nextAnim) ?: super.onCreateAnimator(transit, enter, nextAnim)
 
   private fun applyDarkMode(selectedValue: String) {
     if (settingsViewModel.appearance.darkMode == selectedValue) return
