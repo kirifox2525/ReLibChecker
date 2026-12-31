@@ -285,7 +285,7 @@ class AppListBenchmark {
   }
 
   private companion object {
-    private const val TARGET_PACKAGE = "com.absinthe.libchecker.debug"
+    private const val TARGET_PACKAGE = BENCHMARK_APP_ID
     private const val ANDROID_PACKAGE = "android"
     private const val APP_LIST_RES_ID = "list"
     private const val SEARCH_MENU_RES_ID = "search"

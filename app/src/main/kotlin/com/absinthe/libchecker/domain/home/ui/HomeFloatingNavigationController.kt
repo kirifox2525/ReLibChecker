@@ -156,6 +156,8 @@ internal class HomeFloatingNavigationController(
   private fun applyFloatingNavProgress(view: HomeNavigationHost, progress: Float) {
     floatingNavProgress = progress
     useFloatingItems = progress > 0.5f
+    (view as? FloatingNavigationBar)?.setFloatingProgress(progress)
+    blurContainer?.setFloatingNavProgress(progress)
     if (pad && view is FloatingNavigationRailView) {
       view.sidebar = useFloatingItems
       view.visibility = View.VISIBLE
@@ -164,7 +166,6 @@ internal class HomeFloatingNavigationController(
         return
       }
     }
-    (view as? FloatingNavigationBar)?.setFloatingProgress(progress)
     val maxHorizontalMargin = resources.getDimensionPixelSize(R.dimen.floating_nav_bar_margin_horizontal)
     val density = resources.displayMetrics.density
     val lp = view.layoutParams as? ViewGroup.MarginLayoutParams
@@ -227,7 +228,6 @@ internal class HomeFloatingNavigationController(
     }
     view.requestLayout()
 
-    blurContainer?.setFloatingNavProgress(progress)
     refreshIme()
   }
 

@@ -73,6 +73,7 @@ class CoreAndroidReportsTest(unittest.TestCase):
                 "AppFunctionQueriesTest",
                 "CoreScreenshotTest",
                 "AppearanceSettingsNavigationInstrumentedTest#repositoryWritesUpdateVisibleControlsAndStoppedHomeWithoutRecreation",
+                "FloatingNavigationPreferenceInstrumentedTest#stockTabsStayInteractiveWhenBlurAndGlassChange",
             },
         )
 

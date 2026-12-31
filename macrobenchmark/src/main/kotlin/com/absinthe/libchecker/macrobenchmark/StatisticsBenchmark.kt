@@ -72,7 +72,7 @@ class StatisticsBenchmark {
   }
 
   private companion object {
-    private const val TARGET_PACKAGE = "com.absinthe.libchecker.debug"
+    private const val TARGET_PACKAGE = BENCHMARK_APP_ID
     private const val MAIN_ACTIVITY = "com.absinthe.libchecker.domain.home.ui.MainActivity"
     private const val ACTION_STATISTICS = "com.absinthe.libchecker.intent.action.START_STATISTICS"
     private const val STATISTICS_READY_TEXT = "Jetpack App Startup"

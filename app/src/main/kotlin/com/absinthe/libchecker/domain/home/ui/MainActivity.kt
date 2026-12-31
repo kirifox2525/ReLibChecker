@@ -351,9 +351,6 @@ class MainActivity :
   internal val currentPageIndex: Int
     get() = if (::pages.isInitialized) pages.currentItem else 0
 
-  internal val isPagerUserInputEnabled: Boolean
-    get() = if (::pages.isInitialized) pages.isUserInputEnabled else false
-
   internal val isPagerIdle: Boolean
     get() = if (::pages.isInitialized) pages.isIdle else true
 

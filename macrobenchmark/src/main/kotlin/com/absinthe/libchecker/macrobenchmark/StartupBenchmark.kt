@@ -61,7 +61,7 @@ class StartupBenchmark {
   }
 
   private companion object {
-    private const val TARGET_PACKAGE = "com.kiri.project.relibchecker.debug"
+    private const val TARGET_PACKAGE = BENCHMARK_APP_ID
     private const val PACKAGE_NAME_PREFIX = "com."
     private const val UI_TIMEOUT_MS = 15_000L
     private const val TRACE_APP_LIST_APPLY_UPDATE_MAIN = "LC AppList applyUpdateMain"

@@ -13,12 +13,12 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SettingsSmokeTest {
-  private val target = InstrumentationRegistry.getArguments().getString("settingsTarget", "com.absinthe.libchecker.debug")
+  private val target = InstrumentationRegistry.getArguments().getString("settingsTarget", BENCHMARK_APP_ID)
   private val launch = "am start -W -a android.intent.action.APPLICATION_PREFERENCES " +
     "-n $target/com.absinthe.libchecker.domain.home.ui.MainActivity"
 
   init {
-    require(target == "com.absinthe.libchecker.debug" || target == "com.absinthe.libchecker")
+    require(target == BENCHMARK_APP_ID || target == RELEASE_APP_ID)
   }
 
   @Test

@@ -88,7 +88,8 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
     initialHeightOffset = 0f,
     initialContentOffset = 0f
   )
-  private var isContentScrolled by mutableStateOf(false)
+  internal var isContentScrolled by mutableStateOf(false)
+    private set
   private var expandedTopBarHeightPx by mutableIntStateOf(0)
   private var topBarScrollListener: RecyclerView.OnScrollListener? = null
 

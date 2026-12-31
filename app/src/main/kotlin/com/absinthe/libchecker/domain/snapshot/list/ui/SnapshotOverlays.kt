@@ -117,8 +117,7 @@ internal fun SnapshotToolsGlassSheet(
 @Composable
 internal fun KeepPreviousSnapshotGlassDialog(
   bridgeUri: String?,
-  onKeep: () -> Unit,
-  onDrop: () -> Unit,
+  onDecision: (dropPrevious: Boolean) -> Unit,
   onCopyScheme: (String) -> Unit,
   onDismiss: () -> Unit
 ) {
@@ -186,10 +185,7 @@ internal fun KeepPreviousSnapshotGlassDialog(
         verticalArrangement = Arrangement.spacedBy(10.dp)
       ) {
         GlassDialogButton(
-          onClick = {
-            onDismiss()
-            onDrop()
-          },
+          onClick = { onDecision(true) },
           role = GlassDialogButtonRole.Destructive,
           modifier = Modifier.fillMaxWidth()
         ) {
@@ -213,10 +209,7 @@ internal fun KeepPreviousSnapshotGlassDialog(
             )
           }
           GlassDialogButton(
-            onClick = {
-              onDismiss()
-              onKeep()
-            },
+            onClick = { onDecision(false) },
             role = GlassDialogButtonRole.Primary,
             modifier = Modifier.weight(1f)
           ) {

@@ -148,8 +148,6 @@ internal class HomePagerController(
   var currentItem: Int = initialPage.coerceIn(0, HomeDestination.pageCount - 1)
     private set
 
-  val isUserInputEnabled: Boolean = true
-
   val isIdle: Boolean
     get() = mainPagerState?.let { !it.isNavigating && !it.pagerState.isScrollInProgress } ?: true
 

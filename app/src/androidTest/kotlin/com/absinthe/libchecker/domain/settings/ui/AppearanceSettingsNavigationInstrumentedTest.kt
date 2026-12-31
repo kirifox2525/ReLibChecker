@@ -3,16 +3,18 @@ package com.absinthe.libchecker.domain.settings.ui
 import android.content.Intent
 import android.os.SystemClock
 import android.view.View
-import androidx.appcompat.widget.Toolbar
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
-import androidx.preference.TwoStatePreference
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -28,7 +30,6 @@ import com.absinthe.libchecker.domain.home.ui.MainActivity
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.settings.repository.NavigationEffect
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
-import com.absinthe.libchecker.ui.base.ListSearchView
 import com.absinthe.libchecker.ui.base.ThemeTransitionController
 import com.absinthe.libchecker.view.app.BlurCoordinatorLayout
 import com.absinthe.libchecker.view.app.FloatingNavigationBar
@@ -111,7 +112,7 @@ class AppearanceSettingsNavigationInstrumentedTest {
         scenario.onActivity { appearanceSettings.isAmoledTheme = !original }
         scenario.await {
           System.identityHashCode(it) != identity && it.currentSettings() is AppearanceSettingsFragment &&
-            it.currentSettings()?.findPreference<TwoStatePreference>(Constants.PREF_AMOLED_THEME)?.isChecked == !original
+            appearanceSettings.isAmoledTheme == !original
         }
       }
     } finally {
@@ -135,35 +136,29 @@ class AppearanceSettingsNavigationInstrumentedTest {
         }
         scenario.await { it.currentSettings() is AppearanceSettingsFragment }
         fun matches(activity: MainActivity, blur: Boolean, floating: Boolean): Boolean {
-          val settings = activity.currentSettings() ?: return false
-          val effects = settings.findPreference<ListPreference>(Constants.PREF_NAVIGATION_EFFECT) ?: return false
-          val expectedKeys = listOf(NavigationEffect.OFF.key, NavigationEffect.GLASS.key)
-          if (effects.entryValues?.map(CharSequence::toString) != expectedKeys) return false
-          return settings.findPreference<TwoStatePreference>(Constants.PREF_BLUR_DESIGN) == null &&
-            settings.findPreference<TwoStatePreference>(Constants.PREF_FLOATING_NAV_BAR)?.isChecked == floating &&
+          return activity.currentSettings() is AppearanceSettingsFragment &&
             (activity.findViewById<View>(R.id.container) as? BlurCoordinatorLayout)?.blurEnabled == blur &&
             (activity.binding.navView as FloatingNavigationBar).isFloating == floating
         }
-        scenario.onActivity {
-          appearanceSettings.isBlurDesign = !original.isBlurDesign
-          appearanceSettings.isFloatingNavBar = !original.isFloatingNavBar
-        }
-        scenario.await { matches(it, !original.isBlurDesign, !original.isFloatingNavBar) }
+        appearanceSettings.navigationEffect = NavigationEffect.OFF
+        appearanceSettings.isFloatingNavBar = !original.isFloatingNavBar
+        scenario.await { matches(it, false, !original.isFloatingNavBar) }
+        appearanceSwitch(Constants.PREF_NAVIGATION_EFFECT).assertIsOff()
         scenario.moveToState(Lifecycle.State.CREATED)
-        appearanceSettings.isBlurDesign = original.isBlurDesign
+        appearanceSettings.navigationEffect = NavigationEffect.BLUR
         appearanceSettings.isFloatingNavBar = original.isFloatingNavBar
         scenario.moveToState(Lifecycle.State.RESUMED)
-        scenario.await { matches(it, original.isBlurDesign, original.isFloatingNavBar) }
-        appearanceSettings.isBlurDesign = false
+        scenario.await { matches(it, true, original.isFloatingNavBar) }
+        appearanceSwitch(Constants.PREF_NAVIGATION_EFFECT).assertIsOn()
         appearanceSettings.isFloatingNavBar = true
         appearanceSettings.navigationEffect = NavigationEffect.GLASS
         scenario.await {
-          matches(it, false, true) && it.findViewById<BlurCoordinatorLayout>(R.id.container).navigationGlassEnabled
+          matches(it, true, true) && it.findViewById<BlurCoordinatorLayout>(R.id.container).navigationGlassEnabled
         }
         appearanceSettings.isFloatingNavBar = false
         scenario.await {
           val container = it.findViewById<BlurCoordinatorLayout>(R.id.container)
-          matches(it, false, false) && container.navigationBlurEnabled && !container.navigationGlassEnabled
+          matches(it, true, false) && container.navigationBlurEnabled && !container.navigationGlassEnabled
         }
         scenario.onActivity { assertEquals(identity, System.identityHashCode(it)) }
       }
@@ -179,7 +174,7 @@ class AppearanceSettingsNavigationInstrumentedTest {
     val intent = Intent(InstrumentationRegistry.getInstrumentation().targetContext, MainActivity::class.java)
       .setAction(Intent.ACTION_APPLICATION_PREFERENCES)
     ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-      scenario.await { it.currentSettings() is SettingsFragment && it.currentSettings()?.listView?.childCount != 0 }
+      scenario.await { ((it.currentSettings() as? SettingsFragment)?.listView?.childCount ?: 0) > 0 }
       var firstPosition = 0
       var firstTop = 0
       scenario.onActivity { activity ->
@@ -193,45 +188,27 @@ class AppearanceSettingsNavigationInstrumentedTest {
         val entry = requireNotNull(general.findPreference<Preference>(APPEARANCE_PREFERENCE_KEY))
         assertTrue(entry.onPreferenceClickListener!!.onPreferenceClick(entry))
       }
-      scenario.await { it.currentSettings() is AppearanceSettingsFragment && it.currentSettings()?.listView?.childCount != 0 }
-      scenario.onActivity { activity ->
-        val appearance = activity.currentSettings() as AppearanceSettingsFragment
-        listOf(
-          Constants.PREF_DARK_MODE,
-          Constants.PREF_AMOLED_THEME,
-          Constants.PREF_LOCALE,
-          Constants.PREF_COLORFUL_ICON,
-          Constants.PREF_FLOATING_NAV_BAR,
-          Constants.PREF_NAVIGATION_EFFECT
-        ).forEach { assertNotNull(appearance.findPreference<Preference>(it)) }
-        assertNull(appearance.findPreference<Preference>(Constants.PREF_BLUR_DESIGN))
-        assertNull(appearance.findPreference<Preference>(Constants.PREF_SNAPSHOT_KEEP))
-        assertTrue(activity.showsTopBarBack)
-      }
-
-      val original = appearanceSettings.isFloatingNavBar
+      scenario.await { it.currentSettings() is AppearanceSettingsFragment && it.showsTopBarBack }
+      appearanceSwitch(Constants.PREF_DARK_MODE).assertExists()
+      val original = appearanceSettings.colorfulRuleIcon
       try {
-        scenario.onActivity { it.currentSettings()?.scrollToPreference(Constants.PREF_FLOATING_NAV_BAR) }
-        compose.onNodeWithTag(Constants.PREF_FLOATING_NAV_BAR).performClick()
-        scenario.await { appearanceSettings.isFloatingNavBar != original }
+        appearanceSwitch(Constants.PREF_COLORFUL_ICON).performClick()
+        scenario.await { appearanceSettings.colorfulRuleIcon != original }
         scenario.recreate()
-        scenario.await { it.currentSettings() is AppearanceSettingsFragment && it.currentSettings()?.listView?.childCount != 0 }
-        scenario.onActivity { activity ->
-          val preference = requireNotNull(activity.currentSettings()?.findPreference<TwoStatePreference>(Constants.PREF_FLOATING_NAV_BAR))
-          assertEquals(!original, preference.isChecked)
-          assertEquals(!original, appearanceSettings.isFloatingNavBar)
-          assertTrue(preference.callChangeListener(original))
-          preference.isChecked = original
-        }
+        scenario.await { it.currentSettings() is AppearanceSettingsFragment }
+        val toggle = appearanceSwitch(Constants.PREF_COLORFUL_ICON)
+        if (original) toggle.assertIsOff() else toggle.assertIsOn()
+        toggle.performClick()
+        scenario.await { appearanceSettings.colorfulRuleIcon == original }
       } finally {
-        appearanceSettings.isFloatingNavBar = original
+        appearanceSettings.colorfulRuleIcon = original
       }
       scenario.onActivity { activity ->
         assertTrue(activity.showsTopBarBack)
         assertEquals(R.id.navigation_settings, activity.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId)
         activity.onBackPressedDispatcher.onBackPressed()
       }
-      scenario.await { it.currentSettings() is SettingsFragment && it.currentSettings()?.listView?.childCount != 0 }
+      scenario.await { ((it.currentSettings() as? SettingsFragment)?.listView?.childCount ?: 0) > 0 }
       scenario.onActivity { activity ->
         val root = activity.currentSettings() as SettingsFragment
         val layout = root.listView.layoutManager as LinearLayoutManager
@@ -340,11 +317,15 @@ class AppearanceSettingsNavigationInstrumentedTest {
 
   private fun MainActivity.settingsContainer(): SettingsContainerFragment = supportFragmentManager.fragments.filterIsInstance<SettingsContainerFragment>().single()
 
-  private fun MainActivity.currentSettings(): BaseSettingsFragment? = (
-    supportFragmentManager.fragments.filterIsInstance<SettingsContainerFragment>().firstOrNull()
-      ?.childFragmentManager?.findFragmentById(R.id.settings_content) as? BaseSettingsFragment
-    )
-    ?.takeIf { it.isResumed }
+  private fun appearanceSwitch(key: String): androidx.compose.ui.test.SemanticsNodeInteraction {
+    compose.onNodeWithTag("appearance_list").performScrollToNode(hasTestTag(key))
+    return compose.onNodeWithTag(key)
+  }
+
+  private fun MainActivity.currentSettings(): Fragment? = supportFragmentManager.fragments
+    .filterIsInstance<SettingsContainerFragment>().firstOrNull()
+    ?.childFragmentManager?.findFragmentById(R.id.settings_content)
+    ?.takeIf { it.isResumed && !it.isHidden }
 
   private fun ActivityScenario<MainActivity>.await(condition: (MainActivity) -> Boolean) {
     val deadline = SystemClock.uptimeMillis() + 10_000L

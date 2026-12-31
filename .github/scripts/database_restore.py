@@ -12,7 +12,7 @@ def verify(serial):
     def adb(*args, timeout=120):
         return subprocess.check_output(["adb", "-s", serial, *args], text=True, timeout=timeout)
 
-    package = "com.absinthe.libchecker.debug"
+    package = "com.kiri.project.relibchecker.debug"
     if not re.fullmatch(r"emulator-\d+", serial) or adb("shell", "getprop", "ro.kernel.qemu").strip() != "1":
         raise ValueError("Use a disposable Android emulator")
     if adb("shell", "pm", "list", "packages", "-u", package).strip():

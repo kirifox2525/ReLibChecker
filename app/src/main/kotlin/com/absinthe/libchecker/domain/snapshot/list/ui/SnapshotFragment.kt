@@ -120,8 +120,7 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
   private var selectedDayUpdates by mutableStateOf<DayContribution?>(null)
   private var selectedDayIconSources by mutableStateOf<Map<String, SnapshotPackageIconSource>>(emptyMap())
   private var dayUpdatesJob: Job? = null
-  private var pendingKeepBridgeUri by mutableStateOf<String?>(null)
-  private var pendingKeepAction: ((Boolean) -> Unit)? = null
+  private val snapshotDecision = SnapshotDecision()
   private var dashboardData by mutableStateOf<SnapshotDashboardDisplayData?>(null)
   private var emptyMessageRes by mutableIntStateOf(R.string.snapshot_empty_list_title)
   private var loadingProgress by mutableIntStateOf(0)
@@ -193,14 +192,10 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
           onDismiss = { showTimeNodeSheet = false }
         )
         KeepPreviousSnapshotGlassDialog(
-          bridgeUri = pendingKeepBridgeUri,
-          onKeep = { pendingKeepAction?.invoke(false) },
-          onDrop = { pendingKeepAction?.invoke(true) },
+          bridgeUri = snapshotDecision.bridgeUri,
+          onDecision = snapshotDecision::resolve,
           onCopyScheme = { uri -> context?.copyToClipboard(uri) },
-          onDismiss = {
-            pendingKeepBridgeUri = null
-            pendingKeepAction = null
-          }
+          onDismiss = snapshotDecision::cancel
         )
       }
     )
@@ -478,8 +473,7 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     selectedDayIconSources = emptyMap()
     dayUpdatesJob?.cancel()
     dayUpdatesJob = null
-    pendingKeepBridgeUri = null
-    pendingKeepAction = null
+    snapshotDecision.cancel()
     (parentFragmentManager.findFragmentByTag(advancedMenuTag) as? SnapshotMenuBSDFragment)?.dismissAllowingStateLoss()
   }
 
@@ -498,8 +492,7 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     selectedDayIconSources = emptyMap()
     dayUpdatesJob?.cancel()
     dayUpdatesJob = null
-    pendingKeepBridgeUri = null
-    pendingKeepAction = null
+    snapshotDecision.cancel()
     super.onDestroyView()
   }
 
@@ -562,8 +555,7 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
       is SnapshotCapturePlan.Capture -> computeNewSnapshot(plan.dropPrevious)
 
       is SnapshotCapturePlan.ConfirmKeepPrevious -> {
-        pendingKeepAction = ::computeNewSnapshot
-        pendingKeepBridgeUri = plan.bridgeUri
+        snapshotDecision.request(plan.bridgeUri, ::computeNewSnapshot)
       }
 
       SnapshotCapturePlan.NoAction -> Unit

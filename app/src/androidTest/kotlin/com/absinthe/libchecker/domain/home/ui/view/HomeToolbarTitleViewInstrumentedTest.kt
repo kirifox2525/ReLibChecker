@@ -21,6 +21,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -90,8 +92,12 @@ class HomeToolbarTitleViewInstrumentedTest {
     compose.waitUntil(30000) {
       compose.runOnIdle { home.topBarPageConfig.search?.visible == true }
     }
-    compose.runOnIdle {
-      assertEquals(true, home.isPagerUserInputEnabled)
+    compose.onNodeWithTag("home_pager").performTouchInput { swipeLeft() }
+    compose.waitUntil(10_000) { compose.runOnIdle { home.isPagerIdle && home.currentPageIndex == 1 } }
+    compose.homeTab(HomeDestination.STATISTICS).assertIsSelected()
+    compose.homeTab(HomeDestination.APP_LIST).performClick()
+    compose.waitUntil(10_000) {
+      compose.runOnIdle { home.isPagerIdle && home.currentPageIndex == 0 && home.topBarPageConfig.search?.visible == true }
     }
     compose.onNodeWithTag("home_action_search").assertIsDisplayed().performClick()
     val field = compose.onNodeWithTag("home_search")

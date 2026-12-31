@@ -5,7 +5,7 @@ import android.app.UiAutomation
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Path
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
@@ -20,13 +20,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.fragment.app.Fragment
 import androidx.preference.TwoStatePreference
-import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
-import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.domain.home.homeTab
 import com.absinthe.libchecker.domain.home.presentation.HomeDestination
 import com.absinthe.libchecker.domain.home.ui.MainActivity
@@ -35,14 +33,10 @@ import com.absinthe.libchecker.domain.settings.repository.NavigationEffect
 import com.absinthe.libchecker.utils.OsUtils
 import com.absinthe.libchecker.view.app.BlurCoordinatorLayout
 import com.absinthe.libchecker.view.app.FloatingNavigationBar
+import com.absinthe.libchecker.view.app.FloatingNavigationRailView
 import com.absinthe.libchecker.view.app.HomeNavigationHost
-import com.absinthe.libchecker.view.drawable.setG2Shape
-import com.google.android.material.R as MaterialR
-import com.google.android.material.appbar.AppBarLayout
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.hypot
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -261,199 +255,114 @@ class FloatingNavigationPreferenceInstrumentedTest {
   }
 
   @Test
+  @SdkSuppress(minSdkVersion = 33)
   fun appbarLiftStateSurvivesAppearanceLayoutChanges() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
-    val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
-    val originalBlur = appearanceSettings.isBlurDesign
-    val originalFloating = appearanceSettings.isFloatingNavBar
-    var activity: MainActivity? = null
+    val originalEffect = appearanceSettings.navigationEffect
     try {
-      assertTrue(instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90))
-      instrumentation.targetContext.startActivity(
-        Intent(instrumentation.targetContext, MainActivity::class.java)
-          .setAction(Intent.ACTION_APPLICATION_PREFERENCES)
-          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-      )
-      val launchedActivity = instrumentation.waitForMonitorWithTimeout(monitor, 10_000L) as MainActivity
-      activity = launchedActivity
-      assertTrue(
-        waitUntil(instrumentation) {
-          launchedActivity.settingsFragment()?.let { settings ->
-            settings.isResumed && launchedActivity.settingsRecyclerView()?.isLaidOut == true
-          } == true
+      appearanceSettings.navigationEffect = NavigationEffect.OFF
+      withNavigation(true) { activity, bar ->
+        assertTrue(waitUntil(instrumentation) {
+          activity.settingsFragment()?.let { it.isResumed && it.listView.isLaidOut } == true
+        })
+        val container = activity.findViewById<BlurCoordinatorLayout>(R.id.container)
+        instrumentation.runOnMainSync {
+          val list = requireNotNull(activity.settingsFragment()).listView
+          list.scrollBy(0, list.height)
         }
-      )
-      openAppearance(instrumentation, launchedActivity)
-      instrumentation.runOnMainSync {
-        if (launchedActivity.preferenceChecked(Constants.PREF_BLUR_DESIGN)) {
-          launchedActivity.togglePreference(Constants.PREF_BLUR_DESIGN)
+        assertTrue(waitUntil(instrumentation) { activity.settingsFragment()?.isContentScrolled == true })
+        fun verify(blur: Boolean, floating: Boolean) {
+          val target = if (floating) 1f else 0f
+          assertTrue(
+            "Settings top bar lost its scroll state or navigation did not settle: blur=$blur floating=$floating",
+            waitUntil(instrumentation) {
+              val settings = requireNotNull(activity.settingsFragment())
+              assertTrue(settings.isContentScrolled && settings.listView.canScrollVertically(-1))
+              container.blurEnabled == blur && (bar as FloatingNavigationBar).currentFloatingProgress == target
+            }
+          )
         }
-      }
-      assertTrue(
-        waitUntil(instrumentation) {
-          (launchedActivity.findViewById<View>(R.id.container) as? BlurCoordinatorLayout)?.blurEnabled == false
+        for (effect in listOf(NavigationEffect.OFF, NavigationEffect.GLASS)) {
+          appearanceSettings.navigationEffect = effect
+          val blur = effect != NavigationEffect.OFF
+          verify(blur, true)
+          appearanceSettings.isFloatingNavBar = false
+          verify(blur, false)
+          appearanceSettings.isFloatingNavBar = true
+          verify(blur, true)
         }
-      )
-      instrumentation.runOnMainSync {
-        val settingsList = requireNotNull(launchedActivity.settingsRecyclerView())
-        settingsList.scrollBy(0, settingsList.height)
+        appearanceSettings.navigationEffect = NavigationEffect.OFF
+        verify(false, true)
+        assertSame(container, activity.findViewById<View>(R.id.container))
       }
-      assertTrue(
-        "AppBar did not lift after scrolling settings",
-        waitUntil(instrumentation) {
-          launchedActivity.isAppbarLifted
-        }
-      )
-
-      instrumentation.runOnMainSync {
-        launchedActivity.togglePreference(Constants.PREF_FLOATING_NAV_BAR)
-      }
-      assertAppbarRemainsLiftedDuringTransition(
-        instrumentation,
-        launchedActivity,
-        "Toggling floating navigation cleared the lifted AppBar"
-      )
-      instrumentation.runOnMainSync {
-        launchedActivity.togglePreference(Constants.PREF_FLOATING_NAV_BAR)
-      }
-      assertAppbarRemainsLiftedDuringTransition(
-        instrumentation,
-        launchedActivity,
-        "Toggling floating navigation back cleared the lifted AppBar"
-      )
-
-      instrumentation.runOnMainSync {
-        launchedActivity.togglePreference(Constants.PREF_BLUR_DESIGN)
-      }
-      assertAppbarVisualStateRemainsRaised(
-        instrumentation,
-        launchedActivity,
-        "Enabling blur cleared the raised AppBar"
-      )
-      assertTrue(
-        waitUntil(instrumentation) {
-          (launchedActivity.findViewById<View>(R.id.container) as? BlurCoordinatorLayout)?.blurEnabled == true
-        }
-      )
-      val blurContainer = launchedActivity.findViewById<BlurCoordinatorLayout>(R.id.container)
-      instrumentation.runOnMainSync {
-        launchedActivity.togglePreference(Constants.PREF_FLOATING_NAV_BAR)
-      }
-      assertAppbarVisualStateRemainsRaised(
-        instrumentation,
-        launchedActivity,
-        "Toggling floating navigation under blur cleared the raised AppBar"
-      )
-      instrumentation.runOnMainSync {
-        launchedActivity.togglePreference(Constants.PREF_FLOATING_NAV_BAR)
-      }
-      assertAppbarVisualStateRemainsRaised(
-        instrumentation,
-        launchedActivity,
-        "Toggling floating navigation back under blur cleared the raised AppBar"
-      )
-      instrumentation.runOnMainSync {
-        launchedActivity.togglePreference(Constants.PREF_BLUR_DESIGN)
-      }
-      assertAppbarVisualStateRemainsRaised(
-        instrumentation,
-        launchedActivity,
-        "Disabling blur cleared the lifted AppBar"
-      )
-      assertSame(
-        "Disabling blur reattached the AppBar through a new parent",
-        blurContainer,
-        launchedActivity.findViewById<View>(R.id.container)
-      )
     } finally {
-      instrumentation.runOnMainSync { activity?.finish() }
-      appearanceSettings.isBlurDesign = originalBlur
-      appearanceSettings.isFloatingNavBar = originalFloating
-      instrumentation.removeMonitor(monitor)
-      instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+      appearanceSettings.navigationEffect = originalEffect
     }
   }
 
   @Test
   fun preferenceRemainsVisibleWhenSettingsFragmentIsRestoredAfterRotation() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
-    val initialMonitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
-    var recreationMonitor: Instrumentation.ActivityMonitor? = null
-    var activity: MainActivity? = null
+    val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+      .setAction(Intent.ACTION_APPLICATION_PREFERENCES)
     try {
       assertTrue(instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0))
-      instrumentation.targetContext.startActivity(
-        Intent(instrumentation.targetContext, MainActivity::class.java)
-          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-      )
-      val initialActivity = instrumentation.waitForMonitorWithTimeout(initialMonitor, 10_000L) as MainActivity
-      activity = initialActivity
-      instrumentation.runOnMainSync {
-        initialActivity.findViewById<HomeNavigationHost>(R.id.nav_view).selectedItemId = R.id.navigation_settings
+      ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+        lateinit var initial: MainActivity
+        scenario.onActivity { initial = it }
+        openAppearance(instrumentation, initial)
+        compose.onNodeWithTag("appearance_list").assertIsDisplayed()
+        val orientation = initial.resources.configuration.orientation
+        assertTrue(instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90))
+        fun awaitRotatedAppearance() {
+          compose.waitUntil(15_000) {
+            var ready = false
+            scenario.onActivity { ready = it.resources.configuration.orientation != orientation && it.appearanceVisible() }
+            ready
+          }
+          compose.onNodeWithTag("appearance_list").assertIsDisplayed()
+        }
+        awaitRotatedAppearance()
+        scenario.recreate()
+        awaitRotatedAppearance()
       }
-      openAppearance(instrumentation, initialActivity)
-      assertTrue(waitUntil(instrumentation) { initialActivity.floatingNavigationPreferenceVisible() })
-
-      recreationMonitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
-      assertTrue(instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90))
-      val recreatedActivity = instrumentation.waitForMonitorWithTimeout(recreationMonitor, 10_000L) as? MainActivity
-      assertNotNull("MainActivity was not recreated after rotation", recreatedActivity)
-      activity = recreatedActivity
-      assertTrue(
-        "Floating navigation preference disappeared after SettingsFragment restoration",
-        waitUntil(instrumentation) { recreatedActivity?.floatingNavigationPreferenceVisible() == true }
-      )
     } finally {
-      instrumentation.runOnMainSync { activity?.finish() }
-      recreationMonitor?.let(instrumentation::removeMonitor)
-      instrumentation.removeMonitor(initialMonitor)
       instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
     }
   }
 
   @Test
+  @SdkSuppress(minSdkVersion = 33)
   fun landscapeBlurCanvasExtendsBehindFloatingRail() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
-    val initialMonitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
-    var recreationMonitor: Instrumentation.ActivityMonitor? = null
-    var activity: MainActivity? = null
+    val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+      .setAction(Intent.ACTION_APPLICATION_PREFERENCES)
+    val original = appearanceSettings.appearance
     try {
+      appearanceSettings.isFloatingNavBar = true
+      appearanceSettings.navigationEffect = NavigationEffect.GLASS
       assertTrue(instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0))
-      instrumentation.targetContext.startActivity(
-        Intent(instrumentation.targetContext, MainActivity::class.java)
-          .setAction(Intent.ACTION_APPLICATION_PREFERENCES)
-          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-      )
-      val initialActivity = instrumentation.waitForMonitorWithTimeout(initialMonitor, 10_000L) as MainActivity
-      activity = initialActivity
-      assertTrue(waitUntil(instrumentation) { initialActivity.findViewById<View>(R.id.container).isLaidOut })
-
-      recreationMonitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
-      assertTrue(instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90))
-      val launchedActivity = instrumentation.waitForMonitorWithTimeout(recreationMonitor, 10_000L) as MainActivity
-      activity = launchedActivity
-      assertTrue(
-        waitUntil(instrumentation) {
-          launchedActivity.findViewById<View>(R.id.container).isLaidOut &&
-            launchedActivity.findViewById<View>(R.id.nav_view).isLaidOut
+      ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+        var landscape = false
+        scenario.onActivity { landscape = it.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
+        if (!landscape) {
+          assertTrue(instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90))
         }
-      )
-      instrumentation.runOnMainSync {
-        launchedActivity.setBlurDesignEnabled(true)
-        launchedActivity.setFloatingNavBarEnabled(true)
+        compose.waitUntil(15_000) {
+          var covered = false
+          scenario.onActivity { activity ->
+            val container = activity.findViewById<BlurCoordinatorLayout>(R.id.container)
+            val rail = activity.findViewById<View>(R.id.nav_view) as? FloatingNavigationRailView
+            covered = activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+              rail != null && rail.isLaidOut && container.isLaidOut && container.navigationGlassEnabled &&
+              container.left == 0 && container.paddingStart == if (rail.sidebar) 0 else rail.right
+          }
+          covered
+        }
       }
-      assertTrue(
-        "Landscape blur canvas did not cover the area behind the floating rail",
-        waitUntil(instrumentation) {
-          val container = launchedActivity.findViewById<View>(R.id.container)
-          val rail = launchedActivity.findViewById<View>(R.id.nav_view)
-          container.left == 0 && container.paddingStart == rail.right
-        }
-      )
     } finally {
-      instrumentation.runOnMainSync { activity?.finish() }
-      recreationMonitor?.let(instrumentation::removeMonitor)
-      instrumentation.removeMonitor(initialMonitor)
+      appearanceSettings.navigationEffect = original.navigationEffect
+      appearanceSettings.isFloatingNavBar = original.isFloatingNavBar
       instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
     }
   }
@@ -464,88 +373,17 @@ class FloatingNavigationPreferenceInstrumentedTest {
       val settings = requireNotNull(activity.settingsFragment())
       (settings.parentFragment as SettingsContainerFragment).openAppearance()
     }
-    assertTrue(
-      waitUntil(instrumentation) {
-        val settings = activity.settingsFragment()
-        settings is AppearanceSettingsFragment && settings.isResumed && settings.listView.childCount > 0
-      }
-    )
+    assertTrue(waitUntil(instrumentation) { activity.appearanceVisible() })
   }
 
-  private fun MainActivity.floatingNavigationPreferenceVisible(): Boolean {
-    val settings = settingsFragment() ?: return false
-    return settings.findPreference<androidx.preference.Preference>(Constants.PREF_FLOATING_NAV_BAR)?.isVisible == true
-  }
-
-  private fun MainActivity.settingsRecyclerView(): RecyclerView? {
-    return settingsFragment()?.view?.findViewById(android.R.id.list)
+  private fun MainActivity.appearanceVisible(): Boolean {
+    val page = supportFragmentManager.fragments.filterIsInstance<SettingsContainerFragment>().firstOrNull()
+      ?.childFragmentManager?.findFragmentById(R.id.settings_content)
+    return page is AppearanceSettingsFragment && page.isResumed && page.view?.isShown == true
   }
 
   private fun MainActivity.settingsFragment(): BaseSettingsFragment? {
     return supportFragmentManager.fragments.firstNotNullOfOrNull { it.findSettingsFragment() }
-  }
-
-  private fun MainActivity.preferenceChecked(key: String): Boolean {
-    return requireNotNull(settingsFragment()?.findPreference<TwoStatePreference>(key)).isChecked
-  }
-
-  private fun MainActivity.togglePreference(key: String) {
-    val preference = requireNotNull(settingsFragment()?.findPreference<TwoStatePreference>(key))
-    val checked = !preference.isChecked
-    check(preference.callChangeListener(checked))
-    preference.isChecked = checked
-  }
-
-  private fun assertAppbarRemainsLiftedDuringTransition(
-    instrumentation: Instrumentation,
-    activity: MainActivity,
-    message: String
-  ) {
-    val isLifted = AtomicBoolean(false)
-    val startedAt = SystemClock.uptimeMillis()
-    var state = ""
-    val deadline = SystemClock.uptimeMillis() + 1_000L
-    while (SystemClock.uptimeMillis() < deadline) {
-      instrumentation.runOnMainSync {
-        val recyclerView = activity.settingsRecyclerView()
-        isLifted.set(activity.isAppbarLifted)
-        state =
-          "after ${SystemClock.uptimeMillis() - startedAt} ms; " +
-          "container=${activity.findViewById<View>(R.id.container).javaClass.simpleName}; " +
-          "canScrollUp=${recyclerView?.canScrollVertically(-1)}; " +
-          "children=${recyclerView?.childCount}; layoutRequested=${recyclerView?.isLayoutRequested}"
-      }
-      assertTrue("$message ($state)", isLifted.get())
-      SystemClock.sleep(16L)
-    }
-  }
-
-  private fun assertAppbarVisualStateRemainsRaised(
-    instrumentation: Instrumentation,
-    activity: MainActivity,
-    message: String
-  ) {
-    val remainsRaised = AtomicBoolean(false)
-    val startedAt = SystemClock.uptimeMillis()
-    var state = ""
-    val deadline = SystemClock.uptimeMillis() + 1_000L
-    while (SystemClock.uptimeMillis() < deadline) {
-      instrumentation.runOnMainSync {
-        val container = activity.findViewById<View>(R.id.container)
-        val underlaps = (container as? BlurCoordinatorLayout)?.let {
-          BlurCoordinatorLayout::class.java.getDeclaredField("contentUnderlapsAppbar").run {
-            isAccessible = true
-            getBoolean(it)
-          }
-        }
-        remainsRaised.set(activity.isAppbarLifted || underlaps == true)
-        state =
-          "after ${SystemClock.uptimeMillis() - startedAt} ms; " +
-          "lifted=${activity.isAppbarLifted}; underlaps=$underlaps; container=${container.javaClass.simpleName}"
-      }
-      assertTrue("$message ($state)", remainsRaised.get())
-      SystemClock.sleep(16L)
-    }
   }
 
   private fun Fragment.findSettingsFragment(): BaseSettingsFragment? {

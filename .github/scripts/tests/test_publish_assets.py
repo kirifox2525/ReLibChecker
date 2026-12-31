@@ -91,7 +91,7 @@ class PublishAssetsTest(unittest.TestCase):
     before = self.refs()
     self.assertIn("rejected", self.publish(success=False))
     self.assertEqual(self.refs(), before)
-    hook.chmod(0o644)
+    hook.rename(hook.with_name("update.disabled"))
     self.publish()
     self.assertTrue(all(old != new for old, new in zip(before, self.refs())))
 

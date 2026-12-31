@@ -35,6 +35,6 @@ class SnapshotBenchmark {
   }
 
   private companion object {
-    const val TARGET = "com.absinthe.libchecker.debug"
+    const val TARGET = BENCHMARK_APP_ID
   }
 }

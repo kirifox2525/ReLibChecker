@@ -39,7 +39,8 @@ abstract class BaseActivity<VB : ViewBinding> :
     val locale = appearanceSettings.currentLocale
     appliedLocale = locale
     Locale.setDefault(locale)
-    val configuration = Configuration(newBase.resources.configuration).apply {
+    // Override only locale; copying the current window configuration pins its size and orientation.
+    val configuration = Configuration().apply {
       setLocale(locale)
       setLayoutDirection(locale)
     }

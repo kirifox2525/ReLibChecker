@@ -138,6 +138,7 @@ internal fun AppearanceScreen(
         LazyColumn(
           state = listState,
           modifier = Modifier
+            .testTag("appearance_list")
             .fillMaxSize()
             .scrollEndHaptic()
             .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })

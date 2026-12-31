@@ -327,7 +327,7 @@ class AppDetailBenchmark {
   }
 
   private companion object {
-    private const val TARGET_PACKAGE = "com.absinthe.libchecker.debug"
+    private const val TARGET_PACKAGE = BENCHMARK_APP_ID
     private const val ANDROID_PACKAGE = "android"
     private const val APP_DETAIL_ACTIVITY = "com.absinthe.libchecker.domain.app.detail.ui.AppDetailActivity"
     private const val ANDROID_AUTO_LABEL = "Android Auto"
