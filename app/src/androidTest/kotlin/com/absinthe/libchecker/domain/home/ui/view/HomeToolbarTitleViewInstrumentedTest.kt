@@ -14,6 +14,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -31,7 +33,6 @@ import com.absinthe.libchecker.domain.home.homeTab
 import com.absinthe.libchecker.domain.home.model.HomeToolbarTitleState
 import com.absinthe.libchecker.domain.home.presentation.HomeDestination
 import com.absinthe.libchecker.domain.home.ui.MainActivity
-import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -100,15 +101,15 @@ class HomeToolbarTitleViewInstrumentedTest {
       compose.runOnIdle { home.isPagerIdle && home.currentPageIndex == 0 && home.topBarPageConfig.search?.visible == true }
     }
     compose.onNodeWithTag("home_action_search").assertIsDisplayed().performClick()
-    val field = compose.onNodeWithTag("home_search")
+    val overlay = hasAnyAncestor(hasTestTag("home_search"))
+    val field = compose.onNode(hasSetTextAction() and overlay)
     field.assertIsDisplayed().performTextReplacement("android")
     assertEquals("android", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
     val title = compose.onNodeWithTag("home_title_bar")
-    if (home.binding.navView is FloatingBottomNavigationView) {
-      compose.waitUntil(5_000) { !title.isDisplayed() }
-    }
-    compose.runOnIdle { home.collapseTopBarSearch() }
+    compose.waitUntil(5_000) { !title.isDisplayed() }
+    compose.onNode(hasContentDescription("Cancel") and overlay).performClick()
+    compose.waitUntil(5_000) { title.isDisplayed() && !field.isDisplayed() }
     field.assertDoesNotExist()
-    if (home.binding.navView is FloatingBottomNavigationView) compose.waitUntil(5_000) { title.isDisplayed() }
+    compose.onNodeWithTag("home_action_search").assertIsDisplayed()
   }
 }

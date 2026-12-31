@@ -426,6 +426,7 @@ class MainActivity :
         mini = (navView as? FloatingBottomNavigationView)?.mini == true,
         padSidebar = appearance.navigation.pad && appearance.navigation.useFloatingItems,
         glassRailState = railState,
+        searching = pageTopBarConfigs[state.destination]?.search?.let { it.visible && it.expanded } == true,
         onSelect = ::tapPage,
         onRecent = { page ->
           (navView as FloatingNavigationBar).suppressDragUntilRelease()

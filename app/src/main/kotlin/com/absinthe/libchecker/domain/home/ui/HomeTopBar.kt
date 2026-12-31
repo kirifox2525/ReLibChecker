@@ -1,17 +1,27 @@
 package com.absinthe.libchecker.domain.home.ui
 
 import android.os.Build
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -24,8 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -54,12 +62,19 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.TopAppBarState
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
+import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private val SearchEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
 @Composable
 internal fun HomeTopBar(
@@ -83,6 +98,7 @@ internal fun HomeTopBar(
 ) {
   val search = pageConfig.search
   val searchExpanded = search != null && search.visible && search.expanded
+  val barAlpha = rememberGlassSearchBarAlpha(searchExpanded)
   val useGlassTopBar = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backdrop != null && blurActive
   val barColor = if (useGlassTopBar || blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
   val scrollBehavior = MiuixScrollBehavior(state = topAppBarState)
@@ -94,70 +110,87 @@ internal fun HomeTopBar(
       .background(barColor)
       .testTag(tag("home_top_bar"))
   ) {
-    if (searchExpanded) {
-      HomeSearchTopBar(
-        search = search,
-        barColor = MiuixTheme.colorScheme.surface
-      )
-    } else if (useGlassTopBar) {
-      GlassTopAppBar(
-        title = title,
-        isContentScrolled = isContentScrolled || topAppBarState.contentOffset < -1f ||
-          topAppBarState.overscrollOffset < -1f,
-        modifier = Modifier.testTag(tag("home_title_bar")).semantics { heading() },
-        contentModifier = Modifier.statusBarsPadding(),
-        expandable = expandable,
-        progressiveBlur = blurActive,
-        backdrop = backdrop,
-        scrollBehavior = scrollBehavior,
-        defaultWindowInsetsPadding = false,
-        titleAlpha = titleAlpha,
-        centerObstructionStart = centerObstructionStart,
-        navigationIcon = {
-          if (showBack) {
-            HomeBackButton(glass = true, testTag = tag("home_nav_back"), onClick = onNavigateUp)
-          }
+    val searchHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
+      GlassSearchOverlayDefaults.BarHeight + GlassSearchOverlayDefaults.VerticalPadding * 2
+    Box(Modifier.fillMaxWidth()) {
+      AnimatedContent(
+        targetState = searchExpanded,
+        transitionSpec = {
+          (EnterTransition.None togetherWith fadeOut(tween(150)))
+            .using(SizeTransform(clip = false) { _, _ -> tween(400, easing = SearchEasing) })
         },
-        actions = {
-          HomeTopBarActions(
-            glass = true,
-            toolbarLoading = toolbarLoading,
-            search = search,
-            actions = pageConfig.actions,
-            tag = ::tag
+        label = "homeSearchHeight"
+      ) { showSearch ->
+        if (showSearch) {
+          Spacer(Modifier.fillMaxWidth().height(searchHeight))
+        } else if (useGlassTopBar) {
+          GlassTopAppBar(
+            title = title,
+            isContentScrolled = isContentScrolled || topAppBarState.contentOffset < -1f ||
+              topAppBarState.overscrollOffset < -1f,
+            modifier = Modifier.testTag(tag("home_title_bar")).semantics { heading() },
+            contentModifier = Modifier.statusBarsPadding().glassSearchBarTransition(searchExpanded) { barAlpha.value },
+            expandable = expandable,
+            progressiveBlur = blurActive,
+            backdrop = backdrop,
+            scrollBehavior = scrollBehavior,
+            defaultWindowInsetsPadding = false,
+            titleAlpha = titleAlpha,
+            centerObstructionStart = centerObstructionStart,
+            navigationIcon = {
+              if (showBack) {
+                HomeBackButton(glass = true, testTag = tag("home_nav_back"), onClick = onNavigateUp)
+              }
+            },
+            actions = {
+              HomeTopBarActions(
+                glass = true,
+                toolbarLoading = toolbarLoading,
+                search = search,
+                actions = pageConfig.actions,
+                tag = ::tag
+              )
+            }
+          )
+        } else {
+          TopAppBar(
+            title = title,
+            modifier = Modifier
+              .statusBarsPadding()
+              .glassSearchBarTransition(searchExpanded, blurEnabled = false) { barAlpha.value }
+              .testTag(tag("home_title_bar"))
+              .semantics { heading() },
+            expandable = expandable,
+            color = Color.Transparent,
+            titleColor = MiuixTheme.colorScheme.onSurface,
+            largeTitle = title,
+            largeTitleColor = MiuixTheme.colorScheme.onSurface,
+            scrollBehavior = scrollBehavior,
+            defaultWindowInsetsPadding = false,
+            titlePadding = LcSize.pageInset,
+            navigationIconPadding = 4.dp,
+            actionIconPadding = 8.dp,
+            centerObstructionStart = centerObstructionStart,
+            navigationIcon = {
+              if (showBack) {
+                HomeBackButton(glass = false, testTag = tag("home_nav_back"), onClick = onNavigateUp)
+              }
+            },
+            actions = {
+              HomeTopBarActions(
+                glass = false,
+                toolbarLoading = toolbarLoading,
+                search = search,
+                actions = pageConfig.actions,
+                tag = ::tag
+              )
+            }
           )
         }
-      )
-    } else {
-      TopAppBar(
-        title = title,
-        modifier = Modifier.statusBarsPadding().testTag(tag("home_title_bar")).semantics { heading() },
-        expandable = expandable,
-        color = Color.Transparent,
-        titleColor = MiuixTheme.colorScheme.onSurface,
-        largeTitle = title,
-        largeTitleColor = MiuixTheme.colorScheme.onSurface,
-        scrollBehavior = scrollBehavior,
-        defaultWindowInsetsPadding = false,
-        titlePadding = LcSize.pageInset,
-        navigationIconPadding = 4.dp,
-        actionIconPadding = 8.dp,
-        centerObstructionStart = centerObstructionStart,
-        navigationIcon = {
-          if (showBack) {
-            HomeBackButton(glass = false, testTag = tag("home_nav_back"), onClick = onNavigateUp)
-          }
-        },
-        actions = {
-          HomeTopBarActions(
-            glass = false,
-            toolbarLoading = toolbarLoading,
-            search = search,
-            actions = pageConfig.actions,
-            tag = ::tag
-          )
-        }
-      )
+      }
+      if (search != null && isActivePage) {
+        HomeSearchOverlay(search, searchExpanded, blurActive, Modifier.fillMaxWidth().height(searchHeight))
+      }
     }
 
     if (progressLoading) {
@@ -258,77 +291,69 @@ private fun HomeTopBarActions(
 }
 
 @Composable
-private fun HomeSearchTopBar(
+private fun HomeSearchOverlay(
   search: HomeTopBarSearch,
-  barColor: Color
+  expanded: Boolean,
+  blurActive: Boolean,
+  modifier: Modifier
 ) {
-  val focus = LocalFocusManager.current
   val haptic = LocalHapticFeedback.current
-  var requestKeyboard by remember(search.suppressIme) { mutableStateOf(!search.suppressIme) }
-  val iconRotation = remember { Animatable(0f) }
-
+  val dismiss = {
+    if (search.query.isNotEmpty()) search.onQueryChange("")
+    search.onExpandedChange(false)
+  }
+  val initialShakeToken = remember { search.emptyShakeToken }
   LaunchedEffect(search.emptyShakeToken) {
-    if (search.emptyShakeToken <= 0) return@LaunchedEffect
-    haptic.performHapticFeedback(HapticFeedbackType.Reject)
-    val keyframes = listOf(-10f, 10f, -6f, 6f, -3f, 3f, 0f)
-    for (target in keyframes) {
-      iconRotation.animateTo(target, animationSpec = tween(durationMillis = 60, easing = LinearEasing))
-    }
+    if (expanded && search.emptyShakeToken > initialShakeToken) haptic.performHapticFeedback(HapticFeedbackType.Reject)
   }
 
-  LaunchedEffect(search.query) {
-    if (search.query.isBlank() && iconRotation.value != 0f) {
-      iconRotation.snapTo(0f)
-    }
-  }
-
+  // rc06 owns and clears the overlay text. Only restored sessions need a controlled field.
+  val restored = remember(expanded) { expanded && (search.suppressIme || search.query.isNotEmpty()) }
+  val bar = modifier.consumeWindowInsets(WindowInsets.ime).testTag("home_search")
   val hint = stringResource(R.string.search_hint)
-  Row(
-    modifier = Modifier
-      .fillMaxWidth()
-      .background(barColor)
-      .statusBarsPadding()
-      .heightIn(min = 56.dp)
-      .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
-    verticalAlignment = Alignment.CenterVertically
-  ) {
-    HomeBackButton(
-      glass = false,
-      onClick = {
-        focus.clearFocus()
-        if (search.query.isNotEmpty()) {
-          search.onQueryChange("")
-        }
-        search.onExpandedChange(false)
-      }
-    )
-    Spacer(Modifier.width(4.dp))
-    InputField(
-      query = search.query,
-      onQueryChange = search.onQueryChange,
-      onSearch = { focus.clearFocus() },
-      expanded = requestKeyboard,
-      onExpandedChange = { if (it) requestKeyboard = true },
-      label = hint,
-      modifier = Modifier
-        .weight(1f)
-        .testTag("home_search")
-        .semantics { contentDescription = hint },
-      leadingIcon = {
+  val padding = GlassSearchOverlayDefaults.VerticalPadding
+  if (restored) {
+    val focus = LocalFocusManager.current
+    var focused by remember { mutableStateOf(!search.suppressIme) }
+    Row(
+      modifier = bar
+        .background(MiuixTheme.colorScheme.surface)
+        .statusBarsPadding()
+        .padding(horizontal = GlassSearchOverlayDefaults.HorizontalPadding, vertical = padding),
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      InputField(
+        query = search.query,
+        onQueryChange = search.onQueryChange,
+        onSearch = { focus.clearFocus() },
+        expanded = focused,
+        onExpandedChange = { focused = it },
+        label = hint,
+        modifier = Modifier.weight(1f).height(GlassSearchOverlayDefaults.BarHeight)
+      )
+      Spacer(Modifier.width(10.dp))
+      IconButton(onClick = dismiss, modifier = Modifier.size(GlassSearchOverlayDefaults.BarHeight)) {
         Icon(
-          painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
-          contentDescription = null,
-          modifier = Modifier
-            .padding(start = 14.dp, end = 8.dp)
-            .size(20.dp)
-            .testTag("home_search_icon")
-            .graphicsLayer {
-              rotationZ = iconRotation.value
-              transformOrigin = TransformOrigin(19.75f / 24f, 19.75f / 24f)
-            },
-          tint = MiuixTheme.colorScheme.onSurfaceSecondary
+          painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+          contentDescription = stringResource(android.R.string.cancel),
+          modifier = Modifier.size(28.dp)
         )
       }
-    )
+    }
+    return
+  }
+
+  // The existing list stays mounted as the results pane below the toolbar.
+  GlassSearchOverlay(
+    expanded = expanded,
+    onDismissRequest = dismiss,
+    modifier = bar,
+    label = hint,
+    scrollMaterialThreshold = padding + 6.dp,
+    blurEnabled = blurActive
+  ) { text ->
+    LaunchedEffect(text, expanded) {
+      if (expanded && text != search.query) search.onQueryChange(text)
+    }
   }
 }

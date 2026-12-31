@@ -11,6 +11,7 @@ import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.MenuProvider
 import com.absinthe.libchecker.R
+import com.absinthe.libchecker.ui.base.animateSearchAction
 import com.absinthe.libchecker.utils.extensions.dp
 import com.absinthe.libchecker.utils.extensions.getColorByAttr
 
@@ -46,17 +47,7 @@ class DetailMenuController(
     menu.findItem(R.id.search).apply {
       setShowAsAction(MenuItem.SHOW_AS_ACTION_COLLAPSE_ACTION_VIEW or MenuItem.SHOW_AS_ACTION_IF_ROOM)
       actionView = searchView
-      setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
-        override fun onMenuItemActionExpand(item: MenuItem): Boolean {
-          backFromSearch.isEnabled = true
-          return true
-        }
-
-        override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
-          backFromSearch.isEnabled = false
-          return true
-        }
-      })
+      animateSearchAction(toolbar) { backFromSearch.isEnabled = it }
     }
     syncQuery(menu)
   }

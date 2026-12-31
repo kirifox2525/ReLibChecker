@@ -5,6 +5,10 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -90,16 +94,24 @@ internal fun HomeNavigation(
   refract: Boolean,
   padSidebar: Boolean,
   glassRailState: GlassNavigationRailState?,
+  searching: Boolean,
   onSelect: (HomeDestination) -> Unit,
   onRecent: (HomeDestination) -> Unit
 ) {
   if (rail && padSidebar && glassRailState != null) {
-    HomeGlassRail(
-      destination = destination,
-      backdrop = backdrop,
-      state = glassRailState,
-      onSelect = onSelect
-    )
+    // The collapsed capsule shares the search field's bounds. Keep the expanded sidebar available.
+    AnimatedVisibility(
+      visible = glassRailState.expanded || !searching,
+      enter = fadeIn(tween(150, delayMillis = 100)),
+      exit = fadeOut(tween(80))
+    ) {
+      HomeGlassRail(
+        destination = destination,
+        backdrop = backdrop,
+        state = glassRailState,
+        onSelect = onSelect
+      )
+    }
   } else if (rail) {
     NavigationRail(
       modifier = Modifier.fillMaxSize().then(if (floating) Modifier.clip(RoundedCornerShape(LcSize.cardRadius)) else Modifier),
