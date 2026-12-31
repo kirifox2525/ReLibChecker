@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.RenderNode
 import android.os.Build
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.IdRes
@@ -12,8 +13,12 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
@@ -48,6 +53,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.core.view.ViewCompat
 import androidx.core.view.doOnAttach
 import androidx.fragment.app.Fragment
@@ -74,6 +80,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -84,7 +91,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
@@ -154,6 +160,7 @@ internal class HomePagerController(
   private val selected: (HomeDestination) -> Unit,
   private val preview: (HomeDestination) -> Unit
 ) {
+  private var snapshotPage by mutableStateOf<SnapshotFragment?>(null)
   private var mainPagerState: HomeMainPagerState? = null
   private var pendingImmediatePage: Int? = null
   private var lastTap: Long? = null
@@ -226,6 +233,7 @@ internal class HomePagerController(
   fun dispose() {
     mainPagerState?.cancel()
     mainPagerState = null
+    snapshotPage = null
   }
 
   @Composable
@@ -318,9 +326,9 @@ internal class HomePagerController(
       val pageAppBarState = appearance.appBar.pageState(destination)
       val padStartInset = appearance.navigation.padContentStartInset
       val backdropHost = remember(page) {
-        HomePageBackdropHost(host).apply {
+        HomePageBackdropHost(host, destination == HomeDestination.SNAPSHOT).apply {
           // AndroidView checks its direct child's flag before forwarding nested scroll to Compose.
-          isNestedScrollingEnabled = destination == HomeDestination.SNAPSHOT
+          isNestedScrollingEnabled = followsPullHeader
         }
       }
       SideEffect {
@@ -361,24 +369,35 @@ internal class HomePagerController(
       val hostStartPadding = if (destination == HomeDestination.SETTINGS) 0.dp else padStartInset
       PageNavigation(destination, page == pagerState.currentPage) {
         if (mounted) {
-          // Move the snapshot list and its shared card together, outside the RecyclerView.
-          val overscroll = if (destination == HomeDestination.SNAPSHOT) {
-            val bar = pageAppBarState.topAppBarState
-            Modifier.overScrollVertical(
-              onOffsetChanged = remember(bar) { { offset -> bar.overscrollOffset = offset } }
-            )
+          val pageModifier = Modifier.fillMaxSize().padding(start = hostStartPadding, top = nonBlurTopPadding)
+          if (destination == HomeDestination.SNAPSHOT) {
+            val top = with(density) { pageAppBarState.currentTopBarHeight.toDp() }
+            BoxWithConstraints(
+              modifier = pageModifier.then(if (snapshotBackdrop != null) Modifier.layerBackdrop(snapshotBackdrop) else Modifier)
+            ) {
+              val viewportHeight = maxHeight
+              PullToRefresh(
+                isRefreshing = snapshotPage?.pullRefreshing == true,
+                onRefresh = { snapshotPage?.refreshFromPull() },
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = top - nonBlurTopPadding)
+              ) {
+                // Miuix offsets the header into the list's top inset. Keep the opaque View
+                // behind it and move the full viewport without resizing RecyclerView each frame.
+                HomePageFragmentHost(
+                  page,
+                  backdropHost,
+                  Modifier
+                    .zIndex(-1f)
+                    .wrapContentHeight(Alignment.Top, unbounded = true)
+                    .height(viewportHeight)
+                    .fillMaxSize()
+                )
+              }
+            }
           } else {
-            Modifier
+            HomePageFragmentHost(page, backdropHost, pageModifier)
           }
-          HomePageFragmentHost(
-            page = page,
-            backdropHost = backdropHost,
-            modifier = Modifier
-              .fillMaxSize()
-              .padding(start = hostStartPadding, top = nonBlurTopPadding)
-              .then(if (snapshotBackdrop != null) Modifier.layerBackdrop(snapshotBackdrop) else Modifier)
-              .then(overscroll)
-          )
         }
         if (destination != HomeDestination.SETTINGS) {
           host.RenderPageTopBar(
@@ -495,6 +514,9 @@ internal class HomePagerController(
         setMaxLifecycle(existing, targetState)
       }
     }
+    if (page == HomeDestination.SNAPSHOT.pageIndex) {
+      snapshotPage = fm.findFragmentByTag(tag) as? SnapshotFragment
+    }
     syncFragmentLifecycles(activePage)
   }
 
@@ -552,7 +574,25 @@ internal class HomePagerController(
   }
 }
 
-private class HomePageBackdropHost(context: Context) : FrameLayout(context) {
+private class HomePageBackdropHost(context: Context, val followsPullHeader: Boolean) : FrameLayout(context) {
+  private var gestureOriginY = 0f
+
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+    if (!followsPullHeader) return super.dispatchTouchEvent(event)
+    // The header moves this AndroidView between events. Keep RecyclerView's drag
+    // deltas in the initial frame so header motion cannot feed back as reverse scroll.
+    val originY = event.rawY - event.y
+    if (event.actionMasked == MotionEvent.ACTION_DOWN) gestureOriginY = originY
+    val shift = originY - gestureOriginY
+    if (shift == 0f) return super.dispatchTouchEvent(event)
+    event.offsetLocation(0f, shift)
+    return try {
+      super.dispatchTouchEvent(event)
+    } finally {
+      event.offsetLocation(0f, -shift)
+    }
+  }
+
   private var contentNode: RenderNode? = null
   private var backdropEpoch by mutableIntStateOf(0)
   private var invalidationPending = false

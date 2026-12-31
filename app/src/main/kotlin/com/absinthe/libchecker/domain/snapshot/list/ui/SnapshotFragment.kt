@@ -54,6 +54,7 @@ import com.absinthe.libchecker.domain.snapshot.timenode.model.DayContribution
 import com.absinthe.libchecker.domain.snapshot.timenode.model.SnapshotUpdatedAppItem
 import com.absinthe.libchecker.domain.snapshot.timenode.presentation.TimeNodeViewModel
 import com.absinthe.libchecker.domain.snapshot.timenode.ui.TimeNodeGlassSheet
+import com.absinthe.libchecker.services.CaptureState
 import com.absinthe.libchecker.services.ShootService
 import com.absinthe.libchecker.ui.base.BaseActivity
 import com.absinthe.libchecker.ui.base.BaseListControllerFragment
@@ -114,6 +115,8 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
   private var actionsVisible = false
   private val advancedMenuTag = SnapshotMenuBSDFragment::class.java.name
 
+  internal var pullRefreshing by mutableStateOf(false)
+    private set
   private var showToolsSheet by mutableStateOf(false)
   private var showTimeNodeSheet by mutableStateOf(false)
   private var timeNodeManageMode by mutableStateOf(false)
@@ -486,6 +489,7 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
   }
 
   override fun onDestroyView() {
+    pullRefreshing = false
     binding.list.adapter = null
     binding.list.itemAnimator = null
     renderer = null
@@ -580,6 +584,9 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
   private fun renderControls(state: SnapshotUiState) {
     if (isDetached || !isBindingInitialized()) return
     isListReady = renderer?.hasCommitted(state) == true
+    // Keep the committed list under the Miuix indicator until the replacement rows are ready.
+    if (pullRefreshing && !isListReady && state.capture !is CaptureState.Active) return
+    pullRefreshing = false
     val child = resolveSnapshotDisplayedChild(isListReady, state.busy)
     val enabled = child == VF_LIST
     allowRefreshing = enabled
@@ -590,6 +597,13 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
     if (binding.vfContainer.displayedChild == child) return
     if (enabled) binding.list.scrollToPosition(0)
     binding.vfContainer.displayedChild = child
+  }
+
+  internal fun refreshFromPull() {
+    if (!isResumed || !allowRefreshing || pullRefreshing || viewModel.uiState.value.busy) return
+    pullRefreshing = true
+    allowRefreshing = false
+    viewModel.refreshSelectedSnapshot(shouldClearDiff = true)
   }
 
   override fun refreshAtTop() {
