@@ -79,13 +79,13 @@ class SnapshotNoDiffBSView(context: Context) : ComposeSheetBody(context, R.strin
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.AddCircle),
                 contentDescription = null,
                 tint = colorResource(R.color.snapshot_status_added),
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(40.dp)
               )
               SnapshotNoDiffMode.Deleted -> Icon(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Remove2),
                 contentDescription = null,
                 tint = colorResource(R.color.snapshot_status_removed),
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(40.dp)
               )
               SnapshotNoDiffMode.NothingChanged -> Image(painterResource(R.drawable.ic_notebook), null, Modifier.size(32.dp))
             }

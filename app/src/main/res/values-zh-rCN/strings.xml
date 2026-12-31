@@ -479,6 +479,7 @@
   <string name="collapse_home_sidebar">收起侧栏</string>
   <string name="track_enabled">已跟踪（%1$d）</string>
   <string name="track_disabled">未跟踪（%1$d）</string>
+  <string name="comparison_choose_source">选择对比来源</string>
   <string name="comparison_first">对比来源一</string>
   <string name="comparison_second">对比来源二</string>
   <string name="comparison_hint">选择两个快照或 APK 进行对比</string>

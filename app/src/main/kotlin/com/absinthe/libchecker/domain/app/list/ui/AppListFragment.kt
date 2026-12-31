@@ -100,7 +100,7 @@ class AppListFragment : BaseListControllerFragment<FragmentAppListBinding>() {
 
   override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
     val content = super.onCreateView(inflater, container, savedInstanceState)
-    return ThemedListHost(content, appearanceSettings)
+    return ThemedListHost(content, appearanceSettings, useSurfaceBackground = true)
   }
 
   override fun init() {

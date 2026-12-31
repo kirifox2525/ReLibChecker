@@ -136,8 +136,7 @@ private fun SectionLabel(title: Int) {
   SmallTitle(
     text = stringResource(title),
     modifier = Modifier.semantics { heading() },
-    insideMargin = PaddingValues(top = 8.dp, bottom = 2.dp),
-    textColor = MiuixTheme.colorScheme.onSurfaceSecondary
+    insideMargin = PaddingValues(top = 8.dp, bottom = 2.dp)
   )
 }
 

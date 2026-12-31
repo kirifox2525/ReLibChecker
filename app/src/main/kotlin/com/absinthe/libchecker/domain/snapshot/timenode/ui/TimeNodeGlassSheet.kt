@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -75,11 +74,14 @@ import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -170,10 +172,9 @@ internal fun TimeNodeGlassSheet(
             } else {
               stringResource(R.string.album_item_management_snapshot_auto_remove_default_title)
             }
-            Card(
+            GlassCard(
               modifier = Modifier.fillMaxWidth(),
-              cornerRadius = LcSize.cardRadius,
-              colors = CardDefaults.defaultColors(color = colors.surfaceContainer)
+              cornerRadius = LcSize.cardRadius
             ) {
               SwitchPreference(
                 title = title,
@@ -255,10 +256,9 @@ private fun SnapshotContributionWallSection(
     data.days.values.maxOfOrNull { it.updateCount }?.coerceAtLeast(1) ?: 1
   }
 
-  Card(
+  GlassCard(
     modifier = Modifier.fillMaxWidth(),
-    cornerRadius = LcSize.cardRadius,
-    colors = CardDefaults.defaultColors(color = colors.surfaceContainer)
+    cornerRadius = LcSize.cardRadius
   ) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(horizontal = LcSize.pageInset, vertical = LcSize.groupGap),
@@ -322,7 +322,7 @@ private fun SnapshotContributionWallSection(
                 val cellShape = RoundedCornerShape(4.dp)
                 Box(
                   modifier = Modifier
-                    .size(width = cellSize, height = cellSize.coerceAtMost(18.dp))
+                    .size(width = cellSize, height = cellSize.coerceAtMost(25.dp))
                     .clip(cellShape)
                     .background(baseColor)
                     .then(
@@ -385,7 +385,7 @@ private fun SnapshotContributionWallSection(
 }
 
 @Composable
-private fun TimeNodeItemCard(
+internal fun TimeNodeItemCard(
   item: SnapshotTimeNodeItem,
   managementMode: Boolean,
   iconSources: Map<String, SnapshotPackageIconSource>,
@@ -400,7 +400,7 @@ private fun TimeNodeItemCard(
         role = Role.Button
       },
     cornerRadius = LcSize.cardRadius,
-    colors = CardDefaults.defaultColors(color = colors.surfaceContainer),
+    colors = CardDefaults.defaultColors(color = GlassCardDefaults.color()),
     showIndication = true,
     onClick = onClick
   ) {
@@ -496,7 +496,7 @@ private fun TimeNodeItemCard(
           )
         } else if (item.isSelected) {
           Icon(
-            painter = painterResource(R.drawable.ic_check),
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
             contentDescription = null,
             modifier = Modifier.size(18.dp),
             tint = colors.primary

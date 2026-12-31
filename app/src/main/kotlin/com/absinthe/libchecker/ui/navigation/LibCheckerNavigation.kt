@@ -2,7 +2,13 @@ package com.absinthe.libchecker.ui.navigation
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.fragment.app.Fragment
+import androidx.fragment.compose.AndroidFragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.NavController
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
@@ -21,6 +27,15 @@ internal sealed interface LibCheckerRoute : NavKey {
 
   @Serializable
   data object About : LibCheckerRoute
+
+  @Serializable
+  data object Snapshots : LibCheckerRoute
+
+  @Serializable
+  data object Track : LibCheckerRoute
+
+  @Serializable
+  data object Comparison : LibCheckerRoute
 }
 
 @Composable
@@ -33,5 +48,17 @@ internal fun LibCheckerNavigation(
     modifier = Modifier.fillMaxSize(),
     effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
     content = content
+  )
+}
+
+@Composable
+internal inline fun <reified F : Fragment> NavigationFragment() {
+  // NavDisplay marks a popping entry CREATED while it is still sliding out. FragmentManager
+  // destroys its View at CREATED. Keep the View until AndroidFragment leaves composition;
+  // the parent FragmentManager still caps it when the host stops.
+  val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+  AndroidFragment<F>(
+    modifier = Modifier.fillMaxSize(),
+    maxLifecycle = state.coerceAtLeast(Lifecycle.State.STARTED)
   )
 }

@@ -53,7 +53,6 @@ internal fun SettingsRow(
     SmallTitle(
       text = title,
       modifier = Modifier.semantics { heading() },
-      textColor = colors.onSurfaceSecondary,
       insideMargin = PaddingValues(start = LcSize.pageInset, top = 16.dp, bottom = 8.dp)
     )
     return

@@ -44,8 +44,7 @@ internal fun LibCheckerGroup(
       SmallTitle(
         text = title,
         modifier = Modifier.semantics { heading() },
-        insideMargin = PaddingValues(start = LcSize.pageInset, bottom = 8.dp),
-        textColor = MiuixTheme.colorScheme.onSurfaceSecondary
+        insideMargin = PaddingValues(start = LcSize.pageInset, bottom = 8.dp)
       )
     }
     Card(modifier = Modifier.fillMaxWidth(), cornerRadius = LcSize.cardRadius, content = content)

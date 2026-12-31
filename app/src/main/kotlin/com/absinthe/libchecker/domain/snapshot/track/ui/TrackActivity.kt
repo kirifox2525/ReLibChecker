@@ -2,6 +2,7 @@ package com.absinthe.libchecker.domain.snapshot.track.ui
 
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,12 +23,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.Fragment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.databinding.ActivityTrackBinding
+import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.snapshot.SnapshotPage
 import com.absinthe.libchecker.domain.snapshot.track.model.TrackedAppListItem
 import com.absinthe.libchecker.domain.snapshot.track.presentation.TrackViewModel
@@ -37,6 +41,7 @@ import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
 import com.absinthe.libchecker.ui.home.HomeTopBarSearch
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
@@ -47,16 +52,18 @@ import top.yukonga.miuix.kmp.basic.verticalScrollBar
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
-@OptIn(ExperimentalScrollBarApi::class)
 class TrackActivity : BaseActivity<ActivityTrackBinding>() {
   override fun inflateBinding(inflater: LayoutInflater) = ActivityTrackBinding.inflate(inflater)
+}
 
+@OptIn(ExperimentalScrollBarApi::class)
+class TrackFragment : Fragment(R.layout.fragment_snapshot_tool) {
+  private val appearanceSettings: AppearanceSettingsRepository by inject()
   private val viewModel: TrackViewModel by viewModel()
 
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
+  override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     viewModel.loadTrackList()
-    binding.root.setLibCheckerContent(appearanceSettings) {
+    (view as ComposeView).setLibCheckerContent(appearanceSettings) {
       val state by viewModel.uiState.collectAsStateWithLifecycle()
       var expanded by rememberSaveable { mutableStateOf(false) }
       val list = rememberLazyListState()
@@ -79,7 +86,7 @@ class TrackActivity : BaseActivity<ActivityTrackBinding>() {
         title = stringResource(R.string.album_item_track_title),
         config = HomeTopBarPageConfig(search = search),
         scrolled = list.canScrollBackward,
-        onBack = { onBackPressedDispatcher.onBackPressed() }
+        onBack = { requireActivity().onBackPressedDispatcher.onBackPressed() }
       ) { top ->
         when {
           state.isLoading -> Box(Modifier.fillMaxSize().testTag("track_loading"), Alignment.Center) {

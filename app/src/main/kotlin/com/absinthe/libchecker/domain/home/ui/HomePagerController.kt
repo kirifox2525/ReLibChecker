@@ -9,7 +9,9 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.IdRes
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -58,9 +60,14 @@ import com.absinthe.libchecker.domain.app.list.ui.AppListFragment
 import com.absinthe.libchecker.domain.home.presentation.HomeDestination
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.settings.ui.SettingsContainerFragment
+import com.absinthe.libchecker.domain.snapshot.comparison.ui.ComparisonFragment
 import com.absinthe.libchecker.domain.snapshot.list.ui.SnapshotFragment
+import com.absinthe.libchecker.domain.snapshot.track.ui.TrackFragment
 import com.absinthe.libchecker.domain.statistics.reference.ui.LibReferenceFragment
 import com.absinthe.libchecker.ui.base.BaseListControllerFragment
+import com.absinthe.libchecker.ui.navigation.LibCheckerNavigation
+import com.absinthe.libchecker.ui.navigation.LibCheckerRoute
+import com.absinthe.libchecker.ui.navigation.NavigationFragment
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +77,9 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
+import top.yukonga.miuix.kmp.nav.core.NavController
+import top.yukonga.miuix.kmp.nav.core.rememberNavController
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
@@ -289,6 +299,8 @@ internal class HomePagerController(
       state = pagerState,
       modifier = Modifier
         .fillMaxSize()
+        // Paint the rail gutter inside the blur capture, above the platform window background.
+        .background(MiuixTheme.colorScheme.surface)
         .testTag("home_pager")
         .pagerGestureOverride(
           pagerState = pagerState,
@@ -347,7 +359,7 @@ internal class HomePagerController(
         null
       }
       val hostStartPadding = if (destination == HomeDestination.SETTINGS) 0.dp else padStartInset
-      Box(modifier = Modifier.fillMaxSize()) {
+      PageNavigation(destination, page == pagerState.currentPage) {
         if (mounted) {
           // Move the snapshot list and its shared card together, outside the RecyclerView.
           val overscroll = if (destination == HomeDestination.SNAPSHOT) {
@@ -383,6 +395,48 @@ internal class HomePagerController(
           )
         }
       }
+    }
+  }
+
+  private var snapshotNav: NavController? = null
+
+  fun openSnapshotTool(route: LibCheckerRoute) {
+    val nav = snapshotNav ?: return
+    if (nav.backStack.lastOrNull() == LibCheckerRoute.Snapshots && !host.supportFragmentManager.isStateSaved) {
+      nav.push(route)
+    }
+  }
+
+  @Composable
+  private fun PageNavigation(destination: HomeDestination, active: Boolean, root: @Composable BoxScope.() -> Unit) {
+    if (destination != HomeDestination.SNAPSHOT) {
+      Box(Modifier.fillMaxSize(), content = root)
+      return
+    }
+    val nav = rememberNavController<LibCheckerRoute>(LibCheckerRoute.Snapshots)
+    DisposableEffect(nav) {
+      snapshotNav = nav
+      onDispose { snapshotNav = null }
+    }
+    val current = nav.backStack.lastOrNull()
+    LaunchedEffect(active, current) {
+      if (!active) {
+        nav.popUntil { it == LibCheckerRoute.Snapshots }
+        host.setSnapshotToolVisible(false)
+      } else if (current != LibCheckerRoute.Snapshots) {
+        host.setSnapshotToolVisible(true)
+      }
+    }
+    LibCheckerNavigation(nav) {
+      entry<LibCheckerRoute.Snapshots> {
+        val settled = !LocalNavTransitionScope.current.isRunning && nav.backStack.lastOrNull() == LibCheckerRoute.Snapshots
+        LaunchedEffect(active, settled) {
+          if (active && settled) host.setSnapshotToolVisible(false)
+        }
+        Box(Modifier.fillMaxSize(), content = root)
+      }
+      entry<LibCheckerRoute.Track> { NavigationFragment<TrackFragment>() }
+      entry<LibCheckerRoute.Comparison> { NavigationFragment<ComparisonFragment>() }
     }
   }
 

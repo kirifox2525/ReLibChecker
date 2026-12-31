@@ -2,7 +2,6 @@ package com.absinthe.libchecker.domain.snapshot.list.ui
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
@@ -33,9 +32,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.databinding.FragmentSnapshotBinding
+import com.absinthe.libchecker.domain.home.ui.MainActivity
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.snapshot.backup.ui.SnapshotBackupBottomSheetDialogFragment
-import com.absinthe.libchecker.domain.snapshot.comparison.ui.ComparisonActivity
 import com.absinthe.libchecker.domain.snapshot.detail.ui.launchSnapshotDetail
 import com.absinthe.libchecker.domain.snapshot.detail.ui.model.shouldShowSnapshotNoDiffPopup
 import com.absinthe.libchecker.domain.snapshot.detail.ui.saveSnapshotDetail
@@ -55,7 +54,6 @@ import com.absinthe.libchecker.domain.snapshot.timenode.model.DayContribution
 import com.absinthe.libchecker.domain.snapshot.timenode.model.SnapshotUpdatedAppItem
 import com.absinthe.libchecker.domain.snapshot.timenode.presentation.TimeNodeViewModel
 import com.absinthe.libchecker.domain.snapshot.timenode.ui.TimeNodeGlassSheet
-import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import com.absinthe.libchecker.services.ShootService
 import com.absinthe.libchecker.ui.base.BaseActivity
 import com.absinthe.libchecker.ui.base.BaseListControllerFragment
@@ -63,6 +61,7 @@ import com.absinthe.libchecker.ui.base.ThemedListHost
 import com.absinthe.libchecker.ui.components.EmptyState
 import com.absinthe.libchecker.ui.home.HomeTopBarAction
 import com.absinthe.libchecker.ui.home.INavViewContainer
+import com.absinthe.libchecker.ui.navigation.LibCheckerRoute
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.LocalAppearance
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
@@ -439,9 +438,9 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
   private fun handleDashboardAction(action: SnapshotDashboardAction) {
     val activity = (this.context as? BaseActivity<*>) ?: return
     when (action) {
-      SnapshotDashboardAction.Comparison -> startActivity(Intent(activity, ComparisonActivity::class.java))
+      SnapshotDashboardAction.Comparison -> (activity as MainActivity).openSnapshotTool(LibCheckerRoute.Comparison)
 
-      SnapshotDashboardAction.Track -> startActivity(Intent(activity, TrackActivity::class.java))
+      SnapshotDashboardAction.Track -> (activity as MainActivity).openSnapshotTool(LibCheckerRoute.Track)
 
       SnapshotDashboardAction.Management -> changeTimeNode(manage = true)
 

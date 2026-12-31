@@ -2,20 +2,13 @@ package com.absinthe.libchecker.domain.settings.ui
 
 import android.os.Bundle
 import android.view.View
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.Fragment
-import androidx.fragment.compose.AndroidFragment
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.currentStateAsState
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.absinthe.libchecker.R
@@ -26,6 +19,7 @@ import com.absinthe.libchecker.domain.home.presentation.SettingsSubpage
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.navigation.LibCheckerNavigation
 import com.absinthe.libchecker.ui.navigation.LibCheckerRoute
+import com.absinthe.libchecker.ui.navigation.NavigationFragment
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
@@ -110,10 +104,10 @@ class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container)
           LaunchedEffect(settled, state.destination) {
             if (settled && state.destination == HomeDestination.SETTINGS) home.showSettingsSubpage(null)
           }
-          SettingsEntry<SettingsFragment>()
+          NavigationFragment<SettingsFragment>()
         }
-        entry<LibCheckerRoute.Appearance> { SettingsEntry<AppearanceSettingsFragment>() }
-        entry<LibCheckerRoute.About> { SettingsEntry<AboutFragment>() }
+        entry<LibCheckerRoute.Appearance> { NavigationFragment<AppearanceSettingsFragment>() }
+        entry<LibCheckerRoute.About> { NavigationFragment<AboutFragment>() }
       }
     }
   }
@@ -141,16 +135,4 @@ class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container)
       controller.push(route)
     }
   }
-}
-
-@Composable
-private inline fun <reified F : Fragment> SettingsEntry() {
-  // NavDisplay marks a popping entry CREATED while it is still sliding out. FragmentManager
-  // destroys its View at CREATED. Keep the View until AndroidFragment leaves composition;
-  // the parent FragmentManager still caps it when the host stops.
-  val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-  AndroidFragment<F>(
-    modifier = Modifier.fillMaxSize(),
-    maxLifecycle = state.coerceAtLeast(Lifecycle.State.STARTED)
-  )
 }

@@ -56,6 +56,7 @@ import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
 import com.absinthe.libchecker.ui.home.INavViewContainer
 import com.absinthe.libchecker.ui.home.RecentVisitItem
 import com.absinthe.libchecker.ui.home.StatisticsHost
+import com.absinthe.libchecker.ui.navigation.LibCheckerRoute
 import com.absinthe.libchecker.ui.navigation.launchDetailPage
 import com.absinthe.libchecker.ui.navigation.launchLibReferencePage
 import com.absinthe.libchecker.utils.LCAppUtils
@@ -146,6 +147,15 @@ class MainActivity :
   internal var statisticsIcon by mutableStateOf(R.drawable.ic_reference_list)
     private set
   private var loading by mutableStateOf(false)
+  private var snapshotToolVisible by mutableStateOf(false)
+
+  internal fun openSnapshotTool(route: LibCheckerRoute) = pages.openSnapshotTool(route)
+
+  internal fun setSnapshotToolVisible(visible: Boolean) {
+    snapshotToolVisible = visible
+    renderNavigation(homeViewModel.navigation.value)
+  }
+
   private var hasSettingsSubpage by mutableStateOf(false)
   private val pageTopBarConfigs = mutableStateMapOf<HomeDestination, HomeTopBarPageConfig>()
   private val appTitle by lazy(LazyThreadSafetyMode.NONE) {
@@ -155,7 +165,7 @@ class MainActivity :
     get() = pageTopBarConfigs[homeViewModel.navigation.value.destination] ?: HomeTopBarPageConfig()
   internal val isAppbarLifted: Boolean get() = appearance.appBar.isLifted
   internal val isSearchExpanded: Boolean get() = topBarPageConfig.search?.let { it.visible && it.expanded } == true
-  internal val showsTopBarBack: Boolean get() = hasSettingsSubpage || homeViewModel.navigation.value.subpage != null
+  internal val showsTopBarBack: Boolean get() = snapshotToolVisible || hasSettingsSubpage || homeViewModel.navigation.value.subpage != null
 
   override fun updateTopBarPage(config: HomeTopBarPageConfig) {
     pageTopBarConfigs[HomeDestination.requirePageIndex(currentPageIndex)] = config
@@ -543,7 +553,7 @@ class MainActivity :
     hasSettingsSubpage = state.subpage != null
     val bottomNav = binding.navView as? FloatingBottomNavigationView
     if (bottomNav != null) {
-      val show = state.showBottomNavigation
+      val show = state.showBottomNavigation && !snapshotToolVisible
       if (show && !bottomNav.isVisible) appearance.revealNavigation()
       bottomNav.isVisible = show
     }

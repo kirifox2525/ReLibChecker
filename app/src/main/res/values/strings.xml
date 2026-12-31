@@ -529,6 +529,7 @@
   <string name="detail_package_size">Size</string>
   <string name="track_enabled">Tracked (%1$d)</string>
   <string name="track_disabled">Not tracked (%1$d)</string>
+  <string name="comparison_choose_source">Choose a source</string>
   <string name="comparison_first">First source</string>
   <string name="comparison_second">Second source</string>
   <string name="comparison_hint">Choose two snapshots or APKs to compare</string>

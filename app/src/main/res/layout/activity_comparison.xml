@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.compose.ui.platform.ComposeView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.fragment.app.FragmentContainerView xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/snapshot_tool_container"
+  android:name="com.absinthe.libchecker.domain.snapshot.comparison.ui.ComparisonFragment"
   android:layout_width="match_parent"
   android:layout_height="match_parent" />

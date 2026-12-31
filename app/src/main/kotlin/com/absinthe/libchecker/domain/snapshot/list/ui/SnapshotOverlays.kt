@@ -27,12 +27,11 @@ import com.absinthe.libchecker.domain.snapshot.list.model.SnapshotDashboardActio
 import com.absinthe.libchecker.ui.base.LocalThemedListBackdrop
 import com.absinthe.libchecker.ui.base.LocalThemedListPopupTracker
 import com.absinthe.libchecker.ui.theme.LcSize
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
@@ -65,17 +64,15 @@ internal fun SnapshotToolsGlassSheet(
     backdrop = LocalThemedListBackdrop.current,
     onDismissRequest = onDismiss
   ) {
-    val colors = MiuixTheme.colorScheme
     Column(
       modifier = Modifier
         .fillMaxWidth()
         .navigationBarsPadding()
         .padding(top = 8.dp, bottom = 16.dp)
     ) {
-      Card(
+      GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = LcSize.cardRadius,
-        colors = CardDefaults.defaultColors(color = colors.surfaceContainer)
+        cornerRadius = LcSize.cardRadius
       ) {
         ArrowPreference(
           title = stringResource(R.string.album_item_comparison_title),
