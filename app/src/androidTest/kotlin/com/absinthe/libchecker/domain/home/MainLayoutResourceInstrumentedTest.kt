@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.databinding.ActivityMainBinding
+import com.absinthe.libchecker.domain.home.ui.HomeFloatingNavigationController
 import com.absinthe.libchecker.view.app.FloatingBottomNavigationView
 import com.absinthe.libchecker.view.app.FloatingNavigationRailView
 import org.junit.Assert.assertEquals
@@ -32,6 +33,20 @@ class MainLayoutResourceInstrumentedTest {
           val binding = ActivityMainBinding.inflate(LayoutInflater.from(context))
           val rail = landscape || smallestWidth >= 600
           assertEquals(if (rail) FloatingNavigationRailView::class.java else FloatingBottomNavigationView::class.java, binding.navView.javaClass)
+          // Saving the narrow list pane during a detail visit must preserve either Pad mode.
+          for (expanded in listOf(true, false)) {
+            val navigation = HomeFloatingNavigationController(
+              binding,
+              initiallyFloating = true,
+              initiallyExpanded = expanded,
+              backdrop = { null },
+              refreshIme = {},
+              updateUnderlap = {}
+            )
+            assertEquals(expanded, navigation.sidebarExpanded)
+            navigation.showSidebar(!expanded)
+            assertEquals(if (navigation.pad) !expanded else expanded, navigation.sidebarExpanded)
+          }
           for ((resource, horizontal) in listOf(
             R.drawable.ic_theme_system to R.drawable.ic_theme_system_horizontal,
             R.drawable.ic_floating_bar to R.drawable.ic_floating_bar_horizontal

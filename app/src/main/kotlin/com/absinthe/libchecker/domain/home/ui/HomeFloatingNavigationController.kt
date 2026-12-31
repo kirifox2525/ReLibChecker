@@ -29,7 +29,7 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
 internal class HomeFloatingNavigationController(
   private val binding: ActivityMainBinding,
   initiallyFloating: Boolean,
-  initiallyExpanded: Boolean = false,
+  private val initiallyExpanded: Boolean = false,
   private val backdrop: () -> BlurCoordinatorLayout?,
   private val refreshIme: () -> Unit,
   private val updateUnderlap: () -> Unit
@@ -60,7 +60,9 @@ internal class HomeFloatingNavigationController(
 
   val pad = binding.navView is FloatingNavigationRailView && resources.configuration.smallestScreenWidthDp >= 600
   val glassRailState = if (pad) GlassNavigationRailState(initialExpanded = initiallyExpanded) else null
-  val sidebarExpanded get() = glassRailState?.expanded == true
+  // Activity embedding temporarily narrows the home pane. A missing rail must not
+  // overwrite the user's choice when MainActivity saves state for the next resize.
+  val sidebarExpanded get() = glassRailState?.expanded ?: initiallyExpanded
   val compactPad get() = pad && useFloatingItems && !sidebarExpanded
   val shouldSnapSidebarNavigation get() = pad && (!useFloatingItems || sidebarExpanded)
   var padContentStartInset by mutableStateOf(
