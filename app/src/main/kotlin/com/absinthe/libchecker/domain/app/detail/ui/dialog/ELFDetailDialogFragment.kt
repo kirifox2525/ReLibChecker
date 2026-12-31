@@ -37,7 +37,6 @@ class ELFDetailDialogFragment : BaseBottomSheetViewDialogFragment<DetailFactsShe
   override fun initRootView() = DetailFactsSheet(requireContext(), appearance, R.string.lib_detail_elf_info)
 
   override fun init() {
-    maxPeekHeightPercentage = 0.67f
     renderElfDetail(null)
   }
 

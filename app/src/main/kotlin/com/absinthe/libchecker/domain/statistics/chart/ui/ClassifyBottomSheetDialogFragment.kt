@@ -15,10 +15,7 @@ class ClassifyBottomSheetDialogFragment : BaseBottomSheetViewDialogFragment<Clas
 
   override fun initRootView(): ClassifyDialogView = ClassifyDialogView(requireContext())
 
-  override fun getHeaderContentSpacing(): Int = 0
-
   override fun init() {
-    maxPeekHeightPercentage = 0.67f
     viewModel.classifyDialogState?.let(::render) ?: dismiss()
   }
 

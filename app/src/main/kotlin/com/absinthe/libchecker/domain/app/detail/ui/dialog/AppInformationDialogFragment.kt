@@ -4,8 +4,6 @@ import android.content.pm.PackageInfo
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
-import androidx.activity.ComponentDialog
-import androidx.activity.addCallback
 import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import com.absinthe.libchecker.R
@@ -18,7 +16,6 @@ import com.absinthe.libchecker.domain.app.detail.ui.view.AppPropsContentView
 import com.absinthe.libchecker.domain.app.detail.ui.view.BundledFontsContentView
 import com.absinthe.libchecker.domain.app.detail.ui.view.LanguageResourcesContentView
 import com.absinthe.libchecker.utils.apk.locale.PackagedLanguageCoverage
-import com.absinthe.libchecker.utils.extensions.applySystemBarsPadding
 import com.absinthe.libchecker.utils.extensions.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
@@ -39,8 +36,6 @@ class AppInformationDialogFragment : PackageFeatureDialogFragment<AppInformation
   private val resolveResource: ResolveAppResourceValueUseCase by inject()
   private var pagesJob: Job? = null
 
-  override fun getTheme() = R.style.App_ThemeOverlay_M3E_BottomSheetDialog_AppInformation
-
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     if (savedInstanceState != null) {
@@ -54,11 +49,9 @@ class AppInformationDialogFragment : PackageFeatureDialogFragment<AppInformation
     outState.putInt("xml_id", page.value.xmlId)
   }
 
-  override fun initRootView() = AppInformationSheetView(requireContext(), { page.value = Page(it) }, ::goBack, ::setExternalHeightAnimationRunning)
+  override fun initRootView() = AppInformationSheetView(requireContext(), { page.value = Page(it) }, ::goBack)
 
-  override fun init() {
-    maxPeekHeightPercentage = 0.72f
-  }
+  override fun init() = Unit
 
   private fun goBack() {
     page.value = Page()
@@ -69,7 +62,6 @@ class AppInformationDialogFragment : PackageFeatureDialogFragment<AppInformation
     pagesJob = viewLifecycleOwner.lifecycleScope.launch {
       var properties: AppPropsContentView.ReadingState? = null
       var coverage: PackagedLanguageCoverage? = null
-      val back = (requireDialog() as ComponentDialog).onBackPressedDispatcher.addCallback(enabled = false) { goBack() }
       try {
         val fonts = viewModel.bundledFontsFor(packageInfo).onEach { entries ->
           root.setBundledFontsAvailable(!entries.isNullOrEmpty())
@@ -83,7 +75,7 @@ class AppInformationDialogFragment : PackageFeatureDialogFragment<AppInformation
           }
         }.distinctUntilChanged().collectLatest { (selected, fontEntries) ->
           val title = selected.title
-          back.isEnabled = title == R.string.xml_detail
+          nestedBackAction = if (title == R.string.xml_detail) ::goBack else null
           fun show(body: View, loading: Boolean = false) {
             root.showPage(title, body, loading)
           }
@@ -153,7 +145,7 @@ class AppInformationDialogFragment : PackageFeatureDialogFragment<AppInformation
           }
         }
       } finally {
-        back.remove()
+        nestedBackAction = null
       }
     }
     return true
@@ -166,7 +158,6 @@ class AppInformationDialogFragment : PackageFeatureDialogFragment<AppInformation
   private fun textPage(value: CharSequence, selectable: Boolean = false) = NestedScrollView(requireContext()).apply {
     setPadding(16.dp, 0, 16.dp, 12.dp)
     clipToPadding = false
-    applySystemBarsPadding(bottom = true)
     addView(
       TextView(context).apply {
         text = value

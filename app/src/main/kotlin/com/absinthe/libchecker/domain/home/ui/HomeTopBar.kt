@@ -102,7 +102,8 @@ internal fun HomeTopBar(
     } else if (useGlassTopBar) {
       GlassTopAppBar(
         title = title,
-        isContentScrolled = isContentScrolled || topAppBarState.contentOffset < -1f,
+        isContentScrolled = isContentScrolled || topAppBarState.contentOffset < -1f ||
+          topAppBarState.overscrollOffset < -1f,
         modifier = Modifier.testTag(tag("home_title_bar")).semantics { heading() },
         contentModifier = Modifier.statusBarsPadding(),
         expandable = expandable,

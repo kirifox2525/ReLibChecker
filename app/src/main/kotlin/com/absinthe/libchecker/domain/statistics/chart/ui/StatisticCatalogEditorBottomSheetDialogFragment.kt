@@ -17,7 +17,6 @@ class StatisticCatalogEditorBottomSheetDialogFragment : BaseBottomSheetViewDialo
   override fun initRootView(): StatisticCatalogEditorView = StatisticCatalogEditorView(requireContext())
 
   override fun init() {
-    maxPeekHeightPercentage = 0.9f
     root.bind(viewModel.statisticCatalogEditorState.value, ::handleAction)
   }
 

@@ -23,7 +23,6 @@ class SignatureDetailBSDFragment : BaseBottomSheetViewDialogFragment<DetailFacts
   override fun initRootView() = DetailFactsSheet(requireContext(), appearance, R.string.signature_detail)
 
   override fun init() {
-    maxPeekHeightPercentage = 0.67f
     root.bind(
       "",
       R.drawable.ic_signatures,

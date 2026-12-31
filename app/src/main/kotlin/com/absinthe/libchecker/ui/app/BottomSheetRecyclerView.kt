@@ -16,7 +16,7 @@ open class BottomSheetRecyclerView : BorderRecyclerView {
   )
 
   init {
-    // BottomSheetBehavior discovers and coordinates its scrolling child through nested scrolling.
+    // Forward unconsumed scroll through AndroidView to the Miuix sheet.
     isNestedScrollingEnabled = true
   }
 

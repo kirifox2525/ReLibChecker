@@ -10,7 +10,6 @@ import com.absinthe.libchecker.domain.statistics.reference.model.buildLibReferen
 import com.absinthe.libchecker.domain.statistics.reference.ui.view.LibReferenceMenuBSDView
 import com.absinthe.libchecker.ui.base.BaseBottomSheetViewDialogFragment
 import com.absinthe.libchecker.utils.Telemetry
-import com.google.android.material.motion.MotionUtils
 
 class LibReferenceMenuBSDFragment : BaseBottomSheetViewDialogFragment<LibReferenceMenuBSDView>() {
 
@@ -34,30 +33,14 @@ class LibReferenceMenuBSDFragment : BaseBottomSheetViewDialogFragment<LibReferen
     currentAdvancedOptions.withOption(option, isChecked)
   }
 
-  override fun initRootView(): LibReferenceMenuBSDView {
-    return LibReferenceMenuBSDView(
-      context = requireContext(),
-      onDemoHeightAnimationStateChange = ::setExternalHeightAnimationRunning
-    )
-  }
+  override fun initRootView() = LibReferenceMenuBSDView(requireContext())
 
-  override fun init() {
-    animationDuration = MotionUtils.resolveThemeDuration(
-      requireContext(),
-      com.google.android.material.R.attr.motionDurationMedium3,
-      DEFAULT_HEIGHT_MOTION_DURATION
-    ).toLong()
-    maxPeekHeightPercentage = 0.8f
-    render()
-    dialog?.setOnDismissListener {
+  override fun init() = render()
+
+  override fun onDismiss(dialog: DialogInterface) {
+    super.onDismiss(dialog)
+    if (activity?.isChangingConfigurations != true) {
       onDismissCallback(previousAdvancedOptions.xor(currentAdvancedOptions))
-    }
-  }
-
-  override fun onCancel(dialog: DialogInterface) {
-    super.onCancel(dialog)
-    runCatching {
-      dismiss()
     }
   }
 
@@ -113,9 +96,5 @@ class LibReferenceMenuBSDFragment : BaseBottomSheetViewDialogFragment<LibReferen
         }
       }
     )
-  }
-
-  private companion object {
-    const val DEFAULT_HEIGHT_MOTION_DURATION = 350
   }
 }

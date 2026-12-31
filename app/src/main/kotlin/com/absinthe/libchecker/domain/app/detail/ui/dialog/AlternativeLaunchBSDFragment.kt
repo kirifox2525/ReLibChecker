@@ -23,7 +23,6 @@ class AlternativeLaunchBSDFragment : BaseBottomSheetViewDialogFragment<Alternati
   }
 
   override fun init() {
-    maxPeekHeightPercentage = 0.67f
     lifecycleScope.launch {
       val packageName = packageName ?: run {
         activity?.showToast(R.string.toast_cant_open_app)

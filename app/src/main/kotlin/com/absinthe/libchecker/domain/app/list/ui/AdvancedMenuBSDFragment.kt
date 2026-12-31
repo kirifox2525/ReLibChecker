@@ -20,7 +20,6 @@ class AdvancedMenuBSDFragment : BaseBottomSheetViewDialogFragment<AdvancedMenuBS
   override fun initRootView(): AdvancedMenuBSDView = AdvancedMenuBSDView(requireContext(), appearance)
 
   override fun init() {
-    maxPeekHeightPercentage = 0.8f
     initialOptions = settings.displayOptions
     currentAdvancedOptions = initialOptions
     render()

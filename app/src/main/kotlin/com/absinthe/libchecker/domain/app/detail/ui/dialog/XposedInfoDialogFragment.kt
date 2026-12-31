@@ -14,9 +14,7 @@ class XposedInfoDialogFragment : PackageFeatureDialogFragment<XposedInfoBottomSh
     return XposedInfoBottomSheetView(requireContext())
   }
 
-  override fun init() {
-    maxPeekHeightPercentage = 0.67f
-  }
+  override fun init() = Unit
 
   override suspend fun bindPackage(packageInfo: PackageInfo): Boolean {
     val display = viewModel.getXposedInfoBottomSheetDisplay(packageInfo)

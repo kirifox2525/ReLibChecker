@@ -42,8 +42,6 @@ class TimeNodeBottomSheetDialogFragment : BaseBottomSheetViewDialogFragment<Time
   override fun initRootView(): TimeNodeBottomSheetView = TimeNodeBottomSheetView(requireContext())
 
   override fun init() {
-    maxPeekHeightPercentage = 0.75f
-    isInitialLandscapeExpansionEnabled = false
     viewModel.bind(getString(if (managementMode) R.string.dialog_title_select_to_delete else R.string.dialog_title_change_timestamp))
     viewLifecycleOwner.lifecycleScope.launch {
       viewModel.uiState.collect(::render)

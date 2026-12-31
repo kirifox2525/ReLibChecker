@@ -13,7 +13,6 @@ class XmlBSDFragment : BaseBottomSheetViewDialogFragment<XmlBottomSheetView>() {
   override fun initRootView(): XmlBottomSheetView = XmlBottomSheetView(requireContext())
 
   override fun init() {
-    maxPeekHeightPercentage = 0.67f
     root.apply {
       layoutParams = ViewGroup.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,

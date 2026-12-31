@@ -59,13 +59,11 @@ class LibDetailDialogFragment : BaseBottomSheetViewDialogFragment<LibDetailBotto
     return LibDetailBottomSheetView(
       context = requireContext(),
       onLocaleSelected = { locale -> library.selectRuleLanguage(locale) },
-      onInsightExpansionAnimationStateChange = ::setExternalHeightAnimationRunning,
       detailAppearance = appearance.takeIf { activity is BaseAppDetailActivity }
     )
   }
 
   override fun init() {
-    maxPeekHeightPercentage = 0.8f
     root.bind(LibraryDetailBottomSheetState.Loading(dialogTitle))
   }
 

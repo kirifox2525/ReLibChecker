@@ -15,7 +15,6 @@ import androidx.appcompat.widget.Toolbar
 import androidx.core.view.ViewCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
-import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.utils.extensions.dp
 import com.absinthe.libchecker.utils.extensions.getColorByAttr
@@ -29,8 +28,7 @@ import com.google.android.material.transition.platform.MaterialFadeThrough
 class AppInformationSheetView(
   context: Context,
   onSelect: (Int) -> Unit,
-  onBack: () -> Unit,
-  private val onHeightAnimation: (Boolean) -> Unit
+  onBack: () -> Unit
 ) : BottomSheetScaffoldView(context) {
   private val sectionIcons = mapOf(
     R.string.lib_detail_app_props_title to R.drawable.ic_app_prop,
@@ -69,12 +67,6 @@ class AppInformationSheetView(
     setNavigationOnClickListener { onBack() }
     isVisible = false
   }
-  private val heightAnimator = ValueAnimator().apply {
-    duration = MotionUtils.resolveThemeDuration(context, MaterialR.attr.motionDurationMedium2, 300).toLong()
-    interpolator = FastOutSlowInInterpolator()
-    addUpdateListener { requestLayout() }
-  }
-  private var targetHeight = 0
 
   init {
     setPadding(0, 12.dp, 0, 0)
@@ -121,7 +113,7 @@ class AppInformationSheetView(
       TransitionManager.beginDelayedTransition(
         content,
         MaterialFadeThrough().apply {
-          duration = heightAnimator.duration
+          duration = MotionUtils.resolveThemeDuration(context, MaterialR.attr.motionDurationMedium2, 300).toLong()
           addTarget(previous)
           addTarget(body)
         }
@@ -136,38 +128,9 @@ class AppInformationSheetView(
     if (content.getChildAt(0) === body) content.minimumHeight = 0
   }
 
-  override fun onAttachedToWindow() {
-    super.onAttachedToWindow()
-    // This view animates its real height; the sheet behavior should only follow its measured size.
-    onHeightAnimation(true)
-  }
-
-  override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-    val natural = measuredHeight
-    if (!isLaidOut || measuredWidth != width || MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY || !ValueAnimator.areAnimatorsEnabled()) {
-      heightAnimator.cancel()
-      targetHeight = natural
-      return
-    }
-    if (targetHeight != natural) {
-      heightAnimator.cancel()
-      targetHeight = natural
-      if (height != natural) {
-        heightAnimator.setIntValues(height, natural)
-        heightAnimator.start()
-      }
-    }
-    if (heightAnimator.isRunning) {
-      val frame = resolveSize(heightAnimator.animatedValue as Int, heightMeasureSpec)
-      super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(frame, MeasureSpec.EXACTLY))
-    }
-  }
-
   override fun onDetachedFromWindow() {
     sectionMenu.dismiss()
     TransitionManager.endTransitions(content)
-    heightAnimator.cancel()
     super.onDetachedFromWindow()
   }
 }

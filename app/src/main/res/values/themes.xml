@@ -11,7 +11,6 @@
     <item name="actionBarStyle">@style/App.Widget.M3E.Toolbar.Surface</item>
     <item name="appBarLayoutStyle">@style/App.Widget.M3E.AppBarLayout</item>
     <item name="preferenceTheme">@style/App.PreferenceThemeOverlay</item>
-    <item name="bottomSheetDialogTheme">@style/App.ThemeOverlay.M3E.BottomSheetDialog</item>
     <item name="dropDownListViewStyle">@style/Widget.LC.PopupMenu</item>
     <item name="toolbarStyle">@style/App.Widget.M3E.Toolbar.Surface</item>
     <item name="toolbarSurfaceStyle">@style/App.Widget.M3E.Toolbar.Surface</item>

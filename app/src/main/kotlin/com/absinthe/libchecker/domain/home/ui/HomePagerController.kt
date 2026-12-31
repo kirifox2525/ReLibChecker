@@ -68,10 +68,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
@@ -302,7 +305,12 @@ internal class HomePagerController(
       val destination = HomeDestination.requirePageIndex(page)
       val pageAppBarState = appearance.appBar.pageState(destination)
       val padStartInset = appearance.navigation.padContentStartInset
-      val backdropHost = remember(page) { HomePageBackdropHost(host) }
+      val backdropHost = remember(page) {
+        HomePageBackdropHost(host).apply {
+          // AndroidView checks its direct child's flag before forwarding nested scroll to Compose.
+          isNestedScrollingEnabled = destination == HomeDestination.SNAPSHOT
+        }
+      }
       SideEffect {
         backdropHost.surfaceArgb = surfaceColor
       }
@@ -330,22 +338,41 @@ internal class HomePagerController(
       } else {
         with(density) { pageAppBarState.currentTopBarHeight.toDp() }
       }
+      // Capture the translated list. The Android View's RenderNode excludes Compose overscroll.
+      val snapshotBackdrop = if (destination == HomeDestination.SNAPSHOT && appearance.appBar.blurActive &&
+        backdropHost.backdrop != null
+      ) {
+        rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+      } else {
+        null
+      }
       val hostStartPadding = if (destination == HomeDestination.SETTINGS) 0.dp else padStartInset
       Box(modifier = Modifier.fillMaxSize()) {
         if (mounted) {
+          // Move the snapshot list and its shared card together, outside the RecyclerView.
+          val overscroll = if (destination == HomeDestination.SNAPSHOT) {
+            val bar = pageAppBarState.topAppBarState
+            Modifier.overScrollVertical(
+              onOffsetChanged = remember(bar) { { offset -> bar.overscrollOffset = offset } }
+            )
+          } else {
+            Modifier
+          }
           HomePageFragmentHost(
             page = page,
             backdropHost = backdropHost,
             modifier = Modifier
               .fillMaxSize()
               .padding(start = hostStartPadding, top = nonBlurTopPadding)
+              .then(if (snapshotBackdrop != null) Modifier.layerBackdrop(snapshotBackdrop) else Modifier)
+              .then(overscroll)
           )
         }
         if (destination != HomeDestination.SETTINGS) {
           host.RenderPageTopBar(
             destination = destination,
             pageAppBarState = pageAppBarState,
-            backdrop = backdropHost.backdrop,
+            backdrop = snapshotBackdrop ?: backdropHost.backdrop,
             isActivePage = page == pagerState.currentPage,
             modifier = Modifier
               .align(Alignment.TopCenter)

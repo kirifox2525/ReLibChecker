@@ -1,6 +1,5 @@
 package com.absinthe.libchecker.domain.app.detail.ui.dialog
 
-import android.app.Dialog
 import android.content.pm.PackageInfo
 import android.os.Bundle
 import android.os.Parcelable
@@ -9,12 +8,10 @@ import androidx.core.view.doOnPreDraw
 import com.absinthe.libchecker.domain.app.detail.ui.AppBundleOwner
 import com.absinthe.libchecker.domain.app.detail.ui.BaseAppDetailActivity
 import com.absinthe.libchecker.domain.app.detail.ui.view.AppBundleBottomSheetView
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import kotlinx.parcelize.Parcelize
 
 @Parcelize
-internal data class AppBundleSheetPosition(val state: Int, val firstRow: Int, val rowOffset: Int) : Parcelable
+internal data class AppBundleSheetPosition(val firstRow: Int, val rowOffset: Int) : Parcelable
 
 class AppBundleBottomSheetDialogFragment : PackageFeatureDialogFragment<AppBundleBottomSheetView>() {
 
@@ -26,23 +23,17 @@ class AppBundleBottomSheetDialogFragment : PackageFeatureDialogFragment<AppBundl
     pendingPosition = (savedInstanceState ?: arguments)?.let { BundleCompat.getParcelable(it, POSITION, AppBundleSheetPosition::class.java) }
   }
 
-  override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-    val sheet = super.onCreateDialog(savedInstanceState) as BottomSheetDialog
-    pendingPosition?.let { if (it.state != BottomSheetBehavior.STATE_HIDDEN) sheet.behavior.state = it.state }
-    return sheet
-  }
-
   override fun onSaveInstanceState(outState: Bundle) {
     super.onSaveInstanceState(outState)
     outState.putParcelable(POSITION, pendingPosition ?: capturePosition())
   }
 
   private fun capturePosition(): AppBundleSheetPosition? {
-    val behavior = (dialog as? BottomSheetDialog)?.behavior ?: return null
-    val layout = (view as? AppBundleBottomSheetView)?.fileLayout ?: return null
+    if (view == null) return null
+    val layout = root.fileLayout
     val first = layout.findFirstVisibleItemPosition()
     val row = layout.findViewByPosition(first) ?: return null
-    return AppBundleSheetPosition(behavior.lastStableState, first, layout.getDecoratedTop(row) - layout.paddingTop)
+    return AppBundleSheetPosition(first, layout.getDecoratedTop(row) - layout.paddingTop)
   }
 
   override fun initRootView() = AppBundleBottomSheetView(requireContext()) { item ->
@@ -56,10 +47,7 @@ class AppBundleBottomSheetDialogFragment : PackageFeatureDialogFragment<AppBundl
     }
   }
 
-  override fun init() {
-    maxPeekHeightPercentage = 0.78f
-    isInitialLandscapeExpansionEnabled = pendingPosition == null
-  }
+  override fun init() = Unit
 
   override suspend fun bindPackage(packageInfo: PackageInfo): Boolean {
     val packageName = packageInfo.packageName

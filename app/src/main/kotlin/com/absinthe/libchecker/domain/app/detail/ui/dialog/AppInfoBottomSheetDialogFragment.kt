@@ -38,7 +38,6 @@ class AppInfoBottomSheetDialogFragment : BaseBottomSheetViewDialogFragment<AppIn
   }
 
   override fun init() {
-    maxPeekHeightPercentage = 0.67f
     root.bind(
       AppInfoBottomSheetState.Loading(packageName),
       ::handleAction

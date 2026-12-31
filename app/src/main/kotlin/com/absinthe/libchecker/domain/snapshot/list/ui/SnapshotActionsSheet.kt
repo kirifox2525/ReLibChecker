@@ -39,10 +39,7 @@ class SnapshotActionsSheet : BaseBottomSheetViewDialogFragment<PreferenceActionS
     ) { select(SnapshotDashboardAction.Track) }
   }
 
-  override fun init() {
-    maxPeekHeightPercentage = 0.82f
-    isInitialLandscapeExpansionEnabled = false
-  }
+  override fun init() = Unit
 
   private fun select(action: SnapshotDashboardAction) {
     dismiss()

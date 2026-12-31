@@ -115,8 +115,6 @@ class SnapshotBackupBottomSheetDialogFragment : BaseBottomSheetViewDialogFragmen
   }
 
   override fun init() {
-    maxPeekHeightPercentage = 0.82f
-    isInitialLandscapeExpansionEnabled = false
     activeRestoreUri = when (val restore = viewModel.uiState.value.restore) {
       is SnapshotBackupViewModel.RestoreState.Running -> restore.uri
       is SnapshotBackupViewModel.RestoreState.Completed -> restore.uri

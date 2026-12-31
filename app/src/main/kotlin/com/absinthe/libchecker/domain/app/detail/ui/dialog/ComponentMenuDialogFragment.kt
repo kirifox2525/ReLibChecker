@@ -16,7 +16,6 @@ class ComponentMenuDialogFragment : BaseBottomSheetViewDialogFragment<ComponentM
   override fun initRootView() = ComponentMenuView(requireContext(), appearance)
 
   override fun init() {
-    maxPeekHeightPercentage = 0.8f
     render()
   }
 

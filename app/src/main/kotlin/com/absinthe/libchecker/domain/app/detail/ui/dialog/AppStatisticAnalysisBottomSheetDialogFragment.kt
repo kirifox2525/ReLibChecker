@@ -40,7 +40,6 @@ class AppStatisticAnalysisBottomSheetDialogFragment : BaseBottomSheetViewDialogF
   }
 
   override fun init() {
-    maxPeekHeightPercentage = 0.75f
     root.bind(AppStatisticAnalysisState.Loading(0))
   }
 

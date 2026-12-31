@@ -78,8 +78,6 @@ import com.absinthe.libchecker.ui.navigation.launchLibReferencePage
 import com.absinthe.libchecker.utils.apk.font.BundledFontEntry
 import com.absinthe.libchecker.utils.extensions.dp
 import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -250,9 +248,6 @@ class AppDetailIntentInstrumentedTest {
         }
         scenario.onActivity { FeaturesDialog.showSplitApksDialog(it, ViewModelProvider(it)[DetailViewModel::class.java].loadedPackageSource) }
         awaitUi("The APKS sheet must display both files") { rows().size == 2 }
-        fun sheetBehavior() = ((host.supportFragmentManager.findFragmentByTag(tag) as AppBundleBottomSheetDialogFragment).requireDialog() as BottomSheetDialog).behavior
-        scenario.onActivity { sheetBehavior().state = BottomSheetBehavior.STATE_EXPANDED }
-        awaitUi("The original APKS sheet must be expanded") { sheetBehavior().state == BottomSheetBehavior.STATE_EXPANDED }
         lateinit var originalRows: List<String>
         lateinit var parentFile: File
         lateinit var stagedBase: File
@@ -293,7 +288,7 @@ class AppDetailIntentInstrumentedTest {
               host.appBundleOwner?.label == "Archive Red" && rows().map { it.contentDescription.toString() } == originalRows
           }
           awaitUi("The APKS parent must keep its Signatures tab and expanded sheet") {
-            isSelectedTab(host, R.string.ref_category_signatures) && sheetBehavior().state == BottomSheetBehavior.STATE_EXPANDED
+            isSelectedTab(host, R.string.ref_category_signatures) && rows().size == 2
           }
           scenario.onActivity {
             assertEquals("Returning must reuse the prepared APKS", parentFile, currentFile())
@@ -307,7 +302,7 @@ class AppDetailIntentInstrumentedTest {
         scenario.onActivity { host = it }
         awaitUi("Recreation must rebuild the split and restore the parent page without the provider") {
           stagedSplit.isFile && host.appBundleOwner?.label == "Archive Red" && rows().map { it.contentDescription.toString() } == originalRows &&
-            isSelectedTab(host, R.string.ref_category_signatures) && sheetBehavior().state == BottomSheetBehavior.STATE_EXPANDED
+            isSelectedTab(host, R.string.ref_category_signatures) && rows().size == 2
         }
         scenario.onActivity { assertEquals(parentFile, currentFile()) }
       }
@@ -389,9 +384,8 @@ class AppDetailIntentInstrumentedTest {
       awaitPackage(scenario, owner.packageName)
       selectTab(host, R.string.ref_category_perm)
       fun sheet() = host.supportFragmentManager.findFragmentByTag(AppBundleBottomSheetDialogFragment::class.java.name) as? AppBundleBottomSheetDialogFragment
-      fun list() = sheet()?.view?.let { (it as ViewGroup).descendants.filterIsInstance<RecyclerView>().single() }
+      fun list() = sheet()?.view?.let { (it as ViewGroup).descendants.filterIsInstance<RecyclerView>().singleOrNull() }
       fun layout() = list()?.layoutManager as? LinearLayoutManager
-      fun behavior() = (sheet()?.dialog as? BottomSheetDialog)?.behavior
       fun anchor(): Pair<Int, Int>? {
         val manager = layout() ?: return null
         val index = manager.findFirstVisibleItemPosition()
@@ -399,11 +393,12 @@ class AppDetailIntentInstrumentedTest {
         return index to manager.getDecoratedTop(row) - manager.paddingTop
       }
       scenario.onActivity { FeaturesDialog.showSplitApksDialog(it, ViewModelProvider(it)[DetailViewModel::class.java].loadedPackageSource) }
-      awaitUi("The installed bundle must show its list") { (layout()?.itemCount ?: 0) > 10 }
-      scenario.onActivity { requireNotNull(behavior()).state = BottomSheetBehavior.STATE_EXPANDED }
-      awaitUi("The sheet must expand before scrolling") { behavior()?.state == BottomSheetBehavior.STATE_EXPANDED }
+      awaitUi("The installed bundle must show its list") {
+        (layout()?.itemCount ?: 0) > 10 && list()?.isLaidOut == true && anchor() != null
+      }
       scenario.onActivity { requireNotNull(layout()).scrollToPositionWithOffset(5, -10) }
-      awaitUi("Scroll past the chart to a partially visible APK row") { (anchor()?.first ?: 0) > 0 }
+      // On a wide Pad the chart is beside the list and the first row can remain partially visible.
+      awaitUi("Scroll the file list away from its initial position") { list()?.canScrollVertically(-1) == true }
       lateinit var original: Pair<Int, Int>
       scenario.onActivity {
         original = requireNotNull(anchor())
@@ -416,8 +411,8 @@ class AppDetailIntentInstrumentedTest {
       scenario.onActivity { host = it }
       awaitUi("Restore the selected file", ::isMember)
       scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-      awaitUi("Back must reopen the expanded sheet with its files") {
-        behavior()?.state == BottomSheetBehavior.STATE_EXPANDED && anchor() != null
+      awaitUi("Back must reopen the sheet with its files") {
+        list()?.isShown == true && anchor() != null
       }
       instrumentation.waitForIdleSync()
       scenario.onActivity { assertEquals("The reopened sheet must retain the first row and pixel offset", original, anchor()) }
@@ -1076,11 +1071,7 @@ class AppDetailIntentInstrumentedTest {
       scenario.onActivity { host = it }
       awaitPackage(scenario, second)
       val sheet = openAppInformation(host)
-      val behavior = (sheet.requireDialog() as BottomSheetDialog).behavior
-      scenario.onActivity { behavior.state = BottomSheetBehavior.STATE_EXPANDED }
-      awaitUi("Expand the sheet before scrolling to the XML property") {
-        behavior.state == BottomSheetBehavior.STATE_EXPANDED
-      }
+      awaitUi("The property sheet must be visible") { sheet.root.isShown && sheet.root.height > 0 }
       fun propertyRow(key: String, scrollIntoView: Boolean = false): AppPropItemView? {
         val visible = (sheet.view as ViewGroup).descendants.filterIsInstance<AppPropItemView>().firstOrNull { it.isShown } ?: return null
         val list = visible.parent as RecyclerView

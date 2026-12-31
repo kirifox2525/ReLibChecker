@@ -34,7 +34,6 @@ class PermissionDetailDialogFragment : BaseBottomSheetViewDialogFragment<DetailF
   override fun initRootView() = DetailFactsSheet(requireContext(), appearance, R.string.lib_permission_dialog_title)
 
   override fun init() {
-    maxPeekHeightPercentage = 0.75f
     root.bindPermission(PermissionDetailBottomSheetState.Loading(origPermName))
   }
 

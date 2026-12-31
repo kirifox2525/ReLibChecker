@@ -29,7 +29,6 @@ class SnapshotMenuBSDFragment : BaseBottomSheetViewDialogFragment<SnapshotMenuBS
   override fun initRootView(): SnapshotMenuBSDView = SnapshotMenuBSDView(requireContext())
 
   override fun init() {
-    maxPeekHeightPercentage = 0.8f
     render()
   }
 

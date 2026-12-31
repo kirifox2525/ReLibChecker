@@ -30,7 +30,6 @@ class AppInstallSourceBSDFragment : BaseBottomSheetViewDialogFragment<AppInstall
   }
 
   override fun init() {
-    maxPeekHeightPercentage = 0.67f
     if (packageName == null) {
       return
     }

@@ -34,7 +34,6 @@ class DevelopersDialogFragment : BaseBottomSheetViewDialogFragment<DevelopersDia
   override fun initRootView(): DevelopersDialogView = DevelopersDialogView(requireContext())
 
   override fun init() {
-    maxPeekHeightPercentage = 0.8f
     root.addPaddingTop(16.dp)
   }
 

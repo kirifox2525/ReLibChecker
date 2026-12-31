@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import androidx.appcompat.widget.AppCompatTextView
+import androidx.core.view.doOnPreDraw
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.URLManager
 import com.absinthe.libchecker.domain.app.detail.model.AppPropItem
@@ -22,12 +23,19 @@ internal class AppPropsContentView(
   context: Context,
   onResourceClick: (AppPropItem) -> Unit
 ) : AppInformationListView(context) {
-  data class ReadingState(val items: List<AppPropItem>, val scroll: Parcelable?, val viewport: Int)
+  data class ReadingState(
+    val items: List<AppPropItem>,
+    val scroll: Parcelable?,
+    val viewport: Int,
+    val endOffset: Int?
+  )
 
   private val rows = AppPropsAdapter(onResourceClick)
   private val viewport get() = height - paddingTop - paddingBottom
-  private var savedAnchor: ReadingState? = null
-  private var lastViewport = 0
+  private val endOffset: Int?
+    get() = findViewHolderForAdapterPosition(rows.itemCount - 1)?.itemView?.let {
+      it.bottom - (height - paddingBottom)
+    }
 
   private val tipView = AppCompatTextView(context).apply {
     layoutParams = LayoutParams(MATCH_PARENT, WRAP_CONTENT)
@@ -58,29 +66,22 @@ internal class AppPropsContentView(
 
   fun restore(state: ReadingState) {
     bind(state.items)
-    savedAnchor = state
     layoutManager?.onRestoreInstanceState(state.scroll)
-  }
-
-  fun saveReadingState() = savedAnchor ?: ReadingState(rows.data.toList(), layoutManager?.onSaveInstanceState(), viewport)
-
-  override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-    super.onLayout(changed, l, t, r, b)
-    if (viewport != lastViewport) {
-      lastViewport = viewport
-      // The transition can temporarily fit more rows and clamp an anchor near the end.
-      val anchor = savedAnchor
-      if (anchor != null && anchor.viewport == viewport) layoutManager?.onRestoreInstanceState(anchor.scroll)
+    // AndroidView may measure more than once before the sheet settles. Correct any clamping
+    // at the end only when restoring into the same viewport.
+    if (state.endOffset != null) {
+      doOnPreDraw {
+        val offset = endOffset
+        if (state.viewport == viewport && offset != null) {
+          scrollBy(0, offset - state.endOffset)
+        }
+      }
     }
   }
 
-  override fun onScrolled(dx: Int, dy: Int) {
-    super.onScrolled(dx, dy)
-    if (dy != 0) savedAnchor = null
-  }
+  fun saveReadingState() = ReadingState(rows.data.toList(), layoutManager?.onSaveInstanceState(), viewport, endOffset)
 
   fun updateItem(item: AppPropItem) {
-    savedAnchor = null
     rows.replace(item)
   }
 }
