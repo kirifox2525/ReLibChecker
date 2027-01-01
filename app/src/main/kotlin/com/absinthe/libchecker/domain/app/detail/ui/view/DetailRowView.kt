@@ -3,7 +3,6 @@ package com.absinthe.libchecker.domain.app.detail.ui.view
 import android.content.Context
 import android.view.ViewGroup
 import android.widget.ImageView
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -14,13 +13,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,12 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.AbstractComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
@@ -47,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.model.LibStringComponentItemDisplay
 import com.absinthe.libchecker.domain.app.detail.model.LibStringItemDisplay
 import com.absinthe.libchecker.domain.app.detail.model.LibStringItemNameDisplay
@@ -54,10 +51,17 @@ import com.absinthe.libchecker.domain.app.detail.model.LibStringMetadataItemDisp
 import com.absinthe.libchecker.domain.app.detail.model.LibStringNativeItemDisplay
 import com.absinthe.libchecker.domain.app.detail.model.LibStringPermissionItemDisplay
 import com.absinthe.libchecker.domain.app.detail.model.LibStringStaticItemDisplay
+import com.absinthe.libchecker.domain.app.detail.resource.AppResourcePreview
+import com.absinthe.libchecker.ui.components.AnalysisCard
 import com.absinthe.libchecker.ui.theme.LcSize
-import com.absinthe.libchecker.view.app.ResourcePreviewButton
 import com.absinthe.rulesbundle.Rule
+import top.yukonga.miuix.kmp.basic.Badge
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Document
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** View-based paging, position anchors and item event dispatch stay with the RecyclerView. */
@@ -88,7 +92,6 @@ internal class DetailRowView(context: Context, private val opensDetail: Boolean)
   override fun Content() {
     val item = render ?: return
     val display = item.display
-    val colors = MiuixTheme.colorScheme
     val actions = if (opensDetail) {
       Modifier.combinedClickable(role = Role.Button, onClick = { performClick() }, onLongClick = { performLongClick() })
     } else {
@@ -96,13 +99,10 @@ internal class DetailRowView(context: Context, private val opensDetail: Boolean)
         detectTapGestures(onLongPress = { performLongClick() })
       }.semantics { onLongClick { performLongClick() } }
     }
-    Box(
-      Modifier.fillMaxWidth()
-        .background(if (item.located) colors.primary.copy(alpha = 0.13f) else Color.Transparent)
-        .testTag("detail_row_${display.name.text}")
-        .then(actions)
+    AnalysisCard(
+      interaction = Modifier.testTag("detail_row_${display.name.text}").then(actions)
         .semantics { contentDescription = display.contentDescription },
-      contentAlignment = Alignment.Center
+      located = item.located
     ) {
       DetailRowContent(item)
     }
@@ -128,11 +128,12 @@ internal fun DetailRowContent(item: DetailRowView.Render) {
     }
     Column {
       Row(
-        Modifier.fillMaxWidth().heightIn(min = LcSize.minTouch).padding(horizontal = LcSize.pageInset, vertical = 7.dp),
+        Modifier.fillMaxWidth().heightIn(min = 32.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
       ) {
-        if (marker != null) SpacerMarker(marker)
+        if (item.located) Badge(containerColor = MiuixTheme.colorScheme.primary)
+        if (marker != null) Badge(containerColor = marker)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
           RowName(display.name, item.query)
           when (display) {
@@ -157,12 +158,7 @@ internal fun DetailRowContent(item: DetailRowView.Render) {
           Box(Modifier.widthIn(max = 220.dp)) { RuleTag(rule, item.colorfulRuleIcon) }
         }
         if (display is LibStringMetadataItemDisplay && item.onPreview != null) {
-          // This shared affordance keeps drawable/color previews and XML file selection intact.
-          AndroidView(
-            factory = ::ResourcePreviewButton,
-            update = { it.bind(display.preview, item.onPreview) },
-            modifier = Modifier.size(LcSize.minTouch)
-          )
+          ResourcePreview(display.preview, item.onPreview)
         }
       }
     }
@@ -220,13 +216,9 @@ private fun HighlightedDetailText(text: String, query: String): androidx.compose
 @Composable
 private fun Tag(text: String) {
   val colors = MiuixTheme.colorScheme
-  Text(
-    text,
-    Modifier.clip(RoundedCornerShape(6.dp)).background(colors.primary.copy(alpha = 0.09f))
-      .padding(horizontal = 6.dp, vertical = 1.dp),
-    color = colors.onSurface,
-    style = MiuixTheme.textStyles.body2.copy(fontSize = 11.sp)
-  )
+  Badge(containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+    Text(text, color = colors.onPrimaryContainer, style = MiuixTheme.textStyles.body2.copy(fontSize = 12.sp))
+  }
 }
 
 @Composable
@@ -234,23 +226,47 @@ private fun RuleTag(rule: Rule, colorful: Boolean) {
   val context = LocalContext.current
   val color = MiuixTheme.colorScheme.onSurface
   val icon = remember(context, rule, colorful) { RuleChipIconCache.newDrawable(context, rule, colorful) }
-  Row(
-    Modifier.clip(RoundedCornerShape(20.dp)).background(color.copy(alpha = 0.065f)).padding(horizontal = 8.dp, vertical = 3.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(5.dp)
-  ) {
-    if (icon != null) {
-      AndroidView(
-        factory = { ImageView(it).apply { importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO } },
-        update = { it.setImageDrawable(icon) },
-        modifier = Modifier.size(15.dp)
-      )
+  Badge(containerColor = MiuixTheme.colorScheme.secondaryVariant, contentColor = color) {
+    Row(
+      Modifier.padding(vertical = 2.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+      if (icon != null) {
+        AndroidView(
+          factory = { ImageView(it).apply { importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO } },
+          update = { it.setImageDrawable(icon) },
+          modifier = Modifier.size(15.dp)
+        )
+      }
+      Text(rule.label, color = color, style = MiuixTheme.textStyles.body2.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    Text(rule.label, color = color, style = MiuixTheme.textStyles.body2.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
   }
 }
 
 @Composable
-private fun SpacerMarker(color: Color) {
-  Box(Modifier.width(4.dp).height(24.dp).clip(RoundedCornerShape(4.dp)).background(color))
+private fun ResourcePreview(preview: AppResourcePreview, onClick: () -> Unit) {
+  val description = stringResource(R.string.lib_detail_app_props_tip)
+  IconButton(
+    onClick = onClick,
+    modifier = Modifier.size(LcSize.minTouch).testTag("detail_resource_preview").semantics { contentDescription = description }
+  ) {
+    when (preview) {
+      is AppResourcePreview.ColorValue -> Badge(modifier = Modifier.size(24.dp), containerColor = Color(preview.color))
+
+      is AppResourcePreview.DrawableValue -> AndroidView(
+        factory = { ImageView(it) },
+        update = { it.setImageDrawable(preview.drawable) },
+        modifier = Modifier.size(24.dp)
+      )
+
+      AppResourcePreview.Original,
+      is AppResourcePreview.Text -> Icon(
+        painter = rememberSymbolPainter(MiuixIcons.Symbol.Document),
+        contentDescription = null,
+        modifier = Modifier.size(24.dp),
+        tint = MiuixTheme.colorScheme.primary
+      )
+    }
+  }
 }

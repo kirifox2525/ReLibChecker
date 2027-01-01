@@ -85,12 +85,12 @@ class ProcessBarView(context: Context, appearance: AppearanceSettingsRepository)
               insideMargin = PaddingValues(horizontal = 12.composeDp),
               colors = ButtonDefaults.buttonColors(
                 color = if (data.selected) colors.primaryContainer else colors.secondaryVariant,
-                contentColor = if (data.selected) colors.primary else colors.onSurface
+                contentColor = if (data.selected) colors.onPrimaryContainer else colors.onSurface
               )
             ) {
               Badge(containerColor = Color(data.color))
               Spacer(Modifier.width(8.composeDp))
-              Text(data.process, style = MiuixTheme.textStyles.body2)
+              Text(data.process, color = if (data.selected) colors.onPrimaryContainer else colors.onSurface, style = MiuixTheme.textStyles.body2)
             }
           }
         }

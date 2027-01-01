@@ -1,6 +1,5 @@
 package com.absinthe.libchecker.domain.app.detail.ui.base
 
-import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
@@ -30,15 +29,6 @@ internal class DetailTabRenderer(
   private var submission = 0L
   private var displayed: DetailTabUiState? = null
   private var committed = false
-  private var hasDivider = false
-  private val divider by lazy {
-    DividerItemDecoration(list.context, DividerItemDecoration.VERTICAL).apply {
-      drawable?.mutate()?.let {
-        it.alpha = (it.alpha * 0.5f).toInt()
-        setDrawable(it)
-      }
-    }
-  }
   private val emptyView = DetailPageFeedbackView(list.context, appearance)
 
   private var restoreAnchor = true
@@ -93,7 +83,6 @@ internal class DetailTabRenderer(
     submission++
     displayed = null
     committed = false
-    if (hasDivider) list.removeItemDecoration(divider)
     list.removeOnScrollListener(scrollListener)
     list.removeCallbacks(ensureViewport)
     list.adapter = null
@@ -119,12 +108,8 @@ internal class DetailTabRenderer(
     // The adapter defers submissions during layout. Only the latest commit may touch this view.
     adapter.setDiffNewData(page.rows) {
       if (!isCurrent(generation)) return@setDiffNewData
-      val showDivider = page.rows.isNotEmpty()
-      if (showDivider != hasDivider) {
-        if (showDivider) list.addItemDecoration(divider) else list.removeItemDecoration(divider)
-        hasDivider = showDivider
-      }
-      if (!showDivider) emptyView.messageRes = page.emptyMessage
+      val hasRows = page.rows.isNotEmpty()
+      if (!hasRows) emptyView.messageRes = page.emptyMessage
       state = state.copy(highlightText = page.filter.query, processMode = page.filter.processMode, processColors = page.colors)
       adapter.bind(state, refreshItems = !adapter.componentPage)
       updateHighlight()
@@ -132,7 +117,7 @@ internal class DetailTabRenderer(
       navigateIfReady()
       list.requestLayout()
       list.removeCallbacks(ensureViewport)
-      if (page.ready && showDivider && list.childCount <= headerOffset + 1) {
+      if (page.ready && hasRows && list.childCount <= headerOffset + 1) {
         // Fast pager jumps can discard the empty-state layout after the latest commit.
         // Recheck once after the pager's settling window; never move a populated list.
         list.postDelayed(ensureViewport, PAGER_SETTLE_RECHECK_MS)

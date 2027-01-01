@@ -71,7 +71,7 @@ abstract class BaseDetailFragment<T : ViewBinding> : BaseFragment<T>() {
 
   abstract fun getRecyclerView(): RecyclerView
 
-  override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View = ThemedListHost(super.onCreateView(inflater, container, savedInstanceState), appearance)
+  override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View = ThemedListHost(super.onCreateView(inflater, container, savedInstanceState), appearance, useSurfaceBackground = true)
 
   override fun init() {
     val actions = DetailTabActions.forTab(type, ability)

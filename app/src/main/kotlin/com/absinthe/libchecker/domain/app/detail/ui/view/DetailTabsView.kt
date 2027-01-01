@@ -71,7 +71,7 @@ class DetailTabsView(context: Context, attrs: AttributeSet? = null) : FrameLayou
                 }
               }
             }
-            Box(Modifier.fillMaxWidth().background(colors.background), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().background(colors.surface), contentAlignment = Alignment.Center) {
               Box(Modifier.widthIn(max = DetailMaxWidth).fillMaxWidth().testTag(tag)) {
                 LazyRow(
                   state = listState,

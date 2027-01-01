@@ -8,7 +8,9 @@ import android.widget.TextView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.core.view.descendants
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -25,6 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.annotation.ACTIVITY
 import com.absinthe.libchecker.annotation.NATIVE
+import com.absinthe.libchecker.annotation.SERVICE
 import com.absinthe.libchecker.api.bean.LibDetailBean
 import com.absinthe.libchecker.appfunctions.EvidenceRecord
 import com.absinthe.libchecker.data.snapshot.FileSnapshotDetailPayloadRepository
@@ -52,7 +55,6 @@ import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -192,30 +194,27 @@ class SnapshotDetailNavigationInstrumentedTest {
       })
       for (id in cases.keys) {
         val warning = context.getString(R.string.snapshot_activities_incomplete)
-        ActivityScenario.launch<SnapshotDetailActivity>(snapshotDetailIntent(context, id)).use { scenario ->
-          withTimeout(10_000) {
-            var ready = false
-            while (!ready) {
-              scenario.onActivity { host ->
-                val labels = host.binding.root.descendants.filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }.toList()
-                val hasService = labels.any { "KnownService" in it }
-                val rendered = when (id) {
-                  "missing", "complete" -> unchanged in labels || noVisibleChanges in labels
-                  "partial" -> warning in labels
-                  else -> hasService
-                }
-                if (rendered) {
-                  assertEquals(id == "partial" || id == "mixed", warning in labels)
-                  assertEquals(id == "complete", unchanged in labels)
-                  assertEquals(id == "missing", noVisibleChanges in labels)
-                  assertFalse(labels.any { "unknown.Service" in it })
-                  assertFalse(labels.any { "old.Activity" in it })
-                  assertFalse(labels.any { "unknown.permission" in it })
-                  ready = true
-                }
-              }
-              if (!ready) delay(20)
-            }
+        ActivityScenario.launch<SnapshotDetailActivity>(snapshotDetailIntent(context, id)).use {
+          fun has(text: String) = compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+          val expected = when (id) {
+            "partial" -> warning
+            "missing" -> noVisibleChanges
+            "complete" -> unchanged
+            else -> "KnownService"
+          }
+          compose.waitUntil(15_000) { has(expected) }
+          assertEquals(id == "partial" || id == "mixed", has(warning))
+          assertEquals(id == "complete", has(unchanged))
+          assertEquals(id == "missing", has(noVisibleChanges))
+          assertFalse(has("unknown.Service"))
+          assertFalse(has("old.Activity"))
+          assertFalse(has("unknown.permission"))
+          if (id == "mixed") {
+            val section = compose.onNodeWithTag("snapshot_section_$SERVICE")
+            section.performClick()
+            compose.waitUntil(5_000) { !has("KnownService") }
+            section.performClick()
+            compose.waitUntil(5_000) { has("KnownService") }
           }
         }
       }
@@ -454,16 +453,10 @@ class SnapshotDetailNavigationInstrumentedTest {
   }
 
   private fun awaitPayload(scenario: ActivityScenario<SnapshotDetailActivity>) {
-    repeat(100) {
-      var rendered = false
-      scenario.onActivity { activity ->
-        rendered = activity.requirePackageName() == "com.example" &&
-          activity.binding.list.descendants.filterIsInstance<TextView>().any { it.isShown && "RestoredService" in it.text }
-      }
-      if (rendered) return
-      Thread.sleep(100)
+    compose.waitUntil(15_000) {
+      compose.onAllNodesWithText("RestoredService", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     }
-    throw AssertionError("Snapshot detail did not render the restored service change")
+    scenario.onActivity { assertEquals("com.example", it.requirePackageName()) }
   }
 
   @Test fun multiMegabyteComparisonUsesSmallParcelAndRestoresWithoutMemoryCache() = runBlocking {

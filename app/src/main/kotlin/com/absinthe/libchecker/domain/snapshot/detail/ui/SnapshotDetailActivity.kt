@@ -6,6 +6,11 @@ import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.widget.FrameLayout
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.SimpleItemAnimator
@@ -33,8 +38,6 @@ import com.absinthe.libchecker.domain.snapshot.detail.presentation.SnapshotDetai
 import com.absinthe.libchecker.domain.snapshot.detail.ui.adapter.SnapshotDetailAdapter
 import com.absinthe.libchecker.domain.snapshot.detail.ui.adapter.SnapshotDetailRow
 import com.absinthe.libchecker.domain.snapshot.detail.ui.adapter.interactionPolicy
-import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotEmptyView
-import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotPackageChangeView
 import com.absinthe.libchecker.domain.snapshot.detail.usecase.BuildSnapshotTitleDisplayDataUseCase
 import com.absinthe.libchecker.domain.snapshot.detail.usecase.CreateSnapshotReportShareUriUseCase
 import com.absinthe.libchecker.domain.snapshot.display.incompleteMessage
@@ -42,11 +45,13 @@ import com.absinthe.libchecker.domain.snapshot.model.SnapshotDiffItem
 import com.absinthe.libchecker.domain.snapshot.model.SnapshotPackageIconSource
 import com.absinthe.libchecker.ui.app.CheckPackageOnResumingActivity
 import com.absinthe.libchecker.ui.components.DetailPage
+import com.absinthe.libchecker.ui.components.EmptyState
 import com.absinthe.libchecker.ui.home.HomeTopBarAction
 import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
 import com.absinthe.libchecker.ui.navigation.launchDetailPage
 import com.absinthe.libchecker.ui.navigation.launchLibReferencePage
 import com.absinthe.libchecker.ui.navigation.showLibraryDetail
+import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.Telemetry
 import com.absinthe.libchecker.utils.extensions.applySystemBarsPadding
@@ -63,8 +68,10 @@ import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Document
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 const val EXTRA_ICON = "EXTRA_ICON"
 
@@ -175,24 +182,29 @@ class SnapshotDetailActivity : CheckPackageOnResumingActivity<ActivitySnapshotDe
     }
 
     val warning = entity.incompleteMessage
-    warning?.let { binding.activitiesIncomplete.setText(it) }
-    adapter.stateView =
-      when {
-        entity.newInstalled -> SnapshotPackageChangeView(this, R.drawable.ic_yes, R.string.snapshot_detail_new_install_title, warning)
-
-        entity.deleted -> SnapshotPackageChangeView(this, R.drawable.ic_no, R.string.snapshot_detail_deleted_title, warning)
-
-        else -> SnapshotEmptyView(this).apply {
-          when {
-            warning != null -> text.setText(warning)
-            entity.otherDetailsIncomplete -> text.setText(R.string.snapshot_no_visible_changes)
-          }
-          layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-          )
-        }
+    if (warning != null) {
+      binding.activitiesIncomplete.setLibCheckerContent(appearanceSettings) {
+        Text(
+          stringResource(warning),
+          modifier = Modifier.padding(horizontal = LcSize.pageInset, vertical = 8.dp),
+          color = MiuixTheme.colorScheme.onSurfaceSecondary,
+          style = MiuixTheme.textStyles.body2
+        )
       }
+    }
+    adapter.stateView = ComposeView(this).apply {
+      layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+      setLibCheckerContent(appearanceSettings) {
+        val change = when {
+          entity.newInstalled -> R.string.snapshot_detail_new_install_title
+          entity.deleted -> R.string.snapshot_detail_deleted_title
+          else -> null
+        }
+        val fallback = if (entity.otherDetailsIncomplete) R.string.snapshot_no_visible_changes else R.string.snapshot_empty_list_title
+        val message = listOfNotNull(change, warning).ifEmpty { listOf(fallback) }.joinToString("\n") { context.getString(it) }
+        EmptyState(message = message)
+      }
+    }
     adapter.isStateViewEnable = entity.newInstalled || entity.deleted
     adapter.setOnItemClickListener { _, view, position ->
       when (val row = adapter.itemAt(position)) {

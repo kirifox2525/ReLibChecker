@@ -14,7 +14,6 @@ class DetailListInteractionController(
   private val onProcessActionVisible: (Boolean) -> Unit,
   private val onCurrentItemsCountChanged: (Int) -> Unit
 ) {
-  private var displayedCount: Int? = null
 
   fun onSearchTextChanged(newText: String) = viewModel.filters.search(newText)
 
@@ -27,10 +26,7 @@ class DetailListInteractionController(
   fun render() {
     val type = viewModel.tabs.state.value.selectedType ?: NATIVE
     val count = viewModel.filters.itemCounts.value[type] ?: 0
-    if (displayedCount != count) {
-      displayedCount = count
-      onCurrentItemsCountChanged(count)
-    }
+    onCurrentItemsCountChanged(count)
     val filter = viewModel.filters.state.value.forTab(type)
     val data = viewModel.buildProcessFilterData(type, notGrantedLabel, notGrantedColor)
     onProcessActionVisible(data.processToolIconVisible)

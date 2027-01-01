@@ -5,7 +5,11 @@ import android.content.Intent
 import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.core.view.descendants
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -28,18 +32,19 @@ import com.absinthe.libchecker.domain.app.detail.ui.base.BaseDetailFragment
 import com.absinthe.libchecker.domain.app.detail.ui.impl.DetailListFragment
 import com.absinthe.libchecker.domain.app.detail.ui.impl.NativeAnalysisFragment
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailPageFeedbackView
-import com.absinthe.libchecker.view.app.ResourcePreviewButton
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DetailViewLifecycleInstrumentedTest {
+  @get:Rule val compose = createEmptyComposeRule()
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private lateinit var activity: AppDetailActivity
   private val model get() = ViewModelProvider(activity)[DetailViewModel::class.java]
@@ -66,8 +71,7 @@ class DetailViewLifecycleInstrumentedTest {
     val row = LibStringItemChip(LibStringItem("key", resource.toLong(), original), null, labels = listOf("string"))
     fun view() = tab.getRecyclerView().findViewHolderForAdapterPosition(0)?.itemView as? ViewGroup
     fun toggle() {
-      val button = checkNotNull(view()).descendants.filterIsInstance<ResourcePreviewButton>().single()
-      assertTrue(button.isShown && button.performClick())
+      visibleRow("detail_resource_preview").performClick()
     }
     main {
       model.contentState.metaDataItems.value = listOf(row)
@@ -77,9 +81,9 @@ class DetailViewLifecycleInstrumentedTest {
       assertTrue(menu.reference != null && !menu.integrationsAvailable)
     }
     await { view()?.contentDescription?.contains(original) == true }
-    main { toggle() }
+    toggle()
     await { view()?.contentDescription?.contains(context.getString(resource)) == true }
-    main { toggle() }
+    toggle()
     await { view()?.contentDescription?.contains(original) == true }
   }
 
@@ -270,7 +274,9 @@ class DetailViewLifecycleInstrumentedTest {
       assertEquals(activity.getString(R.string.loading), message())
       model.contentState.nativeLibItems.value = listOf(item("visible"))
     }
-    await { tab.rows().size == 1 && tab.getRecyclerView().itemDecorationCount == 2 }
+    await { tab.rows().size == 1 && tab.getRecyclerView().itemDecorationCount == 1 }
+    main { assertTrue(tab.getRecyclerView().getItemDecorationAt(0) === extra) }
+    visibleRow("detail_row_visible")
     main { model.filters.search("missing") }
     await {
       tab.rows().isEmpty() && message() == activity.getString(R.string.empty_list) &&
@@ -280,7 +286,9 @@ class DetailViewLifecycleInstrumentedTest {
       assertTrue(tab.getRecyclerView().getItemDecorationAt(0) === extra)
       model.filters.search("")
     }
-    await { tab.rows().size == 1 && tab.getRecyclerView().itemDecorationCount == 2 }
+    await { tab.rows().size == 1 && tab.getRecyclerView().itemDecorationCount == 1 }
+    main { assertTrue(tab.getRecyclerView().getItemDecorationAt(0) === extra) }
+    visibleRow("detail_row_visible")
   }
 
   @Test
@@ -379,6 +387,12 @@ class DetailViewLifecycleInstrumentedTest {
       assertNull(tabs.state.value.navigation.pending)
       assertTrue(tabs.state.value.navigation.highlights.isEmpty())
     }
+  }
+
+  private fun visibleRow(tag: String): androidx.compose.ui.test.SemanticsNodeInteraction {
+    // RecyclerView keeps outgoing holders attached until their change animation ends.
+    compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().size == 1 }
+    return compose.onNodeWithTag(tag).assertIsDisplayed()
   }
 
   private fun main(block: () -> Unit) {
