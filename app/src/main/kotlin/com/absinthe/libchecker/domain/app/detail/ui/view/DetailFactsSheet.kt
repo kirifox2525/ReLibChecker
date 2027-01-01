@@ -3,7 +3,6 @@ package com.absinthe.libchecker.domain.app.detail.ui.view
 import android.content.Context
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +28,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +37,7 @@ import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.model.DetailInfoItemDisplay
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.components.AppIcon
+import com.absinthe.libchecker.ui.components.InlineLinkText
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.extensions.copyToClipboard
@@ -134,9 +133,7 @@ private fun DetailFactRow(fact: DetailFact) {
   val colors = MiuixTheme.colorScheme
   val longCopy = fact.copyBlock
   val copy = stringResource(android.R.string.copy)
-  val actions = if (fact.link != null) {
-    Modifier.clickable(role = Role.Button) { context.openUrlInBrowser(fact.link) }
-  } else if (longCopy != null) {
+  val actions = if (longCopy != null) {
     Modifier.pointerInput(longCopy) { detectTapGestures(onLongPress = { context.copyToClipboard(longCopy) }) }
       .semantics {
         onLongClick(copy) {
@@ -156,10 +153,19 @@ private fun DetailFactRow(fact: DetailFact) {
       fact.icon?.let { Icon(painterResource(it), null, Modifier.size(20.dp), tint = colors.onSurfaceSecondary) }
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(fact.title, color = colors.onSurfaceSecondary, style = MiuixTheme.textStyles.body2)
-        val value: @Composable () -> Unit = {
-          Text(fact.value, color = if (fact.link == null) colors.onSurface else colors.primary, style = MiuixTheme.textStyles.body1)
+        if (fact.link != null) {
+          InlineLinkText(
+            text = fact.value,
+            tag = "library_source",
+            style = MiuixTheme.textStyles.body1,
+            color = colors.onSurface
+          ) { context.openUrlInBrowser(fact.link) }
+        } else {
+          val value: @Composable () -> Unit = {
+            Text(fact.value, color = colors.onSurface, style = MiuixTheme.textStyles.body1)
+          }
+          if (longCopy != null) value() else SelectionContainer { value() }
         }
-        if (fact.link != null || longCopy != null) value() else SelectionContainer { value() }
       }
       fact.copyValue?.let { value ->
         IconButton(onClick = { context.copyToClipboard(value) }, minWidth = LcSize.minTouch, minHeight = LcSize.minTouch) {

@@ -8,6 +8,7 @@ import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.view.doOnPreDraw
 import com.absinthe.libchecker.R
@@ -38,7 +39,7 @@ internal class AppPropsContentView(
     }
 
   private val tipView = AppCompatTextView(context).apply {
-    layoutParams = LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+    layoutParams = FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER)
     gravity = Gravity.CENTER
     minHeight = 48.dp
     setPadding(0, 0, 0, 6.dp)
@@ -58,7 +59,12 @@ internal class AppPropsContentView(
   }
 
   init {
-    rows.addHeaderView(tipView)
+    rows.addHeaderView(
+      FrameLayout(context).apply {
+        layoutParams = LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+        addView(tipView)
+      }
+    )
     adapter = rows
   }
 

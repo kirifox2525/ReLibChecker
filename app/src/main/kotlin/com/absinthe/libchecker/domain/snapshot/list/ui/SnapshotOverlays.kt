@@ -13,25 +13,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.snapshot.list.model.SnapshotDashboardAction
 import com.absinthe.libchecker.ui.base.LocalThemedListBackdrop
 import com.absinthe.libchecker.ui.base.LocalThemedListPopupTracker
+import com.absinthe.libchecker.ui.components.InlineLinkText
 import com.absinthe.libchecker.ui.theme.LcSize
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
@@ -151,23 +142,6 @@ internal fun KeepPreviousSnapshotGlassDialog(
         .replaceFirst(SNAPSHOT_SCHEME_PREFIX, ""),
       Html.FROM_HTML_MODE_COMPACT
     ).toString()
-    val styledTip = buildAnnotatedString {
-      append(rawTip)
-      val start = rawTip.indexOf(linkText)
-      if (start >= 0) {
-        addLink(
-          LinkAnnotation.Clickable(
-            tag = "copy_snapshot_scheme",
-            styles = TextLinkStyles(
-              style = SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline)
-            )
-          ) { bridgeUri?.let(onCopyScheme) },
-          start,
-          start + linkText.length
-        )
-      }
-    }
-
     Column(
       modifier = Modifier.fillMaxWidth(),
       verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -177,20 +151,13 @@ internal fun KeepPreviousSnapshotGlassDialog(
         style = MiuixTheme.textStyles.body1,
         color = colors.onSurface
       )
-      // A wrapped link's expanded touch target must not cover the adjacent line.
-      val configuration = LocalViewConfiguration.current
-      val inlineConfiguration = remember(configuration) {
-        object : ViewConfiguration by configuration {
-          override val minimumTouchTargetSize = DpSize.Zero
-        }
-      }
-      CompositionLocalProvider(LocalViewConfiguration provides inlineConfiguration) {
-        Text(
-          text = styledTip,
-          style = MiuixTheme.textStyles.footnote1,
-          color = colors.onSurfaceVariantSummary
-        )
-      }
+      InlineLinkText(
+        text = rawTip,
+        linkText = linkText,
+        tag = "copy_snapshot_scheme",
+        style = MiuixTheme.textStyles.footnote1,
+        color = colors.onSurfaceVariantSummary
+      ) { bridgeUri?.let(onCopyScheme) }
 
       Spacer(Modifier.height(4.dp))
 
