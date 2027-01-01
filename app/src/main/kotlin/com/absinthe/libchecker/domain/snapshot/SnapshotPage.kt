@@ -16,9 +16,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.absinthe.libchecker.domain.home.ui.HomeTopBar
 import com.absinthe.libchecker.ui.base.IAppBarContainer
 import com.absinthe.libchecker.ui.components.LibCheckerScaffold
+import com.absinthe.libchecker.ui.home.HomeTopBar
 import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
 import com.absinthe.libchecker.ui.theme.LocalAppearance
 import top.yukonga.miuix.kmp.basic.TopAppBarState

@@ -27,9 +27,11 @@ class ExportAppsDialogInstrumentedTest {
       lateinit var body: ExportAppsDialogView
       scenario.onActivity { activity ->
         body = ExportAppsDialogView(activity)
-        activity.setContentView(ComposeView(activity).apply {
-          setLibCheckerContent(GlobalContext.get().get<AppearanceSettingsRepository>()) { body.Content(Modifier) }
-        })
+        activity.setContentView(
+          ComposeView(activity).apply {
+            setLibCheckerContent(GlobalContext.get().get<AppearanceSettingsRepository>()) { body.Content(Modifier) }
+          }
+        )
       }
       fun bind(state: State) = compose.runOnIdle { body.bind(state) {} }
       bind(State.Exporting(0))
@@ -51,9 +53,11 @@ class ExportAppsDialogInstrumentedTest {
     ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
       scenario.onActivity { activity ->
         val body = XmlBottomSheetView(activity).apply { setText("<manifest />") }
-        activity.setContentView(ComposeView(activity).apply {
-          setLibCheckerContent(GlobalContext.get().get<AppearanceSettingsRepository>()) { body.Content(Modifier) }
-        })
+        activity.setContentView(
+          ComposeView(activity).apply {
+            setLibCheckerContent(GlobalContext.get().get<AppearanceSettingsRepository>()) { body.Content(Modifier) }
+          }
+        )
       }
       compose.onNodeWithText("<manifest />").assertIsDisplayed()
     }

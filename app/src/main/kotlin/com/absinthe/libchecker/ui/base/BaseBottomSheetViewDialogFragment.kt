@@ -55,20 +55,19 @@ abstract class BaseBottomSheetViewDialogFragment<T> : DialogFragment() where T :
   }
 
   @Suppress("DEPRECATION")
-  override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
-    ComponentDialog(requireContext(), android.R.style.Theme_Translucent_NoTitleBar).apply {
-      requestWindowFeature(Window.FEATURE_NO_TITLE)
-      window?.let { window ->
-        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
-        window.setDimAmount(0f)
-        window.setWindowAnimations(0)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-      }
+  override fun onCreateDialog(savedInstanceState: Bundle?): Dialog = ComponentDialog(requireContext(), android.R.style.Theme_Translucent_NoTitleBar).apply {
+    requestWindowFeature(Window.FEATURE_NO_TITLE)
+    window?.let { window ->
+      window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+      window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+      window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+      window.statusBarColor = Color.TRANSPARENT
+      window.navigationBarColor = Color.TRANSPARENT
+      window.setDimAmount(0f)
+      window.setWindowAnimations(0)
+      WindowCompat.setDecorFitsSystemWindows(window, false)
     }
+  }
 
   override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
     val body = initRootView()

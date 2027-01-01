@@ -92,12 +92,15 @@ class TrackFragment : Fragment(R.layout.fragment_snapshot_tool) {
           state.isLoading -> Box(Modifier.fillMaxSize().testTag("track_loading"), Alignment.Center) {
             CircularProgressIndicator()
           }
+
           state.loadFailed -> Box(Modifier.fillMaxSize(), Alignment.Center) {
             TextButton(text = stringResource(R.string.package_list_load_failed), onClick = viewModel::loadTrackList)
           }
+
           state.items.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
             Text(stringResource(R.string.empty_list), modifier = Modifier.testTag("track_empty"))
           }
+
           else -> {
             val groups = remember(state.items) { state.items.partition { it.switchState } }
             val padding = PaddingValues(

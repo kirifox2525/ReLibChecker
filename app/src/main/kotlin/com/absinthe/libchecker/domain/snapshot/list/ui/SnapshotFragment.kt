@@ -32,7 +32,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.databinding.FragmentSnapshotBinding
-import com.absinthe.libchecker.domain.home.ui.MainActivity
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.snapshot.backup.ui.SnapshotBackupBottomSheetDialogFragment
 import com.absinthe.libchecker.domain.snapshot.detail.ui.launchSnapshotDetail
@@ -62,7 +61,7 @@ import com.absinthe.libchecker.ui.base.ThemedListHost
 import com.absinthe.libchecker.ui.components.EmptyState
 import com.absinthe.libchecker.ui.home.HomeTopBarAction
 import com.absinthe.libchecker.ui.home.INavViewContainer
-import com.absinthe.libchecker.ui.navigation.LibCheckerRoute
+import com.absinthe.libchecker.ui.navigation.SnapshotToolHost
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.LocalAppearance
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
@@ -441,9 +440,9 @@ class SnapshotFragment : BaseListControllerFragment<FragmentSnapshotBinding>() {
   private fun handleDashboardAction(action: SnapshotDashboardAction) {
     val activity = (this.context as? BaseActivity<*>) ?: return
     when (action) {
-      SnapshotDashboardAction.Comparison -> (activity as MainActivity).openSnapshotTool(LibCheckerRoute.Comparison)
+      SnapshotDashboardAction.Comparison -> (activity as? SnapshotToolHost)?.openComparison()
 
-      SnapshotDashboardAction.Track -> (activity as MainActivity).openSnapshotTool(LibCheckerRoute.Track)
+      SnapshotDashboardAction.Track -> (activity as? SnapshotToolHost)?.openTrack()
 
       SnapshotDashboardAction.Management -> changeTimeNode(manage = true)
 

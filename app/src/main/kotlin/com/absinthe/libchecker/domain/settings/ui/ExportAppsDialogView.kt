@@ -64,8 +64,10 @@ class ExportAppsDialogView(context: Context) : ComposeSheetBody(context, R.strin
     val progress = Modifier.fillMaxWidth().testTag("export_progress")
     when {
       state is ExportAppsDialogState.Done -> LinearProgressIndicator(progress = 1f, modifier = progress)
+
       state is ExportAppsDialogState.Exporting && state.progress > 0 ->
         LinearProgressIndicator(progress = state.progress.coerceAtMost(100) / 100f, modifier = progress)
+
       state is ExportAppsDialogState.Exporting || state == ExportAppsDialogState.Cancelling ||
         state == ExportAppsDialogState.Preparing -> LinearProgressIndicator(modifier = progress)
     }

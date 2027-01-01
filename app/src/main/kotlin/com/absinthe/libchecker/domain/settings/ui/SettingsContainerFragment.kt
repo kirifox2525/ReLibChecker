@@ -12,14 +12,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.absinthe.libchecker.R
-import com.absinthe.libchecker.domain.about.ui.AboutFragment
 import com.absinthe.libchecker.domain.home.presentation.HomeDestination
 import com.absinthe.libchecker.domain.home.presentation.HomeViewModel
 import com.absinthe.libchecker.domain.home.presentation.SettingsSubpage
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
+import com.absinthe.libchecker.ui.navigation.AboutHost
 import com.absinthe.libchecker.ui.navigation.LibCheckerNavigation
 import com.absinthe.libchecker.ui.navigation.LibCheckerRoute
 import com.absinthe.libchecker.ui.navigation.NavigationFragment
+import com.absinthe.libchecker.ui.navigation.aboutEntry
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
@@ -29,7 +30,9 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavController
 
 internal const val APPEARANCE_PREFERENCE_KEY = "appearance"
 
-class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container) {
+class SettingsContainerFragment :
+  Fragment(R.layout.fragment_settings_container),
+  AboutHost {
   private val home: HomeViewModel by activityViewModel()
   private val appearance: AppearanceSettingsRepository by inject()
   private var navigator: NavController? = null
@@ -66,7 +69,7 @@ class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container)
 
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
-    childFragmentManager.setFragmentResultListener(AboutFragment.REQUEST_CHECK_UPDATES, viewLifecycleOwner) { _, _ ->
+    childFragmentManager.setFragmentResultListener(AboutHost.REQUEST_CHECK_UPDATES, viewLifecycleOwner) { _, _ ->
       val tag = InAppUpdateDialogFragment::class.java.name
       if (!childFragmentManager.isStateSaved && childFragmentManager.findFragmentByTag(tag) == null) {
         InAppUpdateDialogFragment().show(childFragmentManager, tag)
@@ -107,12 +110,12 @@ class SettingsContainerFragment : Fragment(R.layout.fragment_settings_container)
           NavigationFragment<SettingsFragment>()
         }
         entry<LibCheckerRoute.Appearance> { NavigationFragment<AppearanceSettingsFragment>() }
-        entry<LibCheckerRoute.About> { NavigationFragment<AboutFragment>() }
+        aboutEntry()
       }
     }
   }
 
-  internal fun navigateUp() {
+  override fun navigateUp() {
     if (!childFragmentManager.isStateSaved) navigator?.pop()
   }
 

@@ -1,16 +1,15 @@
 package com.absinthe.libchecker.domain.snapshot.detail.ui
 
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.assertIsDisplayed
 import android.content.Context
-import androidx.test.platform.app.InstrumentationRegistry
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Parcel
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.core.view.descendants
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -23,6 +22,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.annotation.ACTIVITY
 import com.absinthe.libchecker.annotation.NATIVE

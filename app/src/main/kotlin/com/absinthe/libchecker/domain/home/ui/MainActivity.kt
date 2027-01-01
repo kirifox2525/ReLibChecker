@@ -51,12 +51,14 @@ import com.absinthe.libchecker.ui.base.ListInsetsHost
 import com.absinthe.libchecker.ui.base.RootOverlayHost
 import com.absinthe.libchecker.ui.base.RootOverlayHostView
 import com.absinthe.libchecker.ui.home.AppListHost
+import com.absinthe.libchecker.ui.home.HomeTopBar
 import com.absinthe.libchecker.ui.home.HomeTopBarHost
 import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
 import com.absinthe.libchecker.ui.home.INavViewContainer
 import com.absinthe.libchecker.ui.home.RecentVisitItem
 import com.absinthe.libchecker.ui.home.StatisticsHost
 import com.absinthe.libchecker.ui.navigation.LibCheckerRoute
+import com.absinthe.libchecker.ui.navigation.SnapshotToolHost
 import com.absinthe.libchecker.ui.navigation.launchDetailPage
 import com.absinthe.libchecker.ui.navigation.launchLibReferencePage
 import com.absinthe.libchecker.utils.LCAppUtils
@@ -84,6 +86,7 @@ class MainActivity :
   INavViewContainer,
   ListInsetsHost,
   IAppBarContainer,
+  SnapshotToolHost,
   HomeTopBarHost,
   RootOverlayHost {
 
@@ -149,7 +152,9 @@ class MainActivity :
   private var loading by mutableStateOf(false)
   private var snapshotToolVisible by mutableStateOf(false)
 
-  internal fun openSnapshotTool(route: LibCheckerRoute) = pages.openSnapshotTool(route)
+  override fun openTrack() = pages.openSnapshotTool(LibCheckerRoute.Track)
+
+  override fun openComparison() = pages.openSnapshotTool(LibCheckerRoute.Comparison)
 
   internal fun setSnapshotToolVisible(visible: Boolean) {
     snapshotToolVisible = visible

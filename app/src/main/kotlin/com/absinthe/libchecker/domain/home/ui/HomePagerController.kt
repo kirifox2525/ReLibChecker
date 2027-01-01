@@ -66,14 +66,12 @@ import com.absinthe.libchecker.domain.app.list.ui.AppListFragment
 import com.absinthe.libchecker.domain.home.presentation.HomeDestination
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.settings.ui.SettingsContainerFragment
-import com.absinthe.libchecker.domain.snapshot.comparison.ui.ComparisonFragment
 import com.absinthe.libchecker.domain.snapshot.list.ui.SnapshotFragment
-import com.absinthe.libchecker.domain.snapshot.track.ui.TrackFragment
 import com.absinthe.libchecker.domain.statistics.reference.ui.LibReferenceFragment
 import com.absinthe.libchecker.ui.base.BaseListControllerFragment
 import com.absinthe.libchecker.ui.navigation.LibCheckerNavigation
 import com.absinthe.libchecker.ui.navigation.LibCheckerRoute
-import com.absinthe.libchecker.ui.navigation.NavigationFragment
+import com.absinthe.libchecker.ui.navigation.snapshotToolEntries
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
@@ -454,8 +452,7 @@ internal class HomePagerController(
         }
         Box(Modifier.fillMaxSize(), content = root)
       }
-      entry<LibCheckerRoute.Track> { NavigationFragment<TrackFragment>() }
-      entry<LibCheckerRoute.Comparison> { NavigationFragment<ComparisonFragment>() }
+      snapshotToolEntries()
     }
   }
 

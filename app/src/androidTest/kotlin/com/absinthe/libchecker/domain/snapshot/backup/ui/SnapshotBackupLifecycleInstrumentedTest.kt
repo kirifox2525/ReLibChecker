@@ -1,9 +1,5 @@
 package com.absinthe.libchecker.domain.snapshot.backup.ui
 
-import org.junit.Rule
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -11,6 +7,9 @@ import android.net.Uri
 import android.os.SystemClock
 import android.widget.Button
 import android.widget.TextView
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.room3.useReaderConnection
@@ -42,6 +41,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.koin.androidx.viewmodel.ext.android.getViewModel
 import org.koin.core.context.GlobalContext

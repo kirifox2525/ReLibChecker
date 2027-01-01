@@ -9,6 +9,9 @@ import androidx.fragment.compose.AndroidFragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import com.absinthe.libchecker.domain.about.ui.AboutFragment
+import com.absinthe.libchecker.domain.snapshot.comparison.ui.ComparisonFragment
+import com.absinthe.libchecker.domain.snapshot.track.ui.TrackFragment
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.NavController
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
@@ -16,6 +19,28 @@ import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
 import top.yukonga.miuix.kmp.nav.core.NavKey
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
+
+internal interface SnapshotToolHost {
+  fun openTrack()
+  fun openComparison()
+}
+
+internal interface AboutHost {
+  fun navigateUp()
+
+  companion object {
+    const val REQUEST_CHECK_UPDATES = "about_check_updates"
+  }
+}
+
+internal fun NavEntryBuilder.aboutEntry() {
+  entry<LibCheckerRoute.About> { NavigationFragment<AboutFragment>() }
+}
+
+internal fun NavEntryBuilder.snapshotToolEntries() {
+  entry<LibCheckerRoute.Track> { NavigationFragment<TrackFragment>() }
+  entry<LibCheckerRoute.Comparison> { NavigationFragment<ComparisonFragment>() }
+}
 
 @Serializable
 internal sealed interface LibCheckerRoute : NavKey {

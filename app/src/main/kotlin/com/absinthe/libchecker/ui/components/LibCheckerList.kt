@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -23,6 +25,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.LocalAppearance
@@ -102,14 +106,17 @@ internal fun LibCheckerListRow(
 /** Use the app's Coil loader and prepared model. The adjacent label already names the app. */
 @Composable
 internal fun AppIcon(model: Any?, modifier: Modifier = Modifier, size: Dp = LcSize.listIcon) {
-  val placeholder = painterResource(R.drawable.ic_icon_blueprint_background)
+  val context = LocalContext.current
+  val request = remember(context, model) {
+    ImageRequest.Builder(context).data(model).crossfade(false).build()
+  }
+  val fallback = painterResource(R.drawable.ic_icon_blueprint)
   AsyncImage(
-    model = model,
+    model = request,
     contentDescription = null,
     modifier = modifier.size(size),
-    placeholder = placeholder,
-    error = placeholder,
-    fallback = placeholder
+    error = fallback,
+    fallback = fallback
   )
 }
 

@@ -25,8 +25,8 @@ import com.absinthe.libchecker.domain.about.repository.GitHubContributorsReposit
 import com.absinthe.libchecker.domain.settings.presentation.SettingsViewModel
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.settings.repository.GitHubCredentialsRepository
-import com.absinthe.libchecker.domain.settings.ui.SettingsContainerFragment
 import com.absinthe.libchecker.ui.base.IAppBarContainer
+import com.absinthe.libchecker.ui.navigation.AboutHost
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.JsonUtil
 import com.absinthe.libchecker.utils.SPUtils
@@ -84,7 +84,7 @@ class AboutFragment : Fragment() {
         centerObstructionStart = centerObstructionStart,
         updateBadgeVisible = updateBadgeVisible,
         onBack = {
-          (parentFragment as? SettingsContainerFragment)?.navigateUp()
+          (parentFragment as? AboutHost)?.navigateUp()
             ?: activity?.onBackPressedDispatcher?.onBackPressed()
         },
         onCheckUpdates = {
@@ -234,7 +234,7 @@ class AboutFragment : Fragment() {
   }
 
   companion object {
-    const val REQUEST_CHECK_UPDATES = "about_check_updates"
+    const val REQUEST_CHECK_UPDATES = AboutHost.REQUEST_CHECK_UPDATES
     private const val SELECTED_LIBRARY = "selectedLibrary"
     private const val SHOW_LICENSES_SHEET = "showLicensesSheet"
     private const val SHOW_DEVELOPERS_SHEET = "showDevelopersSheet"

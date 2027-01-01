@@ -362,6 +362,7 @@ class ComparisonFragment : Fragment(R.layout.fragment_snapshot_tool) {
   private suspend fun renderComparison(result: ComparisonResult) {
     when (result) {
       ComparisonResult.Loading, ComparisonResult.Idle, is ComparisonResult.Rows -> Unit
+
       is ComparisonResult.Failed -> {
         requireContext().showToast(if (result.insufficientSpace) R.string.toast_not_enough_storage_space else R.string.album_item_comparison_invalid_compare)
         viewModel.dismiss(result)

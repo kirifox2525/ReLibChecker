@@ -60,6 +60,7 @@ internal class HomeFloatingNavigationController(
 
   val pad = binding.navView is FloatingNavigationRailView && resources.configuration.smallestScreenWidthDp >= 600
   val glassRailState = if (pad) GlassNavigationRailState(initialExpanded = initiallyExpanded) else null
+
   // Activity embedding temporarily narrows the home pane. A missing rail must not
   // overwrite the user's choice when MainActivity saves state for the next resize.
   val sidebarExpanded get() = glassRailState?.expanded ?: initiallyExpanded

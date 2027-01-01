@@ -19,8 +19,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import coil3.load
-import coil3.request.error as errorDrawable
 import coil3.request.crossfade
+import coil3.request.error as errorDrawable
 import coil3.request.placeholder
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.model.XposedInfoAction
@@ -58,6 +58,7 @@ class XposedInfoBottomSheetView(context: Context) : ComposeSheetBody(context, R.
         val icon: @Composable () -> Unit = { Icon(painterResource(item.iconRes), null, Modifier.size(24.dp)) }
         when (item) {
           is XposedInfoItemDisplay.Text -> BasicComponent(title = item.tip, summary = item.text, startAction = icon)
+
           is XposedInfoItemDisplay.ScopeApps -> BasicComponent(
             title = "${item.tip} (${item.apps.size})",
             startAction = icon,

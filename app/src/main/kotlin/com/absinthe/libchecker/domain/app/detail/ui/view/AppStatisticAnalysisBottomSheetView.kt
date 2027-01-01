@@ -44,8 +44,11 @@ class AppStatisticAnalysisBottomSheetView(
           BasicComponent(title = stringResource(R.string.app_detail_online_rules_loading, progress))
           LinearProgressIndicator(progress = progress.coerceIn(0, 100) / 100f, modifier = Modifier.fillMaxWidth())
         }
+
         AppStatisticAnalysisState.Empty -> BasicComponent(title = stringResource(R.string.app_detail_online_rules_empty))
+
         AppStatisticAnalysisState.Error -> BasicComponent(title = stringResource(R.string.app_detail_online_rules_error))
+
         is AppStatisticAnalysisState.Results -> state.analyses.forEach { analysis ->
           val status = stringResource(
             when {

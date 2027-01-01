@@ -262,9 +262,11 @@ class FloatingNavigationPreferenceInstrumentedTest {
     try {
       appearanceSettings.navigationEffect = NavigationEffect.OFF
       withNavigation(true) { activity, bar ->
-        assertTrue(waitUntil(instrumentation) {
-          activity.settingsFragment()?.let { it.isResumed && it.listView.isLaidOut } == true
-        })
+        assertTrue(
+          waitUntil(instrumentation) {
+            activity.settingsFragment()?.let { it.isResumed && it.listView.isLaidOut } == true
+          }
+        )
         val container = activity.findViewById<BlurCoordinatorLayout>(R.id.container)
         instrumentation.runOnMainSync {
           val list = requireNotNull(activity.settingsFragment()).listView

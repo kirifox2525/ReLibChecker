@@ -1,4 +1,4 @@
-package com.absinthe.libchecker.domain.home.ui
+package com.absinthe.libchecker.ui.home
 
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
@@ -47,9 +47,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.R
-import com.absinthe.libchecker.ui.home.HomeTopBarAction
-import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
-import com.absinthe.libchecker.ui.home.HomeTopBarSearch
 import com.absinthe.libchecker.ui.theme.LcSize
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.HorizontalDivider

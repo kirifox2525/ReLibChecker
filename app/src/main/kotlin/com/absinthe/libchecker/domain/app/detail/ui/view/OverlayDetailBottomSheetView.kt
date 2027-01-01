@@ -88,9 +88,11 @@ class OverlayDetailBottomSheetView(context: Context) : ComposeSheetBody(context,
           onClick = { dispatch(OverlayDetailAction.OpenApp(data.item, forceDetail = false)) }
         )
       }
+
       is OverlayTargetPackageDisplay.PackageName -> GlassCard(Modifier.fillMaxWidth()) {
         BasicComponent(title = stringResource(R.string.overlay_target_package), summary = target.value)
       }
+
       OverlayTargetPackageDisplay.Empty -> Unit
     }
     TextButton(
