@@ -1,5 +1,7 @@
 package com.absinthe.libchecker.domain.snapshot.track.ui
 
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -20,8 +22,13 @@ import com.absinthe.libchecker.database.entity.TrackItem
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.settings.repository.NavigationEffect
 import com.absinthe.libchecker.domain.snapshot.SnapshotRepository
+import com.absinthe.libchecker.domain.snapshot.SnapshotSettingsRepository
+import com.absinthe.libchecker.domain.snapshot.TrackOptions
+import com.absinthe.libchecker.domain.snapshot.TrackSort
+import com.absinthe.libchecker.domain.snapshot.track.model.TrackedAppListItem
 import com.absinthe.libchecker.domain.snapshot.track.presentation.TrackViewModel
 import com.absinthe.libchecker.domain.snapshot.track.presentation.TrackWorkflow
+import com.absinthe.libchecker.domain.snapshot.track.presentation.filterTrackItems
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -39,6 +46,33 @@ class TrackActivityInstrumentedTest {
   @get:Rule val compose = createEmptyComposeRule()
 
   @Test
+  fun trackOptionsFilterWithoutChangingTrackingAndSortInBothDirections() {
+    fun app(label: String, id: String, install: Long, update: Long, system: Boolean = false): TrackedAppListItem {
+      val info = PackageInfo().apply {
+        firstInstallTime = install
+        lastUpdateTime = update
+        applicationInfo = ApplicationInfo().apply { flags = if (system) ApplicationInfo.FLAG_SYSTEM else 0 }
+      }
+      return TrackedAppListItem(info, label, id, label, switchState = system)
+    }
+    val apps = listOf(
+      app("Alpha", "org.z", 2, 3, system = true),
+      app("Bravo", "org.a", 1, 2),
+      app("Charlie", "org.c", 3, 1)
+    )
+    fun labels(options: TrackOptions, query: String = "") = filterTrackItems(apps, query, options).map { it.label }
+    val defaults = TrackOptions()
+    assertEquals(listOf("Alpha"), labels(defaults, "ORG.Z"))
+    assertEquals(emptyList<String>(), labels(defaults.copy(searchPackageName = false), "org.z"))
+    assertEquals(listOf("Bravo", "Charlie"), labels(defaults.copy(showSystemApps = false)))
+    assertEquals(listOf("Bravo", "Charlie", "Alpha"), labels(defaults.copy(sort = TrackSort.PACKAGE_NAME)))
+    assertEquals(listOf("Bravo", "Alpha", "Charlie"), labels(defaults.copy(sort = TrackSort.INSTALL_TIME)))
+    assertEquals(listOf("Charlie", "Bravo", "Alpha"), labels(defaults.copy(sort = TrackSort.UPDATE_TIME)))
+    assertEquals(listOf("Alpha", "Bravo", "Charlie"), labels(defaults.copy(sort = TrackSort.UPDATE_TIME, reverse = true)))
+    assertTrue(apps.first().switchState)
+  }
+
+  @Test
   fun retainedSearchReflectsReplacementTrackedPackages() = runBlocking {
     val koin = GlobalContext.get()
     val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -47,11 +81,14 @@ class TrackActivityInstrumentedTest {
     val snapshots = object : SnapshotRepository by koin.get<SnapshotRepository>() {
       override suspend fun getTrackItems() = tracked
     }
+    val settings = object : SnapshotSettingsRepository by koin.get<SnapshotSettingsRepository>() {
+      override var trackOptions = TrackOptions()
+    }
     val store = ViewModelStore()
     try {
       withTimeout(30_000) {
         val model = withContext(Dispatchers.Main) {
-          TrackViewModel(TrackWorkflow(context.packageManager, koin.get(), snapshots, changes)).also {
+          TrackViewModel(TrackWorkflow(context.packageManager, koin.get(), snapshots, changes), settings).also {
             store.put("track", it)
             it.loadTrackList()
           }

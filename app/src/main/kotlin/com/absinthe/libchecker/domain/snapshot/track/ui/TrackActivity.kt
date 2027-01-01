@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,10 +35,13 @@ import com.absinthe.libchecker.R
 import com.absinthe.libchecker.databinding.ActivityTrackBinding
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.snapshot.SnapshotPage
+import com.absinthe.libchecker.domain.snapshot.TrackOptions
+import com.absinthe.libchecker.domain.snapshot.TrackSort
 import com.absinthe.libchecker.domain.snapshot.track.model.TrackedAppListItem
 import com.absinthe.libchecker.domain.snapshot.track.presentation.TrackViewModel
 import com.absinthe.libchecker.ui.base.BaseActivity
 import com.absinthe.libchecker.ui.components.AppIcon
+import com.absinthe.libchecker.ui.home.HomeTopBarAction
 import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
 import com.absinthe.libchecker.ui.home.HomeTopBarSearch
 import com.absinthe.libchecker.ui.theme.LcSize
@@ -45,12 +50,21 @@ import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.verticalScrollBar
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import top.yukonga.miuix.kmp.glass.GlassPopupSizing
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 
 class TrackActivity : BaseActivity<ActivityTrackBinding>() {
   override fun inflateBinding(inflater: LayoutInflater) = ActivityTrackBinding.inflate(inflater)
@@ -79,14 +93,39 @@ class TrackFragment : Fragment(R.layout.fragment_snapshot_tool) {
         onQueryChange = viewModel::setQuery,
         onExpandedChange = { if (it) expanded = true else closeSearch() }
       )
-      LaunchedEffect(state.query) {
+      val anchor = rememberGlassPopupAnchor()
+      var menu by remember { mutableStateOf(false) }
+      val sort = HomeTopBarAction(
+        id = R.id.track_sort,
+        symbol = MiuixIcons.Symbol.Tune,
+        contentDescriptionRes = R.string.menu_sort,
+        testTag = "track_sort",
+        visible = state.isSearchVisible,
+        popupAnchor = anchor,
+        onClick = { menu = !menu }
+      )
+      LaunchedEffect(state.query, state.options) {
         if (state.isSearchVisible) list.scrollToItem(0)
       }
       SnapshotPage(
         title = stringResource(R.string.album_item_track_title),
-        config = HomeTopBarPageConfig(search = search),
+        config = HomeTopBarPageConfig(search = search, actions = listOf(sort)),
         scrolled = list.canScrollBackward,
-        onBack = { requireActivity().onBackPressedDispatcher.onBackPressed() }
+        onBack = { requireActivity().onBackPressedDispatcher.onBackPressed() },
+        overlay = { backdrop ->
+          Box(Modifier.fillMaxSize()) {
+            GlassIconDropdownMenu(
+              show = menu,
+              onDismissRequest = { menu = false },
+              anchor = anchor,
+              anchorContent = { Icon(rememberSymbolPainter(sort.symbol), null, Modifier.size(24.dp)) },
+              entries = trackMenuEntries(state.options, viewModel::setOptions),
+              backdrop = backdrop,
+              sizing = GlassPopupSizing(maxWidth = 360.dp, safeMargin = 16.dp),
+              collapseOnSelection = false
+            )
+          }
+        }
       ) { top ->
         when {
           state.isLoading -> Box(Modifier.fillMaxSize().testTag("track_loading"), Alignment.Center) {
@@ -123,6 +162,37 @@ class TrackFragment : Fragment(R.layout.fragment_snapshot_tool) {
       }
     }
   }
+}
+
+@Composable
+private fun trackMenuEntries(options: TrackOptions, update: (TrackOptions) -> Unit): List<DropdownEntry> {
+  val sorts = TrackSort.entries.map { sort ->
+    val label = when (sort) {
+      TrackSort.NAME -> R.string.adv_sort_by_name
+      TrackSort.PACKAGE_NAME -> R.string.track_package_name
+      TrackSort.INSTALL_TIME -> R.string.lib_detail_app_installed_time
+      TrackSort.UPDATE_TIME -> R.string.adv_sort_by_time
+    }
+    DropdownItem(text = stringResource(label), selected = options.sort == sort, onClick = { update(options.copy(sort = sort)) })
+  }
+  val toggles = listOf(
+    DropdownItem(
+      text = stringResource(R.string.track_search_package),
+      selected = options.searchPackageName,
+      onClick = { update(options.copy(searchPackageName = !options.searchPackageName)) }
+    ),
+    DropdownItem(
+      text = stringResource(R.string.adv_show_system_apps),
+      selected = options.showSystemApps,
+      onClick = { update(options.copy(showSystemApps = !options.showSystemApps)) }
+    ),
+    DropdownItem(
+      text = stringResource(R.string.track_reverse),
+      selected = options.reverse,
+      onClick = { update(options.copy(reverse = !options.reverse)) }
+    )
+  )
+  return listOf(DropdownEntry(sorts), DropdownEntry(toggles))
 }
 
 private fun LazyListScope.trackGroup(

@@ -2,6 +2,7 @@ package com.absinthe.libchecker.ui.home
 
 import androidx.annotation.IdRes
 import androidx.annotation.StringRes
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 data class HomeTopBarAction(
@@ -11,6 +12,7 @@ data class HomeTopBarAction(
   val testTag: String,
   val visible: Boolean = true,
   val enabled: Boolean = true,
+  val popupAnchor: GlassPopupAnchor? = null,
   val onClick: () -> Unit
 )
 

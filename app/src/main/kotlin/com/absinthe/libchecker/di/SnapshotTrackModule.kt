@@ -15,5 +15,5 @@ val snapshotTrackModule = module {
   factory { CompareTrackedSnapshotListsUseCase(get(), get()) }
   factory { TrackWorkflow(androidContext().packageManager, get(), get(), get()) }
 
-  viewModel { TrackViewModel(get()) }
+  viewModel { TrackViewModel(get(), get()) }
 }

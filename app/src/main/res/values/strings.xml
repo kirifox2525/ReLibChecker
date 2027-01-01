@@ -527,6 +527,9 @@
   <string name="detail_min_sdk">Min</string>
   <string name="detail_compile_sdk">Compile</string>
   <string name="detail_package_size">Size</string>
+  <string name="track_package_name">Package name</string>
+  <string name="track_search_package">Also search package names</string>
+  <string name="track_reverse">Reverse order</string>
   <string name="track_enabled">Tracked (%1$d)</string>
   <string name="track_disabled">Not tracked (%1$d)</string>
   <string name="comparison_choose_source">Choose a source</string>

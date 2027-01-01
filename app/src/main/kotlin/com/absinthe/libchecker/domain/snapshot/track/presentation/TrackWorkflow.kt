@@ -9,6 +9,7 @@ import com.absinthe.libchecker.domain.snapshot.track.model.TrackedAppListItem
 import com.absinthe.libchecker.domain.snapshot.track.model.buildTrackedAppListItemDescription
 import com.absinthe.libchecker.domain.snapshot.track.repository.SnapshotTrackChangeRepository
 import com.absinthe.libchecker.utils.extensions.getAppName
+import java.text.Collator
 
 class TrackWorkflow(
   private val packageManager: PackageManager,
@@ -21,6 +22,7 @@ class TrackWorkflow(
   suspend fun trackedPackages(): Set<String> = snapshotRepository.getTrackItems().mapTo(HashSet()) { it.packageName }
 
   fun getItems(): List<TrackedAppListItem> {
+    val collator = Collator.getInstance()
     return installedAppRepository.getApplicationList()
       .asSequence()
       .map {
@@ -32,6 +34,7 @@ class TrackWorkflow(
           description = buildTrackedAppListItemDescription(label, it.packageName)
         )
       }
+      .sortedWith(compareBy<TrackedAppListItem, String>(collator) { it.label }.thenBy { it.packageName })
       .toList()
   }
 

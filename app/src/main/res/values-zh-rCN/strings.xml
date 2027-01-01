@@ -477,6 +477,9 @@
   <string name="app_function_details">AppFunctions 是 Android 平台 API，并提供配套的 Jetpack 库，用于简化 Android 的 MCP 集成。</string>
   <string name="expand_home_sidebar">展开侧栏</string>
   <string name="collapse_home_sidebar">收起侧栏</string>
+  <string name="track_package_name">包名</string>
+  <string name="track_search_package">同时搜索包名</string>
+  <string name="track_reverse">倒序排列</string>
   <string name="track_enabled">已跟踪（%1$d）</string>
   <string name="track_disabled">未跟踪（%1$d）</string>
   <string name="comparison_choose_source">选择对比来源</string>

@@ -62,6 +62,8 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -261,25 +263,28 @@ private fun HomeTopBarActions(
   actions.forEach { action ->
     if (action.visible) {
       if (glass) Spacer(Modifier.width(8.dp))
+      val anchor = action.popupAnchor
+      val button = Modifier.testTag(tag(action.testTag))
+      val anchored = if (anchor == null) button else button.glassPopupAnchor(anchor, LcSize.minTouch / 2)
       val actionIcon = @Composable {
         Icon(
           painter = rememberSymbolPainter(action.symbol),
           contentDescription = stringResource(action.contentDescriptionRes),
-          modifier = Modifier.size(24.dp),
+          modifier = Modifier.size(24.dp).then(if (anchor == null) Modifier else Modifier.glassPopupAnchorContent(anchor)),
           tint = MiuixTheme.colorScheme.onSurface
         )
       }
       if (glass) {
         GlassIconButton(
           onClick = { if (action.enabled) action.onClick() },
-          modifier = Modifier.testTag(tag(action.testTag)),
+          modifier = anchored,
           content = actionIcon
         )
       } else {
         IconButton(
           onClick = action.onClick,
           enabled = action.enabled,
-          modifier = Modifier.size(LcSize.minTouch).testTag(tag(action.testTag)),
+          modifier = anchored.size(LcSize.minTouch),
           content = actionIcon
         )
       }

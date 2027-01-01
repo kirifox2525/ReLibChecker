@@ -1,8 +1,12 @@
 package com.absinthe.libchecker.domain.snapshot.track.presentation
 
+import android.content.pm.ApplicationInfo
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.absinthe.libchecker.domain.app.repository.PackageListLoadException
+import com.absinthe.libchecker.domain.snapshot.SnapshotSettingsRepository
+import com.absinthe.libchecker.domain.snapshot.TrackOptions
+import com.absinthe.libchecker.domain.snapshot.TrackSort
 import com.absinthe.libchecker.domain.snapshot.track.model.TrackedAppListItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -14,10 +18,11 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 class TrackViewModel(
-  private val trackWorkflow: TrackWorkflow
+  private val trackWorkflow: TrackWorkflow,
+  private val settings: SnapshotSettingsRepository
 ) : ViewModel() {
 
-  private val _uiState = MutableStateFlow(TrackListUiState())
+  private val _uiState = MutableStateFlow(TrackListUiState(options = settings.trackOptions))
   val uiState = _uiState.asStateFlow()
 
   private var loadJob: Job? = null
@@ -47,12 +52,11 @@ class TrackViewModel(
           if (checked == app.switchState) app else app.copy(switchState = checked)
         }
 
-        val firstLoad = allItems.isEmpty()
         allItems = applySwitches(apps)
-        _uiState.value = TrackListUiState(
-          query = query,
-          items = if (firstLoad) filterTrackItems(allItems, query) else applySwitches(_uiState.value.items),
+        _uiState.value = _uiState.value.copy(
+          items = filterTrackItems(allItems, query, _uiState.value.options),
           isLoading = false,
+          loadFailed = false,
           isSearchVisible = true
         )
       }
@@ -62,8 +66,14 @@ class TrackViewModel(
   fun setQuery(query: String) {
     _uiState.value = _uiState.value.copy(
       query = query,
-      items = filterTrackItems(allItems, query)
+      items = filterTrackItems(allItems, query, _uiState.value.options)
     )
+  }
+
+  fun setOptions(options: TrackOptions) {
+    if (options == _uiState.value.options) return
+    settings.trackOptions = options
+    _uiState.value = _uiState.value.copy(options = options, items = filterTrackItems(allItems, query, options))
   }
 
   fun setPackageTracked(packageName: String, tracked: Boolean) {
@@ -71,18 +81,25 @@ class TrackViewModel(
       trackWorkflow.setPackageTracked(packageName, tracked)
     }
   }
+}
 
-  private fun filterTrackItems(
-    items: List<TrackedAppListItem>,
-    query: String
-  ): List<TrackedAppListItem> {
-    return items.asSequence()
-      .filter {
-        it.label.contains(query, ignoreCase = true) || it.packageName.contains(query)
-      }
-      .sortedByDescending { it.switchState }
-      .toList()
+internal fun filterTrackItems(
+  items: List<TrackedAppListItem>,
+  query: String,
+  options: TrackOptions
+): List<TrackedAppListItem> {
+  val filtered = items.filter { app ->
+    (options.showSystemApps || (app.packageInfo.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM == 0) &&
+      (app.label.contains(query, ignoreCase = true) || (options.searchPackageName && app.packageName.contains(query, ignoreCase = true)))
   }
+  // TrackWorkflow has already collated the names off the main thread.
+  val sorted = when (options.sort) {
+    TrackSort.NAME -> filtered
+    TrackSort.PACKAGE_NAME -> filtered.sortedBy { it.packageName }
+    TrackSort.INSTALL_TIME -> filtered.sortedBy { it.packageInfo.firstInstallTime }
+    TrackSort.UPDATE_TIME -> filtered.sortedBy { it.packageInfo.lastUpdateTime }
+  }
+  return if (options.reverse) sorted.asReversed() else sorted
 }
 
 data class TrackListUiState(
@@ -90,5 +107,6 @@ data class TrackListUiState(
   val isLoading: Boolean = true,
   val loadFailed: Boolean = false,
   val isSearchVisible: Boolean = false,
+  val options: TrackOptions = TrackOptions(),
   val query: String = ""
 )
