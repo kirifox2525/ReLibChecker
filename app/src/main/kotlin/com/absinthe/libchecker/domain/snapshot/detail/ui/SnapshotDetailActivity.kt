@@ -5,13 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.widget.FrameLayout
-import androidx.core.view.MenuProvider
 import androidx.core.view.isVisible
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.SimpleItemAnimator
 import com.absinthe.libchecker.R
@@ -46,9 +41,13 @@ import com.absinthe.libchecker.domain.snapshot.display.incompleteMessage
 import com.absinthe.libchecker.domain.snapshot.model.SnapshotDiffItem
 import com.absinthe.libchecker.domain.snapshot.model.SnapshotPackageIconSource
 import com.absinthe.libchecker.ui.app.CheckPackageOnResumingActivity
+import com.absinthe.libchecker.ui.components.DetailPage
+import com.absinthe.libchecker.ui.home.HomeTopBarAction
+import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
 import com.absinthe.libchecker.ui.navigation.launchDetailPage
 import com.absinthe.libchecker.ui.navigation.launchLibReferencePage
 import com.absinthe.libchecker.ui.navigation.showLibraryDetail
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.Telemetry
 import com.absinthe.libchecker.utils.extensions.applySystemBarsPadding
 import com.absinthe.libchecker.utils.extensions.copyToClipboard
@@ -57,7 +56,6 @@ import com.absinthe.libchecker.utils.extensions.unsafeLazy
 import com.absinthe.libchecker.utils.showToast
 import com.absinthe.libraries.utils.utils.AntiShakeUtils
 import com.google.android.material.R as MaterialR
-import kotlin.math.abs
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -65,12 +63,13 @@ import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Document
 
 const val EXTRA_ICON = "EXTRA_ICON"
 
-class SnapshotDetailActivity :
-  CheckPackageOnResumingActivity<ActivitySnapshotDetailBinding>(),
-  MenuProvider {
+class SnapshotDetailActivity : CheckPackageOnResumingActivity<ActivitySnapshotDetailBinding>() {
+  private val detailPage = DetailPage()
 
   override fun inflateBinding(inflater: LayoutInflater) = ActivitySnapshotDetailBinding.inflate(inflater)
 
@@ -98,7 +97,7 @@ class SnapshotDetailActivity :
   }
 
   override fun onApplyContentWindowInsets() {
-    binding.root.applySystemBarsPadding(left = true, top = true, right = true)
+    binding.root.applySystemBarsPadding(left = true, top = false, right = true)
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -128,59 +127,34 @@ class SnapshotDetailActivity :
     }
   }
 
-  override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-    menuInflater.inflate(R.menu.snapshot_detail_menu, menu)
-  }
-
-  override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-    if (menuItem.itemId == android.R.id.home) {
-      finish()
-    } else if (menuItem.itemId == R.id.report_generate) {
-      generateReport()
-    }
-    return true
-  }
-
   private fun initView(diffTextStyle: SnapshotDetailDiffTextStyle) {
-    addMenuProvider(this, this, Lifecycle.State.CREATED)
-    setSupportActionBar(binding.toolbar)
-    supportActionBar?.apply {
-      setDisplayHomeAsUpEnabled(true)
-      setDisplayShowHomeEnabled(true)
-      title = null
-    }
-
-    binding.snapshotTitle.useLegacyLayout = legacyDetail
+    detailPage.install(
+      root = binding.root,
+      header = binding.snapshotTitle,
+      body = binding.detailBody,
+      appearance = appearanceSettings,
+      onBack = ::finish,
+      config = {
+        HomeTopBarPageConfig(
+          actions = listOf(
+            HomeTopBarAction(
+              id = R.id.report_generate,
+              symbol = MiuixIcons.Symbol.Document,
+              contentDescriptionRes = R.string.snapshot_generate_text_report,
+              testTag = "snapshot_generate_report",
+              onClick = ::generateReport
+            )
+          )
+        )
+      }
+    )
     binding.apply {
-      collapsingToolbar.also {
-        it.setOnApplyWindowInsetsListener(null)
-        it.isTitleEnabled = false
-      }
-      headerLayout.addOnOffsetChangedListener { appBarLayout, verticalOffset ->
-        val totalScrollRange = appBarLayout.totalScrollRange
-        val collapseFraction = if (totalScrollRange > 0) {
-          abs(verticalOffset).toFloat() / totalScrollRange
-        } else {
-          0f
-        }
-        binding.collapsedToolbarTitle.updateCollapseFraction(collapseFraction)
-        headerLayout.isLifted = totalScrollRange > 0 && abs(verticalOffset) >= totalScrollRange
-      }
       list.apply {
         adapter = this@SnapshotDetailActivity.adapter
         applySystemBarsPadding(bottom = true)
         (itemAnimator as SimpleItemAnimator).supportsChangeAnimations = false
       }
 
-      snapshotTitle.apply {
-        bindSnapshotIcon()
-        setIconClickListener {
-          lifecycleScope.launch {
-            val lcItem = viewModel.getAppListItem(entity.packageName) ?: return@launch
-            launchDetailPage(lcItem)
-          }
-        }
-      }
       snapshotTitleDisplayData = buildSnapshotTitleDisplayData(
         BuildSnapshotTitleDisplayDataUseCase.Request(
           item = entity,
@@ -188,8 +162,16 @@ class SnapshotDetailActivity :
           diffTextStyle = diffTextStyle
         )
       )
-      snapshotTitle.render(snapshotTitleDisplayData)
-      binding.collapsedToolbarTitle.bindTitle(snapshotTitleDisplayData.appName)
+      bindSnapshotIcon()
+      snapshotTitle.setLibCheckerContent(appearanceSettings) {
+        SnapshotDetailHeader(snapshotTitleDisplayData, detailPage.icon, legacyDetail) {
+          lifecycleScope.launch {
+            val lcItem = viewModel.getAppListItem(entity.packageName) ?: return@launch
+            launchDetailPage(lcItem)
+          }
+        }
+      }
+      detailPage.title = snapshotTitleDisplayData.appName.toString()
     }
 
     val warning = entity.incompleteMessage
@@ -303,27 +285,12 @@ class SnapshotDetailActivity :
   private fun bindSnapshotIcon() {
     val snapshotIcon = _icon?.takeIf { entity.packageName.contains("/") }
     if (snapshotIcon != null) {
-      binding.snapshotTitle.setIconImage(snapshotIcon)
-      binding.collapsedToolbarTitle.setIcon(snapshotIcon)
+      detailPage.icon = snapshotIcon
       return
     }
-
-    binding.snapshotTitle.setFallbackIcon()
-    binding.collapsedToolbarTitle.setFallbackIcon()
     lifecycleScope.launch {
-      when (val iconSource = viewModel.iconSource(entity.packageName)) {
-        null -> {
-          binding.snapshotTitle.setFallbackIcon()
-          binding.collapsedToolbarTitle.setFallbackIcon()
-        }
-
-        else -> {
-          binding.snapshotTitle.setIconSource(iconSource)
-          binding.collapsedToolbarTitle.setIcon(
-            (iconSource as? SnapshotPackageIconSource.InstalledPackage)?.packageInfo
-          )
-        }
-      }
+      val source = viewModel.iconSource(entity.packageName)
+      detailPage.icon = (source as? SnapshotPackageIconSource.InstalledPackage)?.packageInfo
     }
   }
 

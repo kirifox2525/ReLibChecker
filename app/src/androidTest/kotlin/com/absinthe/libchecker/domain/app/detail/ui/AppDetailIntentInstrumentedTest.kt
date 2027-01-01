@@ -8,7 +8,6 @@ import android.content.pm.PackageInfo
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
-import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -26,7 +25,10 @@ import android.widget.ImageView
 import android.widget.ListView
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
-import androidx.appcompat.widget.SearchView
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.ViewCompat
@@ -77,7 +79,6 @@ import com.absinthe.libchecker.ui.navigation.launchDetailPage
 import com.absinthe.libchecker.ui.navigation.launchLibReferencePage
 import com.absinthe.libchecker.utils.apk.font.BundledFontEntry
 import com.absinthe.libchecker.utils.extensions.dp
-import com.google.android.material.appbar.AppBarLayout
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -91,12 +92,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
 
 @RunWith(AndroidJUnit4::class)
 class AppDetailIntentInstrumentedTest {
+  @get:Rule val compose = createEmptyComposeRule()
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private val first = "com.android.settings"
   private val second = instrumentation.targetContext.packageName
@@ -127,8 +130,7 @@ class AppDetailIntentInstrumentedTest {
         val header = host.findViewById<DetailHeaderView>(R.id.details_title)
         header.identity?.header?.title?.appName.orEmpty() == base.name &&
           header.identity?.header?.title?.packageName.orEmpty() == context.packageName &&
-          host.findViewById<TextView>(R.id.bundle_up_label)?.layout != null &&
-          host.findViewById<View>(R.id.search)?.isShown == true
+          host.findViewById<TextView>(R.id.bundle_up_label)?.layout != null
       }
       instrumentation.runOnMainSync {
         val model = ViewModelProvider(host)[DetailViewModel::class.java]
@@ -138,7 +140,6 @@ class AppDetailIntentInstrumentedTest {
         val button = host.findViewById<ViewGroup>(R.id.bundle_up_button)
         val label = button.findViewById<TextView>(R.id.bundle_up_label)
         val icon = button.findViewById<ImageView>(R.id.bundle_up_icon)
-        val search = host.findViewById<View>(R.id.search)
         val hasUpArrow = button.descendants.filterIsInstance<ImageView>().any { it !== icon && it.isShown && it.drawable != null }
         assertTrue("The Up arrow should share the button with the owner icon and name", hasUpArrow)
         assertEquals(parentName, label.text.toString())
@@ -152,14 +153,11 @@ class AppDetailIntentInstrumentedTest {
         assertFalse(icon.isImportantForAccessibility)
         assertFalse(label.isImportantForAccessibility)
         val buttonBounds = Rect()
-        val searchBounds = Rect()
         assertTrue(button.getGlobalVisibleRect(buttonBounds))
-        assertTrue(search.getGlobalVisibleRect(searchBounds))
-        assertTrue(search.isClickable)
-        assertFalse("The long parent label must leave Search visible", Rect.intersects(buttonBounds, searchBounds))
+        assertTrue(buttonBounds.width() > 0)
         assertFalse(button.findViewById<View>(R.id.bundle_up_split_label).isVisiblyDrawn())
         assertReversibleCollapse(button.findViewById(R.id.bundle_up_labels))
-        host.findViewById<AppBarLayout>(R.id.header_layout).setExpanded(false, false)
+        host.detailPage.collapse()
       }
       awaitUi("Collapsing the header should move the filename into the Up button") {
         host.hasToolbarAction(AppDetailToolbarAction.QUICK_LAUNCH) &&
@@ -181,27 +179,33 @@ class AppDetailIntentInstrumentedTest {
           (ownerBounds.top + splitBounds.bottom) / 2f,
           host.resources.displayMetrics.density
         )
-        assertFalse(host.findViewById<View>(R.id.collapsed_toolbar_title).isShown)
         assertFalse(host.hasToolbarAction(AppDetailToolbarAction.COMPARE))
-        val search = host.findViewById<View>(R.id.search)
-        assertFalse(Rect.intersects(visibleBounds(button), visibleBounds(search)))
-        assertTrue(search.performClick())
-        assertTrue(host.getToolbar().hasExpandedActionView())
-        host.getToolbar().collapseActionView()
-        host.findViewById<AppBarLayout>(R.id.header_layout).setExpanded(true, false)
+      }
+      val action = compose.onNodeWithTag("home_action_search").assertIsDisplayed()
+      val bounds = action.fetchSemanticsNode().boundsInWindow
+      scenario.onActivity {
+        assertTrue("Owner and search must not overlap", visibleBounds(it.findViewById(R.id.bundle_up_button)).right <= bounds.left)
+      }
+      action.performClick()
+      compose.onNodeWithTag("home_search").assertIsDisplayed()
+      scenario.onActivity {
+        it.onBackPressedDispatcher.onBackPressed()
+        it.detailPage.expand()
       }
       awaitUi("Expanding again should restore the one-line parent button") {
         !host.hasToolbarAction(AppDetailToolbarAction.QUICK_LAUNCH) &&
-          !host.findViewById<View>(R.id.bundle_up_split_label).isVisiblyDrawn()
+          host.findViewById<View>(R.id.bundle_up_split_label)?.isVisiblyDrawn() == false
       }
-      instrumentation.runOnMainSync {
+      compose.waitForIdle()
+      val labelBounds = compose.runOnIdle {
         val label = host.findViewById<TextView>(R.id.bundle_up_label)
         val icon = host.findViewById<ImageView>(R.id.bundle_up_icon)
         assertEquals(parentName, label.text.toString())
         assertEquals(visibleBounds(icon).exactCenterY(), visibleBounds(label).exactCenterY(), host.resources.displayMetrics.density)
         assertFalse(host.hasToolbarAction(AppDetailToolbarAction.COMPARE))
-        tapLabel(host.window.decorView as ViewGroup, label)
+        visibleBounds(label)
       }
+      tapLabel(labelBounds)
       awaitUi("Tapping the Up label must restore the installed app header in the same activity") {
         host.lifecycle.currentState == Lifecycle.State.RESUMED && host.findViewById<View>(R.id.bundle_up_button)?.isShown != true &&
           host.findViewById<DetailHeaderView>(R.id.details_title).identity?.header?.title?.appName.orEmpty() == installedName
@@ -210,7 +214,7 @@ class AppDetailIntentInstrumentedTest {
       awaitUi("Returning from the split must retain the parent's Permissions tab") { isSelectedTab(host, R.string.ref_category_perm) }
       scenario.onActivity {
         assertSame(host, it)
-        assertEquals("INTERNET", (it.getToolbar().menu.findItem(R.id.search).actionView as SearchView).query.toString())
+        assertEquals("INTERNET", it.menuController.query)
       }
     }
     assertTrue(base.isFile)
@@ -354,12 +358,12 @@ class AppDetailIntentInstrumentedTest {
       recreateWithStalePath(base.name)
       awaitUi("Restore the member by name using the current installation and its saved filters") {
         val model = ViewModelProvider(host)[DetailViewModel::class.java]
-        val search = host.getToolbar().menu.findItem(R.id.search)
+        val search = host.menuController
         model.loadedPackageSource == Uri.fromFile(base).toString() && model.filters.state.value.query == "INTERNET" &&
-          search?.isActionViewExpanded == true && (search.actionView as SearchView).query.toString() == "INTERNET"
+          search.expanded && search.query == "INTERNET"
       }
       // Toolbar detaches the parent button while the search action is expanded.
-      scenario.onActivity { it.getToolbar().collapseActionView() }
+      scenario.onActivity { it.menuController.collapseActionView() }
       awaitUi("The restored member must show its current parent after closing search") {
         ViewModelProvider(host)[DetailViewModel::class.java].loadedPackageSource == Uri.fromFile(base).toString() &&
           host.findViewById<View>(R.id.bundle_up_button)?.isShown == true &&
@@ -468,10 +472,8 @@ class AppDetailIntentInstrumentedTest {
           assertEquals(first, it.intent.getStringExtra(EXTRA_PACKAGE_NAME))
           val tags = pages().map { page -> page.tag }
           assertEquals("Each detail tab must own at most one added fragment", tags.distinct().size, tags.size)
-          val toolbar = it.getToolbar()
-          val up = toolbar.children.filterIsInstance<ImageButton>().single { button -> button.isShown && button.drawable === toolbar.navigationIcon }
-          assertTrue("The referenced app's Up button should return to the split", up.performClick())
         }
+        compose.onNodeWithTag("home_nav_back").assertIsDisplayed().performClick()
         awaitUi("Toolbar Up must restore the original split, including its owner") {
           model.isApk && host.findViewById<View>(R.id.bundle_up_button)?.isShown == true &&
             host.findViewById<TextView>(R.id.bundle_up_label)?.text.toString() == ownerLabel &&
@@ -479,7 +481,7 @@ class AppDetailIntentInstrumentedTest {
         }
         scenario.onActivity {
           assertEquals("member", model.filters.state.value.query)
-          it.getToolbar().collapseActionView()
+          it.menuController.collapseActionView()
         }
       }
       scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -496,12 +498,8 @@ class AppDetailIntentInstrumentedTest {
       scenario.onActivity { host = it }
       selectTab(host, R.string.ref_category_perm)
       scenario.onActivity {
-        val search = it.getToolbar().menu.findItem(R.id.search)
-        search.expandActionView()
-        (search.actionView as SearchView).apply {
-          setQuery("INTERNET", false)
-          clearFocus()
-        }
+        it.menuController.setSearchExpanded(true)
+        it.menuController.updateQuery("INTERNET")
       }
       val monitor = instrumentation.addMonitor(LibReferenceActivity::class.java.name, null, false)
       try {
@@ -613,9 +611,8 @@ class AppDetailIntentInstrumentedTest {
       lateinit var host: AppDetailActivity
       scenario.onActivity { host = it }
       scenario.onActivity {
-        val item = it.getToolbar().menu.findItem(R.id.search)
-        item.expandActionView()
-        (item.actionView as SearchView).setQuery("INTERNET", false)
+        it.menuController.setSearchExpanded(true)
+        it.menuController.updateQuery("INTERNET")
       }
       selectReferencedApp(host, first)
       awaitUi("The destination must consume its own reference without inheriting the source search") {
@@ -636,8 +633,8 @@ class AppDetailIntentInstrumentedTest {
       }
       awaitReturnedDetail(host, second)
       scenario.onActivity {
-        assertTrue(it.getToolbar().hasExpandedActionView())
-        assertEquals("INTERNET", (it.getToolbar().menu.findItem(R.id.search).actionView as SearchView).query.toString())
+        assertTrue(it.menuController.expanded)
+        assertEquals("INTERNET", it.menuController.query)
       }
     }
   }
@@ -649,15 +646,15 @@ class AppDetailIntentInstrumentedTest {
       lateinit var host: AppDetailActivity
       scenario.onActivity { host = it }
       selectReferencedApp(host, first)
+      compose.onNodeWithTag("home_action_search").performClick()
       scenario.onActivity {
-        assertTrue(it.findViewById<View>(R.id.search).performClick())
-        assertTrue(it.getToolbar().hasExpandedActionView())
-        (it.getToolbar().menu.findItem(R.id.search).actionView as SearchView).setQuery("old search", false)
+        assertTrue(it.menuController.expanded)
+        it.menuController.updateQuery("old search")
         it.startActivity(detailIntent("android"))
       }
       awaitPackage(scenario, "android")
       scenario.onActivity {
-        assertFalse("The new request must dismiss the old search field", it.getToolbar().hasExpandedActionView())
+        assertFalse("The new request must dismiss the old search field", it.menuController.expanded)
         assertFalse(it.findViewById<View>(R.id.bundle_up_button)?.isShown == true)
         it.onBackPressedDispatcher.onBackPressed()
       }
@@ -853,19 +850,22 @@ class AppDetailIntentInstrumentedTest {
     var ready = false
     while (!ready && SystemClock.uptimeMillis() < deadline) {
       instrumentation.runOnMainSync { ready = condition() }
-      if (!ready) SystemClock.sleep(20)
+      if (!ready) {
+        compose.mainClock.advanceTimeByFrame()
+        SystemClock.sleep(20)
+      }
     }
     assertTrue(message, ready)
   }
 
-  private fun tapLabel(root: ViewGroup, label: TextView) {
-    val bounds = Rect().also(label::getDrawingRect)
-    root.offsetDescendantRectToMyCoords(label, bounds)
+  private fun tapLabel(bounds: Rect) {
+    // Inject in screen coordinates after the search overlay has finished exiting.
     val time = SystemClock.uptimeMillis()
     for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
       val event = MotionEvent.obtain(time, time, action, bounds.exactCenterX(), bounds.exactCenterY(), 0)
       try {
-        root.dispatchTouchEvent(event)
+        event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+        instrumentation.sendPointerSync(event)
       } finally {
         event.recycle()
       }
@@ -879,21 +879,13 @@ class AppDetailIntentInstrumentedTest {
       lateinit var activity: AppDetailActivity
       scenario.onActivity {
         activity = it
-        it.findViewById<AppBarLayout>(R.id.header_layout).setExpanded(false, false)
+        it.detailPage.icon = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.MAGENTA) }
+        it.detailPage.collapse()
       }
-      awaitUi("The ordinary detail title must finish its reveal before sampling its icon") {
-        val title = activity.findViewById<View>(R.id.collapsed_toolbar_title)
-        title.isShown && title.alpha == 1f && title.translationY == 0f
-      }
-      val bounds = Rect()
-      scenario.onActivity {
-        val title = it.findViewById<ViewGroup>(R.id.collapsed_toolbar_title)
-        val icon = title.descendants.filterIsInstance<ImageView>().single()
-        // A solid foreground makes even transparent launcher-icon margins observable without changing layout.
-        icon.foreground = ColorDrawable(Color.MAGENTA)
-        val location = IntArray(2).also(icon::getLocationInWindow)
-        bounds.set(location[0], location[1], location[0] + icon.width, location[1] + icon.height)
-      }
+      compose.onNodeWithTag("home_title_bar").assertIsDisplayed()
+      val icon = compose.onNodeWithTag("detail_title_icon").assertIsDisplayed()
+      val area = icon.fetchSemanticsNode().boundsInWindow
+      val bounds = Rect(area.left.toInt(), area.top.toInt(), area.right.toInt(), area.bottom.toInt())
       val pixels = Bitmap.createBitmap(bounds.width(), bounds.height(), Bitmap.Config.ARGB_8888)
       fun isMarker(x: Int, y: Int): Boolean {
         val color = pixels.getPixel(x, y)

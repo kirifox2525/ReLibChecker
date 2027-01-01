@@ -1,86 +1,47 @@
 package com.absinthe.libchecker.domain.app.detail.ui
 
-import android.content.Context
-import android.graphics.drawable.GradientDrawable
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
-import android.view.View
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.widget.SearchView
-import androidx.appcompat.widget.Toolbar
-import androidx.core.view.MenuProvider
-import com.absinthe.libchecker.R
-import com.absinthe.libchecker.ui.base.animateSearchAction
-import com.absinthe.libchecker.utils.extensions.dp
-import com.absinthe.libchecker.utils.extensions.getColorByAttr
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.absinthe.libchecker.ui.home.HomeTopBarSearch
 
-class DetailMenuController(
-  private val context: Context,
-  private val toolbar: Toolbar,
-  private val onNavigateUp: () -> Unit,
+internal class DetailMenuController(
   private val currentQuery: () -> String,
   private val onQueryTextChanged: (String) -> Unit
-) : MenuProvider,
-  SearchView.OnQueryTextListener {
+) {
+  var query by mutableStateOf("")
+    private set
+  var expanded by mutableStateOf(false)
+    private set
 
   val backFromSearch = object : OnBackPressedCallback(false) {
     override fun handleOnBackPressed() = collapseActionView()
   }
 
-  override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-    menuInflater.inflate(R.menu.common_search_menu, menu)
+  fun search() = HomeTopBarSearch(
+    query = query,
+    expanded = expanded,
+    onQueryChange = ::updateQuery,
+    onExpandedChange = ::setSearchExpanded
+  )
 
-    val searchView = SearchView(context).apply {
-      setIconifiedByDefault(false)
-      queryHint = context.getText(R.string.search_hint)
-      isQueryRefinementEnabled = true
-
-      findViewById<View>(androidx.appcompat.R.id.search_plate).apply {
-        background = GradientDrawable().apply {
-          cornerRadius = 22.dp.toFloat()
-          setColor(context.getColorByAttr(com.google.android.material.R.attr.colorSurfaceVariant))
-        }
-      }
-    }
-
-    menu.findItem(R.id.search).apply {
-      setShowAsAction(MenuItem.SHOW_AS_ACTION_COLLAPSE_ACTION_VIEW or MenuItem.SHOW_AS_ACTION_IF_ROOM)
-      actionView = searchView
-      animateSearchAction(toolbar) { backFromSearch.isEnabled = it }
-    }
-    syncQuery(menu)
+  fun syncQuery() {
+    query = currentQuery()
+    setSearchExpanded(query.isNotEmpty())
   }
 
-  fun syncQuery(menu: Menu = toolbar.menu) {
-    val item = menu.findItem(R.id.search) ?: return
-    val search = item.actionView as? SearchView ?: return
-    val query = currentQuery()
-    search.setOnQueryTextListener(null)
-    if (query.isNotEmpty() && !item.isActionViewExpanded) item.expandActionView()
-    if (query.isEmpty() && item.isActionViewExpanded) item.collapseActionView()
-    search.setQuery(query, false)
-    search.clearFocus()
-    search.setOnQueryTextListener(this)
+  fun updateQuery(text: String) {
+    if (query == text) return
+    query = text
+    onQueryTextChanged(text)
   }
 
-  override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-    if (menuItem.itemId == android.R.id.home) {
-      onNavigateUp()
-    }
-    return true
+  fun setSearchExpanded(value: Boolean) {
+    expanded = value
+    backFromSearch.isEnabled = value
+    if (!value) updateQuery("")
   }
 
-  override fun onQueryTextSubmit(query: String?): Boolean {
-    return false
-  }
-
-  override fun onQueryTextChange(newText: String): Boolean {
-    onQueryTextChanged(newText)
-    return false
-  }
-
-  fun collapseActionView() {
-    toolbar.collapseActionView()
-  }
+  fun collapseActionView() = setSearchExpanded(false)
 }

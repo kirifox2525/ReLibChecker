@@ -93,6 +93,7 @@ internal fun HomeTopBar(
   onNavigateUp: () -> Unit,
   modifier: Modifier = Modifier,
   isActivePage: Boolean = true,
+  navigationContent: (@Composable (Boolean) -> Unit)? = null,
   tagSuffix: String = ""
 ) {
   val search = pageConfig.search
@@ -137,7 +138,9 @@ internal fun HomeTopBar(
             titleAlpha = titleAlpha,
             centerObstructionStart = centerObstructionStart,
             navigationIcon = {
-              if (showBack) {
+              if (navigationContent != null) {
+                navigationContent(true)
+              } else if (showBack) {
                 HomeBackButton(glass = true, testTag = tag("home_nav_back"), onClick = onNavigateUp)
               }
             },
@@ -171,7 +174,9 @@ internal fun HomeTopBar(
             actionIconPadding = 8.dp,
             centerObstructionStart = centerObstructionStart,
             navigationIcon = {
-              if (showBack) {
+              if (navigationContent != null) {
+                navigationContent(false)
+              } else if (showBack) {
                 HomeBackButton(glass = false, testTag = tag("home_nav_back"), onClick = onNavigateUp)
               }
             },
@@ -201,7 +206,7 @@ internal fun HomeTopBar(
 }
 
 @Composable
-private fun HomeBackButton(
+internal fun HomeBackButton(
   glass: Boolean,
   onClick: () -> Unit,
   testTag: String = "home_nav_back"

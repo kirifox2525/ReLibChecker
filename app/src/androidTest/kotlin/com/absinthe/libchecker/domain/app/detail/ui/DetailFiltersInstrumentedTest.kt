@@ -4,7 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.ViewGroup
-import androidx.appcompat.widget.SearchView
 import androidx.core.view.children
 import androidx.core.view.descendants
 import androidx.fragment.app.DialogFragment
@@ -59,7 +58,7 @@ class DetailFiltersInstrumentedTest {
   private val target = "com.google.android.gms"
   private fun intent(pkg: String) = Intent(context, AppDetailActivity::class.java).putExtra(EXTRA_PACKAGE_NAME, pkg)
   private val AppDetailActivity.model get() = ViewModelProvider(this)[DetailViewModel::class.java]
-  private val AppDetailActivity.search get() = getToolbar().menu.findItem(R.id.search)
+  private val AppDetailActivity.search get() = menuController
   private val AppDetailActivity.bar get() = findViewById<ViewGroup>(R.id.detail_toolbar_container).children.filterIsInstance<ProcessBarView>().firstOrNull()
 
   private val AppDetailActivity.pages get() = supportFragmentManager.fragments.filterIsInstance<BaseDetailFragment<*>>()
@@ -467,26 +466,24 @@ class DetailFiltersInstrumentedTest {
       }
       onActivity { host ->
         assertTrue(host.bar!!.findViewHolderForAdapterPosition(index)!!.itemView.performClick())
-        host.search.expandActionView()
-        (host.search.actionView as SearchView).apply {
-          setQuery("missing-result", false)
-          setQuery(searchTerm, false)
-          clearFocus()
+        host.search.setSearchExpanded(true)
+        host.search.apply {
+          updateQuery("missing-result")
+          updateQuery(searchTerm)
         }
       }
       await("combined service filter") {
         model.filters.state.value.process == process && names().toSet() == expected && model.filters.itemCounts.value[SERVICE] == expected.size
       }
-      onActivity { (it.search.actionView as SearchView).setQuery("", false) }
+      onActivity { it.search.updateQuery("") }
       await("clearing search retains process") {
         names().toSet() == model.contentState.componentsMap[SERVICE].value!!.filter { it.item.process == process }.map { it.item.name }.toSet()
       }
       await("permission chip") { select(PERMISSION) && bar?.findViewHolderForAdapterPosition(0) != null }
       onActivity { host ->
         assertTrue(host.bar!!.findViewHolderForAdapterPosition(0)!!.itemView.performClick())
-        (host.search.actionView as SearchView).apply {
-          setQuery("permission", false)
-          clearFocus()
+        host.search.apply {
+          updateQuery("permission")
         }
       }
       await("ungranted permissions only") {
@@ -506,14 +503,14 @@ class DetailFiltersInstrumentedTest {
       await("restored permission page and search widget") {
         val state = model.filters.state.value
         model.tabs.state.value.selectedType == PERMISSION && state.onlyNotGranted && state.process == process &&
-          search.isActionViewExpanded && (search.actionView as SearchView).query.toString() == "permission" &&
+          search.expanded && search.query == "permission" &&
           model.filters.itemCounts.value[PERMISSION]?.let { it > 0 } == true
       }
       onActivity { it.startActivity(intent(context.packageName)) }
       await("new package clears temporary filters") {
         model.loadedPackageSource == context.packageName && model.filters.state.value.run {
           query.isEmpty() && this.process == null && !onlyNotGranted
-        } && !search.isActionViewExpanded
+        } && !search.expanded
       }
       onActivity { assertEquals(context.packageName, it.model.packageName()) }
     } finally {

@@ -28,7 +28,6 @@ import com.absinthe.libchecker.domain.app.detail.ui.DetailHeaderBinder
 import com.absinthe.libchecker.domain.app.detail.ui.adapter.node.AbiLabelNode
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
-import com.absinthe.libchecker.view.CollapsedToolbarView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,7 +50,7 @@ class DetailsTitleAccessibilityInstrumentedTest {
       scenario.onActivity { activity ->
         title = DetailHeaderView(activity)
         activity.setContentView(title)
-        binder = DetailHeaderBinder(title, CollapsedToolbarView(activity), title, appearance, {}, { opened++ })
+        binder = DetailHeaderBinder(title, { _, _ -> }, title, appearance, {}, { opened++ })
       }
       val info = AppDetailHeaderExtraInfo("37", "32", "37", "125 MB", hasSplits = true, sharedUserId = "com.example")
       val state = DetailHeaderRenderState(

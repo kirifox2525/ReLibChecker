@@ -7,13 +7,10 @@ import com.absinthe.libchecker.domain.app.detail.model.AppDetailToolbarItem
 import com.absinthe.libchecker.domain.app.detail.model.AppDetailToolbarState
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailActionsView
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
-import com.google.android.material.appbar.AppBarLayout
-import kotlin.math.abs
 
 class DetailToolbarController(
   private val toolbarView: DetailActionsView,
   appearance: AppearanceSettingsRepository,
-  private val appBarLayout: AppBarLayout,
   private val onSortClick: () -> Unit,
   private val onAdvancedMenuClick: () -> Unit,
   private val onOnlineRuleAnalysisClick: () -> Unit,
@@ -24,15 +21,12 @@ class DetailToolbarController(
   private var state = defaultState()
   private var onHarmonyToggle: (() -> Unit)? = null
   private var onCompareClick: (() -> Unit)? = null
-  private val offsetChangedListener = AppBarLayout.OnOffsetChangedListener { layout, verticalOffset ->
-    updateState {
-      it.copy(toolbarCollapsed = abs(verticalOffset) - layout.totalScrollRange == 0)
-    }
+  fun setCollapsed(collapsed: Boolean) {
+    updateState { it.copy(toolbarCollapsed = collapsed) }
   }
 
   init {
     toolbarView.install(appearance, ::onActionClick)
-    appBarLayout.addOnOffsetChangedListener(offsetChangedListener)
   }
 
   fun setupBaseActions(
@@ -76,10 +70,6 @@ class DetailToolbarController(
     onCompareClick = null
     toolbarView.count = 0
     bindState(defaultState())
-  }
-
-  fun release() {
-    appBarLayout.removeOnOffsetChangedListener(offsetChangedListener)
   }
 
   private fun updateState(

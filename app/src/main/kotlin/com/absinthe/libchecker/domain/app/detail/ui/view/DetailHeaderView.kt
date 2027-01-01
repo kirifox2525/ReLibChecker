@@ -10,10 +10,7 @@ import android.widget.ImageView
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -21,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -51,6 +46,8 @@ import com.absinthe.libchecker.domain.app.detail.header.DetailHeaderRenderState
 import com.absinthe.libchecker.domain.app.detail.ui.adapter.node.AbiLabelNode
 import com.absinthe.libchecker.domain.app.detail.ui.setDetailIconLongClick
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
+import com.absinthe.libchecker.ui.components.DetailIdentityCard
+import com.absinthe.libchecker.ui.components.copyOnHold
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.extensions.copyToClipboard
@@ -105,34 +102,13 @@ private fun DetailHeaderCard(
   onAppInfo: (String) -> Unit,
   onBundle: () -> Unit
 ) {
-  val colors = MiuixTheme.colorScheme
-  Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-    BoxWithConstraints(
-      Modifier.widthIn(max = DetailMaxWidth).fillMaxWidth()
-        .clip(RoundedCornerShape(LcSize.cardRadius))
-        .background(colors.onSurface.copy(alpha = 0.035f))
-        .padding(LcSize.pageInset)
-    ) {
-      val metadata: @Composable () -> Unit = {
-        HeaderAttributes(identity.header.extraInfo, onBundle)
-        if (abis.isNotEmpty()) AbiBadges(abis, tintedAbis)
-      }
-      if (maxWidth >= 568.dp) {
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-          Box(Modifier.weight(1f)) { HeaderIdentity(identity, blurView, onAppInfo) }
-          Column(
-            Modifier.weight(1f).testTag("detail_header_wide_attributes"),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-          ) { metadata() }
-        }
-      } else {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          HeaderIdentity(identity, blurView, onAppInfo)
-          metadata()
-        }
-      }
+  DetailIdentityCard(
+    identity = { HeaderIdentity(identity, blurView, onAppInfo) },
+    attributes = {
+      HeaderAttributes(identity.header.extraInfo, onBundle)
+      if (abis.isNotEmpty()) AbiBadges(abis, tintedAbis)
     }
-  }
+  )
 }
 
 @Composable
@@ -296,20 +272,6 @@ private fun AbiBadges(abis: List<AbiLabelNode>, tint: Boolean) {
       } else {
         IconButton(action, minWidth = LcSize.minTouch, minHeight = LcSize.minTouch, content = badge)
       }
-    }
-  }
-}
-
-@Composable
-private fun Modifier.copyOnHold(text: String): Modifier {
-  val context = LocalContext.current
-  val copy = stringResource(android.R.string.copy)
-  return pointerInput(text) {
-    detectTapGestures(onLongPress = { context.copyToClipboard(text) })
-  }.semantics {
-    onLongClick(copy) {
-      context.copyToClipboard(text)
-      true
     }
   }
 }

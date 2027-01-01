@@ -6,17 +6,16 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.LayoutInflater
-import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.widget.Toolbar
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.os.BundleCompat
 import androidx.core.view.ViewGroupCompat
 import androidx.fragment.app.DialogFragment
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.absinthe.libchecker.R
-import com.absinthe.libchecker.compat.IntentCompat
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.constant.options.AdvancedOptions
 import com.absinthe.libchecker.databinding.ActivityAppDetailBinding
@@ -48,6 +47,8 @@ import com.absinthe.libchecker.domain.app.detail.ui.dialog.AppStatisticAnalysisB
 import com.absinthe.libchecker.domain.app.detail.ui.dialog.ComponentMenuDialogFragment
 import com.absinthe.libchecker.domain.app.repository.AppListSettingsRepository
 import com.absinthe.libchecker.ui.app.CheckPackageOnResumingActivity
+import com.absinthe.libchecker.ui.components.DetailPage
+import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
 import com.absinthe.libchecker.utils.UiUtils
 import com.absinthe.libchecker.utils.extensions.applySystemBarsPadding
 import com.absinthe.libchecker.utils.extensions.doOnMainThreadIdle
@@ -82,7 +83,7 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
 
   private var restoringMember: RestoringMember? = null
   protected val bundleMemberName: String? get() = (selectedMember ?: restoringMember?.selection)?.path?.substringAfterLast('/')
-  private var bundleUpButton: LayoutBundleUpButtonBinding? = null
+  private var bundleUpButton by mutableStateOf<LayoutBundleUpButtonBinding?>(null)
   private var reopenBundleSheet = false
   internal var bundleParentPosition: BundleParentPosition? = null
     private set
@@ -91,10 +92,10 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
     override fun handleOnBackPressed() = returnToBundle()
   }
 
-  fun getToolbar(): Toolbar = binding.toolbar
+  internal val detailPage = DetailPage()
 
   override fun onApplyContentWindowInsets() {
-    binding.root.applySystemBarsPadding(left = true, top = true, right = true)
+    binding.root.applySystemBarsPadding(left = true, top = false, right = true)
   }
 
   private val appIconDrawableBuilder by unsafeLazy {
@@ -135,8 +136,8 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
   private val headerBinder by unsafeLazy {
     DetailHeaderBinder(
       detailsTitleView = binding.detailsTitle,
-      collapsedToolbarView = binding.collapsedToolbarTitle,
-      blurView = binding.collapsingToolbar,
+      onTitle = detailPage::bindTitle,
+      blurView = binding.headerContentLayout,
       appearance = appearanceSettings,
       onAppInfoClick = ::showAppInfoDialog,
       onPackageSizeClick = { FeaturesDialog.showSplitApksDialog(this, viewModel.loadedPackageSource) }
@@ -148,10 +149,6 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
   private val headerControllerDelegate = unsafeLazy {
     DetailHeaderController(
       activity = this,
-      supportActionBar = { supportActionBar },
-      collapsingToolbar = binding.collapsingToolbar,
-      headerLayout = binding.headerLayout,
-      updateToolbarCollapse = ::updateToolbarCollapse,
       headerBinder = headerBinder,
       viewModel = viewModel,
       coroutineScope = lifecycleScope,
@@ -201,7 +198,6 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
     DetailToolbarController(
       toolbarView = binding.detailActions,
       appearance = appearanceSettings,
-      appBarLayout = binding.headerLayout,
       onSortClick = { listInteractionController.toggleSortMode() },
       onAdvancedMenuClick = {
         val tag = ComponentMenuDialogFragment::class.java.name
@@ -219,11 +215,8 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
     )
   }
   private val toolbarController by toolbarControllerDelegate
-  private val menuController by unsafeLazy {
+  internal val menuController by unsafeLazy {
     DetailMenuController(
-      context = this,
-      toolbar = binding.toolbar,
-      onNavigateUp = { onBackPressedDispatcher.onBackPressed() },
       currentQuery = { viewModel.filters.state.value.query },
       onQueryTextChanged = { text -> listInteractionController.onSearchTextChanged(text) }
     )
@@ -332,13 +325,19 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
     ViewGroupCompat.installCompatInsetsDispatch(findViewById(android.R.id.content))
     packageShareController.bind(viewModel.packageOperations, state)
     binding.viewpager.isSaveEnabled = false
-    addMenuProvider(menuController, this, Lifecycle.State.CREATED)
-    setSupportActionBar(getToolbar())
-    binding.toolbar.isBackInvokedCallbackEnabled = false
-    supportActionBar?.apply {
-      setDisplayHomeAsUpEnabled(true)
-      setDisplayShowHomeEnabled(true)
-    }
+    detailPage.install(
+      root = binding.root,
+      header = binding.headerContentLayout,
+      body = binding.detailBody,
+      appearance = appearanceSettings,
+      onBack = { onBackPressedDispatcher.onBackPressed() },
+      config = { HomeTopBarPageConfig(search = menuController.search()) },
+      owner = { bundleUpButton?.root },
+      onOffset = { fraction ->
+        bundleUpButton?.bundleUpLabels?.setCollapseFraction(fraction)
+        toolbarController.setCollapsed(fraction >= 1f)
+      }
+    )
     backToPreviousApp?.let { onBackPressedDispatcher.addCallback(this, it) }
     onBackPressedDispatcher.addCallback(this, backToBundle)
     onBackPressedDispatcher.addCallback(this, menuController.backFromSearch)
@@ -450,11 +449,10 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
     selectedMember = member
     backToBundle.isEnabled = true
     val file = File(member.path)
-    binding.collapsedToolbarTitle.visibility = View.GONE
-    val button = LayoutBundleUpButtonBinding.inflate(layoutInflater, binding.toolbar, true)
+    val button = LayoutBundleUpButtonBinding.inflate(layoutInflater)
     bundleUpButton = button
     bindBundleUpButton(button, member.ownerName, member.ownerIcon, file.name, ::returnToBundle)
-    binding.headerLayout.setExpanded(true, false)
+    detailPage.expand()
     loadApkFile(Uri.fromFile(file), file.name)
   }
 
@@ -464,14 +462,8 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
     selectedMember = null
     restoringMember = null
     backToBundle.isEnabled = false
-    bundleUpButton?.let {
-      binding.toolbar.removeView(it.root)
-      bundleUpButton = null
-      binding.collapsedToolbarTitle.visibility = View.VISIBLE
-      supportActionBar?.setDisplayHomeAsUpEnabled(true)
-      supportActionBar?.setDisplayShowTitleEnabled(true)
-      binding.headerLayout.setExpanded(true, false)
-    }
+    bundleUpButton = null
+    detailPage.expand()
   }
 
   private fun returnToBundle() {
@@ -512,7 +504,6 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
   override fun onDestroy() {
     dismissLoadingDialog()
     if (tabControllerDelegate.isInitialized()) tabController.reset()
-    if (toolbarControllerDelegate.isInitialized()) toolbarController.release()
     if (headerControllerDelegate.isInitialized()) headerController.release()
     super.onDestroy()
   }
@@ -626,11 +617,6 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
     showBundleMember(BundleMemberSelection.from(file, owner))
   }
 
-  private fun updateToolbarCollapse(fraction: Float) {
-    val button = bundleUpButton
-    if (button == null) binding.collapsedToolbarTitle.updateCollapseFraction(fraction) else button.bundleUpLabels.setCollapseFraction(fraction)
-  }
-
   private fun showAppInfoDialog(packageName: String) {
     AppInfoBottomSheetDialogFragment()
       .putArguments(EXTRA_PACKAGE_NAME to packageName)
@@ -638,7 +624,7 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
   }
 
   internal fun collapseAppBar() {
-    binding.headerLayout.setExpanded(false, true)
+    detailPage.collapse()
   }
 
   private fun showOnlineRuleAnalysisDialog() {

@@ -7,13 +7,12 @@ import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.header.DetailHeaderRenderState
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailHeaderView
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
-import com.absinthe.libchecker.view.CollapsedToolbarView
 import me.zhanghai.android.appiconloader.AppIconLoader
 import timber.log.Timber
 
 class DetailHeaderBinder(
   private val detailsTitleView: DetailHeaderView,
-  private val collapsedToolbarView: CollapsedToolbarView,
+  private val onTitle: (String, Any?) -> Unit,
   blurView: View,
   appearance: AppearanceSettingsRepository,
   onAppInfoClick: (String) -> Unit,
@@ -52,8 +51,7 @@ class DetailHeaderBinder(
 
     boundApplicationInfo = applicationInfo
     appBundleOwner = AppBundleOwner(title.packageName, title.appName?.takeIf(String::isNotBlank) ?: title.packageName, bitmap)
-    collapsedToolbarView.bindTitle(title.title)
-    collapsedToolbarView.setIcon(bitmap ?: R.drawable.ic_icon_blueprint)
+    onTitle(title.title, bitmap)
     detailsTitleView.identity = DetailHeaderView.Identity(state, bitmap) {
       if (archiveIdentity != null) archiveIdentity.icon else applicationInfo?.loadIcon(context.packageManager)
     }
@@ -62,8 +60,7 @@ class DetailHeaderBinder(
   fun clear() {
     detailsTitleView.identity = null
     detailsTitleView.setAbiLabels(emptyList(), false)
-    collapsedToolbarView.bindTitle("")
-    collapsedToolbarView.setFallbackIcon()
+    onTitle("", null)
     appBundleOwner = null
     boundApplicationInfo = null
   }

@@ -1,7 +1,6 @@
 package com.absinthe.libchecker.domain.app.detail.ui
 
 import android.content.Intent
-import androidx.appcompat.widget.SearchView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -9,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
@@ -53,14 +54,8 @@ class DetailMiuixJourneyInstrumentedTest {
       compose.waitUntil(20_000) { loadedRows.fetchSemanticsNodes().isNotEmpty() }
       loadedRows[0].assertIsDisplayed()
 
-      scenario.onActivity { host ->
-        val search = host.getToolbar().menu.findItem(R.id.search)
-        assertTrue(search.expandActionView())
-        (search.actionView as SearchView).apply {
-          setQuery(permission, false)
-          clearFocus()
-        }
-      }
+      compose.onNodeWithTag("home_action_search").assertIsDisplayed().performClick()
+      compose.onNode(hasSetTextAction()).performTextReplacement(permission)
       val row = "detail_row_$permission"
       // RecyclerView can briefly keep both the old holder and its replacement
       // attached while animating the filtered result. Assert on the settled row.
