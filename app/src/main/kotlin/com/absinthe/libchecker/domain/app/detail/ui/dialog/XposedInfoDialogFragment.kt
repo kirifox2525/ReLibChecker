@@ -19,7 +19,7 @@ class XposedInfoDialogFragment : PackageFeatureDialogFragment<XposedInfoBottomSh
   override suspend fun bindPackage(packageInfo: PackageInfo): Boolean {
     val display = viewModel.getXposedInfoBottomSheetDisplay(packageInfo)
     if (display == null) {
-      FeaturesDialog.show(requireContext(), xposedFeatureDialogSpec())
+      FeaturesDialog.show(requireActivity(), xposedFeatureDialogSpec())
       return false
     }
     root.bind(display) { action ->

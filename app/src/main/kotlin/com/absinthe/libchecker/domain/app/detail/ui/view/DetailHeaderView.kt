@@ -76,7 +76,6 @@ class DetailHeaderView(context: Context, attrs: AttributeSet? = null) : FrameLay
 
   internal fun install(
     appearance: AppearanceSettingsRepository,
-    blurView: View,
     onAppInfo: (String) -> Unit,
     onBundle: () -> Unit
   ) {
@@ -85,7 +84,7 @@ class DetailHeaderView(context: Context, attrs: AttributeSet? = null) : FrameLay
         setLibCheckerContent(appearance) {
           val data = identity ?: return@setLibCheckerContent
           key(data.header.renderId) {
-            DetailHeaderCard(data, abis, tintedAbis, blurView, onAppInfo, onBundle)
+            DetailHeaderCard(data, abis, tintedAbis, onAppInfo, onBundle)
           }
         }
       }
@@ -98,12 +97,11 @@ private fun DetailHeaderCard(
   identity: DetailHeaderView.Identity,
   abis: List<AbiLabelNode>,
   tintedAbis: Boolean,
-  blurView: View,
   onAppInfo: (String) -> Unit,
   onBundle: () -> Unit
 ) {
   DetailIdentityCard(
-    identity = { HeaderIdentity(identity, blurView, onAppInfo) },
+    identity = { HeaderIdentity(identity, onAppInfo) },
     attributes = {
       HeaderAttributes(identity.header.extraInfo, onBundle)
       if (abis.isNotEmpty()) AbiBadges(abis, tintedAbis)
@@ -112,21 +110,20 @@ private fun DetailHeaderCard(
 }
 
 @Composable
-private fun HeaderIdentity(identity: DetailHeaderView.Identity, blurView: View, onAppInfo: (String) -> Unit) {
+private fun HeaderIdentity(identity: DetailHeaderView.Identity, onAppInfo: (String) -> Unit) {
   val (state, bitmap, loadIcon) = identity
   val title: AppDetailHeaderTitleData = state.title
   val name = title.appName?.takeIf(String::isNotBlank)
   val colors = MiuixTheme.colorScheme
   Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-    // The long-press icon inspector uses the live ImageView for its layer/blur overlay.
     AndroidView(
       factory = { context ->
         AppCompatImageView(context).apply {
           scaleType = ImageView.ScaleType.FIT_CENTER
-          setDetailIconLongClick(blurView, loadIcon)
         }
       },
       update = { image ->
+        image.setDetailIconLongClick(loadIcon = loadIcon)
         if (bitmap == null) image.setImageResource(R.drawable.ic_icon_blueprint) else image.setImageBitmap(bitmap)
         image.contentDescription = title.title
         image.setOnClickListener(

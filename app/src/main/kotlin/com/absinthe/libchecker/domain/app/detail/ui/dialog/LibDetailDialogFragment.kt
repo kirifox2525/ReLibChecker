@@ -15,7 +15,6 @@ import com.absinthe.libchecker.domain.app.detail.model.LibraryDetailHeaderDispla
 import com.absinthe.libchecker.domain.app.detail.presentation.DetailViewModel
 import com.absinthe.libchecker.domain.app.detail.presentation.LibraryDetailViewModel
 import com.absinthe.libchecker.domain.app.detail.presentation.LibraryInsightViewModel
-import com.absinthe.libchecker.domain.app.detail.ui.BaseAppDetailActivity
 import com.absinthe.libchecker.domain.app.detail.ui.view.LibDetailBottomSheetView
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.base.BaseBottomSheetViewDialogFragment
@@ -59,7 +58,7 @@ class LibDetailDialogFragment : BaseBottomSheetViewDialogFragment<LibDetailBotto
     return LibDetailBottomSheetView(
       context = requireContext(),
       onLocaleSelected = { locale -> library.selectRuleLanguage(locale) },
-      detailAppearance = appearance.takeIf { activity is BaseAppDetailActivity }
+      detailAppearance = appearance
     )
   }
 

@@ -1,13 +1,12 @@
 package com.absinthe.libchecker.domain.app.detail.ui.dialog
 
 import android.content.Context
+import androidx.fragment.app.FragmentActivity
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.statistics.AppStatisticRuleAnalysis
 import com.absinthe.libchecker.domain.statistics.chart.usecase.ResolveStatisticIconFileUseCase
-import com.absinthe.libchecker.ui.base.BaseAlertDialogBuilder
 import com.absinthe.libchecker.ui.statistics.resolve
 import com.absinthe.libchecker.ui.statistics.resolveDrawable
-import com.absinthe.libchecker.utils.extensions.openUrlInBrowser
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -16,7 +15,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 object AppStatisticRuleDetailsDialog {
 
   fun show(
-    context: Context,
+    context: FragmentActivity,
     analysis: AppStatisticRuleAnalysis,
     scope: CoroutineScope,
     resolveStatisticIconFile: ResolveStatisticIconFileUseCase
@@ -39,15 +38,12 @@ object AppStatisticRuleDetailsDialog {
         }
       }.joinToString("\n\n")
 
-      val dialog = BaseAlertDialogBuilder(context)
-        .setIcon(analysis.definition.icon.resolveDrawable(context, resolveStatisticIconFile))
-        .setTitle(analysis.definition.title.resolve(context))
-        .setMessage(message)
-        .setPositiveButton(android.R.string.ok, null)
-        .setNeutralButton(R.string.lib_detail_app_props_tip) { _, _ ->
-          context.openUrlInBrowser(details.referenceUrl)
-        }
-        .show()
+      val dialog = context.detailMessage(
+        analysis.definition.title.resolve(context).toString(),
+        message,
+        analysis.definition.icon.resolveDrawable(context, resolveStatisticIconFile),
+        details.referenceUrl
+      )
       // A rule description can include matches from the old installation.
       try {
         suspendCancellableCoroutine<Unit> { continuation ->

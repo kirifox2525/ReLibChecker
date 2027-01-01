@@ -1,5 +1,6 @@
 package com.absinthe.libchecker.domain.app.detail.ui
 
+import android.app.Dialog
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.net.Uri
@@ -7,7 +8,6 @@ import android.os.Bundle
 import android.os.Parcelable
 import android.view.LayoutInflater
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -45,11 +45,11 @@ import com.absinthe.libchecker.domain.app.detail.ui.dialog.AppInfoBottomSheetDia
 import com.absinthe.libchecker.domain.app.detail.ui.dialog.AppInfoPackageShareController
 import com.absinthe.libchecker.domain.app.detail.ui.dialog.AppStatisticAnalysisBottomSheetDialogFragment
 import com.absinthe.libchecker.domain.app.detail.ui.dialog.ComponentMenuDialogFragment
+import com.absinthe.libchecker.domain.app.detail.ui.dialog.detailLoadingDialog
 import com.absinthe.libchecker.domain.app.repository.AppListSettingsRepository
 import com.absinthe.libchecker.ui.app.CheckPackageOnResumingActivity
 import com.absinthe.libchecker.ui.components.DetailPage
 import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
-import com.absinthe.libchecker.utils.UiUtils
 import com.absinthe.libchecker.utils.extensions.applySystemBarsPadding
 import com.absinthe.libchecker.utils.extensions.doOnMainThreadIdle
 import com.absinthe.libchecker.utils.extensions.getColorByAttr
@@ -137,7 +137,6 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
     DetailHeaderBinder(
       detailsTitleView = binding.detailsTitle,
       onTitle = detailPage::bindTitle,
-      blurView = binding.headerContentLayout,
       appearance = appearanceSettings,
       onAppInfoClick = ::showAppInfoDialog,
       onPackageSizeClick = { FeaturesDialog.showSplitApksDialog(this, viewModel.loadedPackageSource) }
@@ -264,12 +263,12 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
 
   protected var loadedApkPath: String? = null
     private set
-  private var loadingDialog: AlertDialog? = null
+  private var loadingDialog: Dialog? = null
   protected var isHarmonyMode = false
     private set
   private var pendingTabState: DetailPageState? = null
 
-  internal fun bindFeatureDialog(dialog: AlertDialog) {
+  internal fun bindFeatureDialog(dialog: Dialog) {
     val owner = viewModel.analysisId
     val lifetime = lifecycleScope.launch {
       try {
@@ -517,7 +516,7 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
     loadedApkPath = null
     isPackageReady = false
     dismissLoadingDialog()
-    loadingDialog = UiUtils.createLoadingDialog(this).also { it.show() }
+    loadingDialog = this.detailLoadingDialog().also { it.show() }
   }
 
   protected fun dismissLoadingDialog() {

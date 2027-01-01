@@ -5,9 +5,9 @@ import androidx.fragment.app.FragmentActivity
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.presentation.DetailViewModel
 import com.absinthe.libchecker.domain.app.detail.ui.DetailToolbarController
+import com.absinthe.libchecker.domain.app.detail.ui.dialog.detailLoadingDialog
 import com.absinthe.libchecker.domain.snapshot.detail.ui.launchSnapshotDetail
 import com.absinthe.libchecker.utils.Toasty
-import com.absinthe.libchecker.utils.UiUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -49,7 +49,7 @@ class DetailPackageComparisonController(
 
   private fun navigateToSnapshotDetailPage(basePackage: PackageInfo, analysisPackage: PackageInfo) {
     coroutineScope.launch(Dispatchers.Main) {
-      val dialog = UiUtils.createLoadingDialog(activity)
+      val dialog = activity.detailLoadingDialog()
       dialog.show()
       val diff = try {
         viewModel.buildPackageComparisonSnapshotItem(basePackage, analysisPackage)

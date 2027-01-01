@@ -19,7 +19,6 @@ import com.absinthe.libchecker.domain.app.detail.presentation.content.DetailCont
 import com.absinthe.libchecker.domain.app.detail.ui.view.LibDetailBottomSheetView
 import com.absinthe.libchecker.domain.rules.RuleSettingsRepository
 import com.absinthe.libchecker.utils.SPUtils
-import com.google.android.material.tabs.TabLayout
 import java.util.Locale
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
@@ -52,14 +51,10 @@ class RuleLanguageInstrumentedTest {
         )
       )
       assertEquals(emptyList<String>(), choices)
-      // RecyclerView has not attached its header in this isolated view test.
-      val tabs = LibDetailBottomSheetView::class.java.getDeclaredField("tabLayout").let {
-        it.isAccessible = true
-        it.get(view) as TabLayout
-      }
-      tabs.selectTab(tabs.getTabAt(1))
-      tabs.selectTab(tabs.getTabAt(0))
-      tabs.selectTab(tabs.getTabAt(0))
+      val tabs = view.miuixTabs
+      tabs.select(tabs.entries[1].key)
+      tabs.select(tabs.entries[0].key)
+      tabs.select(tabs.entries[0].key)
       assertEquals(listOf("en", "zh-Hans", "zh-Hans"), choices)
     }
   }

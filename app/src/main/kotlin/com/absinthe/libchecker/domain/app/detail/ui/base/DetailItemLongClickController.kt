@@ -1,6 +1,5 @@
 package com.absinthe.libchecker.domain.app.detail.ui.base
 
-import android.widget.ArrayAdapter
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -12,20 +11,21 @@ import com.absinthe.libchecker.domain.app.detail.model.LibStringItemChip
 import com.absinthe.libchecker.domain.app.detail.presentation.DetailDialogActions
 import com.absinthe.libchecker.domain.app.detail.ui.adapter.LibStringAdapter
 import com.absinthe.libchecker.domain.app.detail.ui.dialog.ELFDetailDialogFragment
+import com.absinthe.libchecker.domain.app.detail.ui.dialog.detailDialog
+import com.absinthe.libchecker.domain.app.detail.ui.dialog.detailLoadingDialog
 import com.absinthe.libchecker.domain.app.repository.PackageListLoadException
 import com.absinthe.libchecker.integrations.anywhere.AnywhereManager
 import com.absinthe.libchecker.integrations.blocker.BlockerManager
 import com.absinthe.libchecker.integrations.monkeyking.MonkeyKingManager
 import com.absinthe.libchecker.integrations.monkeyking.ShareCmpInfo
-import com.absinthe.libchecker.ui.base.BaseAlertDialogBuilder
 import com.absinthe.libchecker.ui.navigation.launchLibReferencePage
-import com.absinthe.libchecker.utils.UiUtils
 import com.absinthe.libchecker.utils.extensions.copyToClipboard
 import com.absinthe.libchecker.utils.extensions.reverseStrikeThroughAnimation
 import com.absinthe.libchecker.utils.extensions.startStrikeThroughAnimation
 import com.absinthe.libchecker.utils.showToast
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
 
 class DetailItemLongClickController(
   private val fragment: Fragment,
@@ -39,43 +39,50 @@ class DetailItemLongClickController(
   private var integrationBlockerList: List<ShareCmpInfo.Component>? = null
 
   fun onLongClick(item: LibStringItemChip, position: Int) {
-    val context = fragment.requireContext()
     val owner = viewModel.analysisId
+    val labels = mutableListOf<String>()
     val actionMap = mutableMapOf<Int, () -> Unit>()
-    val arrayAdapter = ArrayAdapter<String>(context, android.R.layout.simple_list_item_1)
     val actions = viewModel.buildDetailItemLongClickActions(
       item = item,
       packageName = packageName,
       detailType = type
     )
 
-    addCopyAction(arrayAdapter, actionMap, actions)
-    addElfActions(arrayAdapter, actionMap, item, actions)
-    addReferenceAction(arrayAdapter, actionMap, actions)
-    addProviderPermissionAction(arrayAdapter, actionMap, actions)
-    addIntegrationActions(arrayAdapter, actionMap, actions, position)
+    addCopyAction(labels, actionMap, actions)
+    addElfActions(labels, actionMap, item, actions)
+    addReferenceAction(labels, actionMap, actions)
+    addProviderPermissionAction(labels, actionMap, actions)
+    addIntegrationActions(labels, actionMap, actions, position)
 
-    BaseAlertDialogBuilder(context)
-      .setAdapter(arrayAdapter) { _, which ->
-        if (owner == viewModel.analysisId) actionMap[which]?.invoke()
+    val dialog = fragment.requireActivity().detailDialog { close ->
+      labels.forEachIndexed { index, label ->
+        BasicComponent(
+          title = label,
+          onClick = {
+            close()
+            if (fragment.isAdded && owner == viewModel.analysisId) actionMap[index]?.invoke()
+          }
+        )
       }
-      .show()
+    }
+    dialog.show()
+    (fragment.activity as? com.absinthe.libchecker.domain.app.detail.ui.BaseAppDetailActivity)?.bindFeatureDialog(dialog)
   }
 
   private fun addCopyAction(
-    arrayAdapter: ArrayAdapter<String>,
+    labels: MutableList<String>,
     actionMap: MutableMap<Int, () -> Unit>,
     actions: DetailItemLongClickActions
   ) {
     val context = fragment.requireContext()
-    arrayAdapter.add(fragment.getString(android.R.string.copy))
-    actionMap[arrayAdapter.count - 1] = {
+    labels.add(fragment.getString(android.R.string.copy))
+    actionMap[labels.lastIndex] = {
       context.copyToClipboard(actions.copyText)
     }
   }
 
   private fun addElfActions(
-    arrayAdapter: ArrayAdapter<String>,
+    labels: MutableList<String>,
     actionMap: MutableMap<Int, () -> Unit>,
     item: LibStringItemChip,
     actions: DetailItemLongClickActions
@@ -84,14 +91,14 @@ class DetailItemLongClickController(
       return
     }
 
-    arrayAdapter.add(fragment.getString(com.absinthe.libchecker.R.string.lib_detail_elf_extract))
-    actionMap[arrayAdapter.count - 1] = {
+    labels.add(fragment.getString(com.absinthe.libchecker.R.string.lib_detail_elf_extract))
+    actionMap[labels.lastIndex] = {
       if (!viewModel.extractNativeLibrary(item.item)) fragment.context?.showToast(R.string.package_operation_busy)
     }
 
     actions.elfInfo?.let { elfInfo ->
-      arrayAdapter.add(fragment.getString(com.absinthe.libchecker.R.string.lib_detail_elf_info))
-      actionMap[arrayAdapter.count - 1] = {
+      labels.add(fragment.getString(com.absinthe.libchecker.R.string.lib_detail_elf_info))
+      actionMap[labels.lastIndex] = {
         ELFDetailDialogFragment.newInstance(
           packageName = elfInfo.packageName,
           elfPath = elfInfo.elfPath,
@@ -102,20 +109,20 @@ class DetailItemLongClickController(
   }
 
   private fun addReferenceAction(
-    arrayAdapter: ArrayAdapter<String>,
+    labels: MutableList<String>,
     actionMap: MutableMap<Int, () -> Unit>,
     actions: DetailItemLongClickActions
   ) {
     val reference = actions.reference ?: return
 
-    arrayAdapter.add(fragment.getString(com.absinthe.libchecker.R.string.tab_lib_reference_statistics))
-    actionMap[arrayAdapter.count - 1] = {
+    labels.add(fragment.getString(com.absinthe.libchecker.R.string.tab_lib_reference_statistics))
+    actionMap[labels.lastIndex] = {
       fragment.activity?.launchLibReferencePage(reference.refName, reference.label, reference.type, null)
     }
   }
 
   private fun addProviderPermissionAction(
-    arrayAdapter: ArrayAdapter<String>,
+    labels: MutableList<String>,
     actionMap: MutableMap<Int, () -> Unit>,
     actions: DetailItemLongClickActions
   ) {
@@ -123,14 +130,14 @@ class DetailItemLongClickController(
       return
     }
 
-    arrayAdapter.add(fragment.getString(R.string.lib_detail_permission_providers))
-    actionMap[arrayAdapter.count - 1] = {
+    labels.add(fragment.getString(R.string.lib_detail_permission_providers))
+    actionMap[labels.lastIndex] = {
       fragment.showPermissionProviders(actions.componentName, detailItemResolver)
     }
   }
 
   private fun addIntegrationActions(
-    arrayAdapter: ArrayAdapter<String>,
+    labels: MutableList<String>,
     actionMap: MutableMap<Int, () -> Unit>,
     actions: DetailItemLongClickActions,
     position: Int
@@ -139,13 +146,13 @@ class DetailItemLongClickController(
       return
     }
 
-    addBlockerAction(arrayAdapter, actionMap, actions, position)
-    addMonkeyKingAction(arrayAdapter, actionMap, actions, position)
-    addAnywhereAction(arrayAdapter, actionMap, actions)
+    addBlockerAction(labels, actionMap, actions, position)
+    addMonkeyKingAction(labels, actionMap, actions, position)
+    addAnywhereAction(labels, actionMap, actions)
   }
 
   private fun addBlockerAction(
-    arrayAdapter: ArrayAdapter<String>,
+    labels: MutableList<String>,
     actionMap: MutableMap<Int, () -> Unit>,
     actions: DetailItemLongClickActions,
     position: Int
@@ -164,8 +171,8 @@ class DetailItemLongClickController(
     } else {
       com.absinthe.libchecker.R.string.integration_blocker_menu_unblock
     }
-    arrayAdapter.add(fragment.getString(blockStr))
-    actionMap[arrayAdapter.count - 1] = {
+    labels.add(fragment.getString(blockStr))
+    actionMap[labels.lastIndex] = {
       BlockerManager().apply {
         addBlockedComponent(
           context,
@@ -183,7 +190,7 @@ class DetailItemLongClickController(
   }
 
   private fun addMonkeyKingAction(
-    arrayAdapter: ArrayAdapter<String>,
+    labels: MutableList<String>,
     actionMap: MutableMap<Int, () -> Unit>,
     actions: DetailItemLongClickActions,
     position: Int
@@ -202,8 +209,8 @@ class DetailItemLongClickController(
     } else {
       com.absinthe.libchecker.R.string.integration_monkey_king_menu_unblock
     }
-    arrayAdapter.add(fragment.getString(actionTitle))
-    actionMap[arrayAdapter.count - 1] = {
+    labels.add(fragment.getString(actionTitle))
+    actionMap[labels.lastIndex] = {
       MonkeyKingManager().apply {
         addBlockedComponent(
           context,
@@ -221,7 +228,7 @@ class DetailItemLongClickController(
   }
 
   private fun addAnywhereAction(
-    arrayAdapter: ArrayAdapter<String>,
+    labels: MutableList<String>,
     actionMap: MutableMap<Int, () -> Unit>,
     actions: DetailItemLongClickActions
   ) {
@@ -229,8 +236,8 @@ class DetailItemLongClickController(
       return
     }
 
-    arrayAdapter.add(fragment.getString(com.absinthe.libchecker.R.string.integration_anywhere_menu_editor))
-    actionMap[arrayAdapter.count - 1] = {
+    labels.add(fragment.getString(com.absinthe.libchecker.R.string.integration_anywhere_menu_editor))
+    actionMap[labels.lastIndex] = {
       AnywhereManager.launchActivityEditor(
         fragment.requireContext(),
         actions.packageName,
@@ -249,7 +256,7 @@ class DetailItemLongClickController(
 internal fun Fragment.showPermissionProviders(permissionName: String, resolver: DetailItemResolver) = viewLifecycleOwner.lifecycleScope.launch {
   val context = requireContext()
   val scan = coroutineContext.job
-  val loading = UiUtils.createLoadingDialog(requireActivity()).apply {
+  val loading = requireActivity().detailLoadingDialog(cancelOnBack = true).apply {
     setCancelable(true)
     setCanceledOnTouchOutside(false)
     setOnCancelListener { scan.cancel() }

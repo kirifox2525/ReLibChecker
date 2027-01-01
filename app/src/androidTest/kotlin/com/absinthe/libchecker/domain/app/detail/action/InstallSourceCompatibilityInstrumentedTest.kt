@@ -6,13 +6,18 @@ import android.content.pm.PackageInfo
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
-import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.descendants
-import androidx.core.view.drawToBitmap
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,7 +36,6 @@ import com.absinthe.libchecker.domain.app.detail.ui.view.FeatureLabelView
 import com.absinthe.libchecker.domain.app.model.AppInstallSource
 import com.absinthe.libchecker.domain.app.repository.InstalledAppRepository
 import com.absinthe.libchecker.utils.OsUtils
-import com.absinthe.libchecker.view.app.AppItemView
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,6 +49,7 @@ import org.koin.core.context.GlobalContext
 
 @RunWith(AndroidJUnit4::class)
 class InstallSourceCompatibilityInstrumentedTest {
+  @get:org.junit.Rule val compose = createEmptyComposeRule()
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
   @Test
@@ -113,15 +118,12 @@ class InstallSourceCompatibilityInstrumentedTest {
       scenario.awaitUi("Origin detail must be loaded") { it.loadedSource() == origin }
       scenario.onActivity { it.startActivity(detailIntent(target).putExtra(EXTRA_REFERENCE_ORIGIN, origin)) }
       scenario.openSource(target)
-      fun awaitSheet() = scenario.awaitUi("Expected the installation sheet for $target") { activity ->
-        val sheet = activity.supportFragmentManager.findFragmentByTag(tag) as? AppInstallSourceBSDFragment ?: return@awaitUi false
-        if (activity.loadedSource() != target || sheet.arguments?.getString(EXTRA_PACKAGE_NAME) != target) return@awaitUi false
-        val root = sheet.view as? ViewGroup ?: return@awaitUi false
-        val title = activity.getString(R.string.lib_detail_app_install_source_installing_package)
-        val cards = root.descendants.filterIsInstance<AppItemView>().filter { it.isShown }.toList()
-        if (cards.none { it.contentDescription?.startsWith(title) == true && it.getGlobalVisibleRect(Rect()) }) return@awaitUi false
-        if (!OsUtils.atLeastR()) assertEquals("No requester or Shizuku prompt before R", 1, cards.size)
-        true
+      fun awaitSheet() {
+        scenario.awaitUi("Expected the installation sheet for $target") { activity ->
+          val sheet = activity.supportFragmentManager.findFragmentByTag(tag) as? AppInstallSourceBSDFragment ?: return@awaitUi false
+          activity.loadedSource() == target && sheet.arguments?.getString(EXTRA_PACKAGE_NAME) == target && sheet.view?.isShown == true
+        }
+        awaitInstaller()
       }
       awaitSheet()
       scenario.recreate()
@@ -153,52 +155,21 @@ class InstallSourceCompatibilityInstrumentedTest {
   private fun assertInstallerStatus(target: String, @StringRes labelRes: Int, @StringRes descriptionRes: Int) {
     ActivityScenario.launch<AppDetailActivity>(detailIntent(target)).use { scenario ->
       scenario.openSource(target)
-      scenario.awaitUi("Expected a visible installer status card for $target") { activity ->
-        val sheet = activity.supportFragmentManager.fragments.filterIsInstance<AppInstallSourceBSDFragment>().singleOrNull()
-          ?: return@awaitUi false
-        val root = sheet.view as? ViewGroup ?: return@awaitUi false
-        val title = activity.getString(R.string.lib_detail_app_install_source_installing_package)
-        val label = activity.getString(labelRes)
-        val description = activity.getString(descriptionRes)
-        val cards = root.descendants.filterIsInstance<AppItemView>().filter { it.isShown }.toList()
-        val card = cards.singleOrNull { it.contentDescription == "$title, $label, $description" }
-          ?: return@awaitUi false
-        if (card.isLayoutRequested || !card.getGlobalVisibleRect(Rect())) return@awaitUi false
-        assertStatusCard(card, label, description)
-        val requester = activity.getString(R.string.lib_detail_app_install_source_originating_package)
-        val unknown = activity.getString(R.string.lib_detail_app_install_source_empty)
-        val unknownDetail = activity.getString(R.string.lib_detail_app_install_source_empty_detail)
-        cards.singleOrNull { it.contentDescription == "$requester, $unknown, $unknownDetail" }?.let {
-          assertStatusCard(it, unknown, unknownDetail)
-        }
-        if (!OsUtils.atLeastR()) assertEquals(1, cards.size)
-        true
-      }
+      awaitInstaller()
+      val title = context.getString(R.string.lib_detail_app_install_source_installing_package)
+      val label = context.getString(labelRes)
+      val description = context.getString(descriptionRes)
+      compose.onNodeWithTag("installer").assertContentDescriptionEquals("$title, $label, $description").assertHasNoClickAction()
+      val inInstaller = hasAnyAncestor(hasTestTag("installer"))
+      compose.onNode(inInstaller and hasText(label), useUnmergedTree = true).assertIsDisplayed()
+      compose.onNode(inInstaller and hasText(description), useUnmergedTree = true).assertIsDisplayed()
     }
   }
 
-  private fun assertStatusCard(card: AppItemView, label: String, description: String) {
-    val icon = checkNotNull(card.findViewById<ImageView>(R.id.install_source_icon))
-    val heading = checkNotNull(card.findViewById<TextView>(R.id.install_source_label))
-    val body = checkNotNull(card.findViewById<TextView>(R.id.install_source_description))
-    assertTrue(listOf(icon, heading, body).all { it.isShown && it.width > 0 && it.height > 0 })
-    assertNotNull(icon.drawable)
-    assertEquals(label, heading.text.toString())
-    assertEquals(description, body.text.toString())
-    assertFalse(card.hasOnClickListeners())
-    assertFalse(card.isClickable)
-    assertFalse(card.container.isShown)
-    if (label == card.context.getString(R.string.lib_detail_app_install_source_empty)) {
-      assertNull(icon.imageTintList)
-      // Compare the actual rendered size; resizing an attached adaptive icon changes its mask.
-      val reference = AppItemView(card.context).container.icon
-      reference.measure(
-        View.MeasureSpec.makeMeasureSpec(icon.width, View.MeasureSpec.EXACTLY),
-        View.MeasureSpec.makeMeasureSpec(icon.height, View.MeasureSpec.EXACTLY)
-      )
-      reference.layout(0, 0, icon.width, icon.height)
-      assertTrue("Unknown source must use the default app icon", reference.drawToBitmap().sameAs(icon.drawToBitmap()))
-    }
+  private fun awaitInstaller() {
+    compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("installer")).fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithTag("installer").performScrollTo().assertIsDisplayed()
+    if (!OsUtils.atLeastR()) compose.onNodeWithTag("requester").assertDoesNotExist()
   }
 
   private fun ActivityScenario<AppDetailActivity>.awaitUi(message: String, condition: (AppDetailActivity) -> Boolean) {

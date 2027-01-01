@@ -1,10 +1,10 @@
 package com.absinthe.libchecker.domain.app.detail.ui.dialog
 
 import android.app.Activity
+import android.app.Dialog
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -16,7 +16,6 @@ import com.absinthe.libchecker.domain.app.detail.presentation.DetailOperationSta
 import com.absinthe.libchecker.domain.app.repository.AppDetailSettingsRepository
 import com.absinthe.libchecker.utils.Telemetry
 import com.absinthe.libchecker.utils.Toasty
-import com.absinthe.libchecker.utils.UiUtils
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import timber.log.Timber
@@ -33,13 +32,13 @@ internal class AppInfoPackageShareController(private val activity: FragmentActiv
     operations.restore(activity.cacheDir, saved)
     activity.lifecycleScope.launch {
       activity.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-        var loading: AlertDialog? = null
+        var loading: Dialog? = null
         try {
           operations.state.collect { state ->
             loading?.dismiss()
             loading = null
             when (state) {
-              is State.Preparing, State.Extracting, State.Writing -> loading = UiUtils.createLoadingDialog(activity).also { it.show() }
+              is State.Preparing, State.Extracting, State.Writing -> loading = activity.detailLoadingDialog().also { it.show() }
 
               is State.Ready -> if (operations.claim(state)) launchAction(state)
 

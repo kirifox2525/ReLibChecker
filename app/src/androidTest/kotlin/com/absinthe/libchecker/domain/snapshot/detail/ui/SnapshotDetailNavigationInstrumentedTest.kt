@@ -2,16 +2,13 @@ package com.absinthe.libchecker.domain.snapshot.detail.ui
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Rect
 import android.os.Parcel
-import android.widget.TextView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.core.view.descendants
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -49,7 +46,6 @@ import com.absinthe.libchecker.domain.snapshot.model.SnapshotDiffItem
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import com.absinthe.libchecker.ui.navigation.showLibraryDetail
 import com.absinthe.rulesbundle.Rule
-import com.google.android.material.tabs.TabLayout
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
@@ -99,17 +95,16 @@ class SnapshotDetailNavigationInstrumentedTest {
       for (index in 0..1) {
         if (index == 1) scenario.recreate()
         compose.waitUntil(10_000) {
+          val label = if (index == 0) "Fixture English" else "Fixture French"
+          if (compose.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isEmpty()) return@waitUntil false
           var ready = false
           scenario.onActivity { host ->
             val dialog = host.supportFragmentManager.fragments.filterIsInstance<LibDetailDialogFragment>().single()
-            val views = dialog.root.descendants
-            val label = if (index == 0) "Fixture English" else "Fixture French"
-            if (views.filterIsInstance<TextView>().none { it.isShown && it.text.toString() == label }) return@onActivity
             assertThrows(MissingModel::class.java) { ViewModelProvider(host, missing)[DetailViewModel::class.java] }
             assertThrows(MissingModel::class.java) { ViewModelProvider(dialog, missing)[LibraryInsightViewModel::class.java] }
-            val tabs = views.filterIsInstance<TabLayout>().single()
-            assertEquals(index, tabs.selectedTabPosition)
-            if (index == 0) checkNotNull(tabs.getTabAt(1)).select()
+            val tabs = dialog.root.miuixTabs
+            assertEquals(tabs.entries[index].key, tabs.selectedKey)
+            if (index == 0) tabs.select(tabs.entries[1].key)
             assertEquals("fr", languages.preferredRuleLanguage)
             ready = true
           }

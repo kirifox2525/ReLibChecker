@@ -1,6 +1,5 @@
 package com.absinthe.libchecker.domain.app.detail.ui.dialog
 
-import androidx.core.view.isInvisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -54,7 +53,6 @@ class AppInstallSourceBSDFragment : BaseBottomSheetViewDialogFragment<AppInstall
     root.bind(display) { action ->
       if (boundId == viewModel.analysisId && viewModel.loadedPackageSource == packageName) handleAction(action)
     }
-    root.isInvisible = false
   }
 
   private fun handleAction(action: AppInstallSourceAction) {
@@ -103,12 +101,12 @@ class AppInstallSourceBSDFragment : BaseBottomSheetViewDialogFragment<AppInstall
   private fun loadAppInstallSourceDisplay() {
     val packageName = packageName ?: return
     if (!viewModel.isInstalledTarget || viewModel.requestedPackageSource != packageName) {
-      root.isInvisible = true
+      root.clearSource()
       dismissAllowingStateLoss()
       return
     }
     if (viewModel.loadedPackageSource == null) {
-      root.isInvisible = true
+      root.clearSource()
       return
     }
     viewModel.loadAppInstallSourceDetails(

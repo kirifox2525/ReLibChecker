@@ -1,42 +1,29 @@
 package com.absinthe.libchecker.domain.app.detail.ui.view
 
-import android.animation.ValueAnimator
 import android.content.Context
-import android.content.res.ColorStateList
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.text.Html
-import android.text.method.LinkMovementMethod
 import android.transition.ChangeBounds
 import android.transition.Fade
 import android.transition.TransitionManager
 import android.transition.TransitionSet
-import android.util.TypedValue
-import android.view.ContextThemeWrapper
 import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.TableLayout
-import androidx.appcompat.widget.AppCompatImageView
-import androidx.appcompat.widget.AppCompatTextView
+import android.widget.LinearLayout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp as composeDp
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
-import androidx.core.view.marginTop
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
-import coil3.load
-import coil3.request.crossfade
-import coil3.request.placeholder
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.api.ApiManager
 import com.absinthe.libchecker.domain.app.detail.insight.LibraryInsightUiState
@@ -51,16 +38,11 @@ import com.absinthe.libchecker.ui.app.BottomSheetRecyclerView
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.extensions.dp
-import com.absinthe.libchecker.utils.extensions.getColorByAttr
-import com.absinthe.libchecker.utils.extensions.getResourceIdByAttr
 import com.absinthe.libchecker.utils.extensions.openUrlInBrowser
-import com.absinthe.libchecker.view.AViewGroup
 import com.absinthe.libchecker.view.app.BottomSheetScaffoldView
 import com.absinthe.libchecker.view.app.RuleLoadingView
 import com.absinthe.libraries.utils.manager.SystemBarManager
 import com.absinthe.libraries.utils.view.HeightAnimatableViewFlipper
-import com.google.android.material.tabs.TabLayout
-import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -68,45 +50,21 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 class LibDetailBottomSheetView(
   context: Context,
   private val onLocaleSelected: (String) -> Unit = {},
-  onInsightExpansionAnimationStateChange: (Boolean) -> Unit = {},
-  private val detailAppearance: AppearanceSettingsRepository? = null
+  detailAppearance: AppearanceSettingsRepository = org.koin.core.context.GlobalContext.get().get()
 ) : BottomSheetScaffoldView(context) {
 
-  private val icon = AppCompatImageView(context).apply {
-    val iconSize = 48.dp
-    layoutParams = ViewGroup.MarginLayoutParams(iconSize, iconSize)
-    setBackgroundResource(R.drawable.bg_circle_outline)
-    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-  }
-
-  private val title = AppCompatTextView(
-    ContextThemeWrapper(
-      context,
-      R.style.TextView_SansSerifCondensedMedium
+  private var identityTitle by mutableStateOf("")
+  private var identityIcon by mutableIntStateOf(com.absinthe.lc.rulesbundle.R.drawable.ic_sdk_placeholder)
+  private val extraInfoCard = LibraryExtraInfoCardView(context)
+  private val identityAndExtra = LinearLayout(context).apply {
+    orientation = LinearLayout.VERTICAL
+    layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+    addView(
+      ComposeView(context).apply {
+        setLibCheckerContent(detailAppearance) { DetailSheetIdentity(identityTitle, null, identityIcon) }
+      }
     )
-  ).apply {
-    layoutParams = ViewGroup.MarginLayoutParams(
-      LayoutParams.WRAP_CONTENT,
-      LayoutParams.WRAP_CONTENT
-    ).also {
-      it.topMargin = 4.dp
-    }
-    gravity = Gravity.CENTER
-    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-  }
-
-  private val extraInfoCard = LibraryExtraInfoCardView(
-    context,
-    onInsightExpansionAnimationStateChange
-  )
-
-  private val identityAndExtra = IdentityAndExtraView(
-    context = context,
-    icon = icon,
-    title = title,
-    extraInfoCard = extraInfoCard
-  ).apply {
-    layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+    addView(extraInfoCard)
   }
 
   private val viewFlipper = HeightAnimatableViewFlipper(context).apply {
@@ -126,78 +84,45 @@ class LibDetailBottomSheetView(
     }
   }
 
-  private val notFoundView = (
-    detailAppearance?.let { appearance ->
-      ComposeView(context).apply {
-        setLibCheckerContent(appearance) {
-          Column(
-            Modifier.fillMaxWidth().padding(LcSize.pageInset),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.composeDp)
-          ) {
-            Text(stringResource(R.string.not_found), color = MiuixTheme.colorScheme.onSurfaceSecondary)
-            TextButton(
-              text = stringResource(R.string.create_an_issue),
-              minHeight = LcSize.minTouch,
-              onClick = { context.openUrlInBrowser(ApiManager.GITHUB_NEW_ISSUE_URL) }
-            )
-          }
-        }
+  private val notFoundView = ComposeView(context).apply {
+    setLibCheckerContent(detailAppearance) {
+      Column(
+        Modifier.fillMaxWidth().padding(LcSize.pageInset),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.composeDp)
+      ) {
+        Text(stringResource(R.string.not_found), color = MiuixTheme.colorScheme.onSurfaceSecondary)
+        TextButton(
+          text = stringResource(R.string.create_an_issue),
+          minHeight = LcSize.minTouch,
+          onClick = { context.openUrlInBrowser(ApiManager.GITHUB_NEW_ISSUE_URL) }
+        )
       }
-    } ?: NotFoundView(context)
-    ).apply {
+    }
     layoutParams = FrameLayout.LayoutParams(
       FrameLayout.LayoutParams.MATCH_PARENT,
-      if (detailAppearance == null) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT
+      FrameLayout.LayoutParams.WRAP_CONTENT
     ).also {
       it.gravity = Gravity.CENTER
     }
   }
 
   private var content: LibraryDetailContentDisplay? = null
-  private var suppressLocaleSelected = false
 
-  private val tabLayout = TabLayout(context).apply {
-    layoutParams = TableLayout.LayoutParams(
-      LayoutParams.MATCH_PARENT,
-      LayoutParams.WRAP_CONTENT
-    )
-    tabMode = TabLayout.MODE_SCROLLABLE
-    setBackgroundColor(Color.TRANSPARENT)
-    addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-      override fun onTabSelected(tab: TabLayout.Tab?) {
-        tab?.let { bindLocale(it.position, notifySelection = !suppressLocaleSelected) }
-      }
-
-      override fun onTabUnselected(tab: TabLayout.Tab?) = Unit
-
-      override fun onTabReselected(tab: TabLayout.Tab?) {
-        tab?.let { bindLocale(it.position, notifySelection = !suppressLocaleSelected) }
-      }
-    })
-  }
-
-  private val miuixTabs = detailAppearance?.let { appearance ->
-    DetailTabsView(context).apply {
-      install(appearance, "detail_rule_languages") { tag ->
-        val locales = content?.locales ?: return@install
-        val position = locales.indexOfFirst { it.localeTag == tag }
-        if (position >= 0) {
-          render(entries, tag)
-          bindLocale(position, notifySelection = true)
-        }
+  internal val miuixTabs = DetailTabsView(context).apply {
+    install(detailAppearance, "detail_rule_languages") { tag ->
+      val locales = content?.locales ?: return@install
+      val position = locales.indexOfFirst { it.localeTag == tag }
+      if (position >= 0) {
+        render(entries, tag)
+        bindLocale(position, notifySelection = true)
       }
     }
   }
-  private val contentAdapter = BindOnlyAdapter<DetailInfoItemDisplay, View>(
-    { context -> detailAppearance?.let { DetailFactView(context, it) } ?: DetailInfoItemView(context) },
-    { display ->
-      when (this) {
-        is DetailFactView -> bind(display.toFact(context))
-        is DetailInfoItemView -> bind(display)
-      }
-    }
-  ).apply { addHeaderView(miuixTabs ?: tabLayout) }
+  private val contentAdapter = BindOnlyAdapter<DetailInfoItemDisplay, DetailFactView>(
+    { context -> DetailFactView(context, detailAppearance) },
+    { display -> bind(display.toFact(context)) }
+  ).apply { addHeaderView(miuixTabs) }
 
   private val contentView = BottomSheetRecyclerView(context).apply {
     configureVerticalList()
@@ -241,7 +166,7 @@ class LibDetailBottomSheetView(
   fun bind(state: LibraryDetailBottomSheetState) {
     descriptionMissing = state is LibraryDetailBottomSheetState.NotFound
     viewFlipper.isVisible = !(descriptionMissing && hasInsight)
-    title.text = state.title
+    identityTitle = state.title
     val headerDisplay = when (state) {
       is LibraryDetailBottomSheetState.Loading -> state.header
       is LibraryDetailBottomSheetState.Content -> state.header
@@ -260,10 +185,7 @@ class LibDetailBottomSheetView(
     val iconRes = headerDisplay?.iconRes
       ?: com.absinthe.lc.rulesbundle.R.drawable.ic_sdk_placeholder
     loading.setInitialIcon(iconRes, headerDisplay?.isSimpleColorIcon == true)
-    icon.load(iconRes) {
-      crossfade(true)
-      placeholder(R.drawable.ic_logo)
-    }
+    identityIcon = iconRes
   }
 
   fun renderLibraryInsight(state: LibraryInsightUiState, onRetry: () -> Unit) {
@@ -282,8 +204,6 @@ class LibDetailBottomSheetView(
           interpolator = FastOutSlowInInterpolator()
           addTransition(
             ChangeBounds().apply {
-              addTarget(icon)
-              addTarget(title)
               addTarget(extraInfoCard)
               addTarget(identityAndExtra)
               addTarget(viewFlipper)
@@ -300,129 +220,6 @@ class LibDetailBottomSheetView(
     hasInsight = displayState is LibraryInsightUiState.Content
     viewFlipper.isVisible = !(descriptionMissing && hasInsight)
     extraInfoCard.render(displayState, onRetry)
-    identityAndExtra.setSurfaceVisible(!willBeGone, shouldAnimate)
-  }
-
-  private class IdentityAndExtraView(
-    context: Context,
-    private val icon: View,
-    private val title: View,
-    private val extraInfoCard: View
-  ) : AViewGroup(context) {
-
-    private val sectionGap = 16.dp
-    private val surfaceInset = 12.dp
-    private val surfaceColor =
-      context.getColorByAttr(com.google.android.material.R.attr.colorSurfaceContainerHigh)
-    private val surfaceStrokeColor =
-      context.getColorByAttr(com.google.android.material.R.attr.colorOutlineVariant)
-    private val surfaceDrawable = GradientDrawable().apply {
-      cornerRadius = 12.dp.toFloat()
-    }
-    private var surfaceVisible = false
-    private var surfaceProgress = 0f
-    private var surfaceAnimator: ValueAnimator? = null
-    private var identityWidth = 0
-    private var contentHeight = 0
-
-    init {
-      background = surfaceDrawable
-      applySurfaceProgress(0f)
-      addView(icon)
-      addView(title)
-      addView(extraInfoCard)
-    }
-
-    fun setSurfaceVisible(visible: Boolean, animate: Boolean) {
-      val targetProgress = if (visible) 1f else 0f
-      if (surfaceVisible == visible && surfaceProgress == targetProgress) return
-      surfaceVisible = visible
-      requestLayout()
-      surfaceAnimator?.cancel()
-      if (!animate) {
-        applySurfaceProgress(targetProgress)
-        return
-      }
-      surfaceAnimator = ValueAnimator.ofFloat(surfaceProgress, targetProgress).apply {
-        duration = INSIGHT_VISIBILITY_DURATION
-        interpolator = FastOutSlowInInterpolator()
-        addUpdateListener { applySurfaceProgress(it.animatedValue as Float) }
-        start()
-      }
-    }
-
-    private fun applySurfaceProgress(progress: Float) {
-      surfaceProgress = progress
-      surfaceDrawable.setColor(
-        ColorUtils.setAlphaComponent(
-          surfaceColor,
-          (Color.alpha(surfaceColor) * progress).roundToInt()
-        )
-      )
-      surfaceDrawable.setStroke(
-        1.dp,
-        ColorUtils.setAlphaComponent(
-          surfaceStrokeColor,
-          (Color.alpha(surfaceStrokeColor) * progress).roundToInt()
-        )
-      )
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-      val widthLimit = MeasureSpec.getSize(widthMeasureSpec)
-      val horizontalInset = if (surfaceVisible) surfaceInset else 0
-      val verticalInset = if (surfaceVisible) surfaceInset else 0
-      val availableWidth = (
-        widthLimit -
-          paddingStart -
-          paddingEnd -
-          horizontalInset * 2
-        ).coerceAtLeast(0)
-      icon.measure(icon.layoutParams.width.toExactlyMeasureSpec(), icon.layoutParams.height.toExactlyMeasureSpec())
-      title.measure(availableWidth.toAtMostMeasureSpec(), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-      val identityOnlyWidth = maxOf(icon.measuredWidth, title.measuredWidth)
-      identityWidth = if (surfaceVisible) availableWidth else identityOnlyWidth
-      title.measure(identityWidth.toAtMostMeasureSpec(), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-      val identityHeight = icon.measuredHeight + 4.dp + title.measuredHeight
-
-      contentHeight = when {
-        extraInfoCard.isGone -> identityHeight
-
-        else -> {
-          extraInfoCard.measure(availableWidth.toExactlyMeasureSpec(), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-          identityHeight + sectionGap + extraInfoCard.measuredHeight
-        }
-      }
-      val desiredWidth = if (surfaceVisible) {
-        widthLimit
-      } else {
-        identityWidth + paddingStart + paddingEnd
-      }
-      val desiredHeight =
-        contentHeight + paddingTop + paddingBottom + verticalInset * 2
-      setMeasuredDimension(
-        resolveSize(desiredWidth, widthMeasureSpec),
-        resolveSize(desiredHeight, heightMeasureSpec)
-      )
-    }
-
-    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-      val identityHeight = icon.measuredHeight + 4.dp + title.measuredHeight
-      val horizontalInset = if (surfaceVisible) surfaceInset else 0
-      val verticalInset = if (surfaceVisible) surfaceInset else 0
-      val identityTop = paddingTop + verticalInset
-      val identityLeft = paddingStart + horizontalInset
-      val iconX = identityLeft + (identityWidth - icon.measuredWidth) / 2
-      icon.layout(iconX, identityTop)
-      title.layout(
-        identityLeft + (identityWidth - title.measuredWidth) / 2,
-        icon.bottom + 4.dp
-      )
-      if (extraInfoCard.isGone) return
-      val cardLeft = paddingStart + horizontalInset
-      val cardTop = paddingTop + verticalInset + identityHeight + sectionGap
-      extraInfoCard.layout(cardLeft, cardTop)
-    }
   }
 
   private fun showLoading() {
@@ -439,17 +236,7 @@ class LibDetailBottomSheetView(
     val selectedPosition = content.locales.indexOfFirst {
       it.localeTag == content.selectedLocaleTag
     }
-    if (miuixTabs != null) {
-      miuixTabs.render(content.locales.map { DetailTabsView.Entry(it.localeTag, it.localeName) }, content.selectedLocaleTag)
-    } else {
-      suppressLocaleSelected = true
-      tabLayout.removeAllTabs()
-      content.locales.forEach { locale ->
-        tabLayout.addTab(tabLayout.newTab().setText(locale.localeName), false)
-      }
-      tabLayout.selectTab(tabLayout.getTabAt(selectedPosition))
-      suppressLocaleSelected = false
-    }
+    miuixTabs.render(content.locales.map { DetailTabsView.Entry(it.localeTag, it.localeName) }, content.selectedLocaleTag)
     bindLocale(selectedPosition, notifySelection = false)
 
     loading.stop()
@@ -475,70 +262,6 @@ class LibDetailBottomSheetView(
 
   private companion object {
     const val INSIGHT_VISIBILITY_DURATION = 350L
-  }
-
-  private class NotFoundView(context: Context) : AViewGroup(context) {
-
-    private val icon = AppCompatImageView(context).apply {
-      layoutParams = LayoutParams(64.dp, 64.dp)
-      setImageResource(R.drawable.ic_failed)
-      importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-
-    private val notFoundText = AppCompatTextView(context).apply {
-      layoutParams = LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      )
-      text = context.getString(R.string.not_found)
-      setTextAppearance(context.getResourceIdByAttr(com.google.android.material.R.attr.textAppearanceBodyMedium))
-    }
-
-    private val createNewIssueText = AppCompatTextView(context).apply {
-      layoutParams = LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      )
-      text = context.getString(R.string.create_an_issue)
-      setLinkTextColor(context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary))
-      gravity = Gravity.CENTER_VERTICAL
-      setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_github, 0, 0, 0)
-      compoundDrawablePadding = 4.dp
-      compoundDrawableTintList =
-        ColorStateList.valueOf(context.getColorByAttr(android.R.attr.colorControlNormal))
-      isClickable = true
-      movementMethod = LinkMovementMethod.getInstance()
-      text = Html.fromHtml(
-        "<a href='${ApiManager.GITHUB_NEW_ISSUE_URL}'> ${resources.getText(R.string.create_an_issue)} </a>",
-        Html.FROM_HTML_MODE_LEGACY
-      )
-    }
-
-    init {
-      addView(icon)
-      addView(notFoundText)
-      addView(createNewIssueText)
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-      super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-      icon.autoMeasure()
-      notFoundText.autoMeasure()
-      createNewIssueText.autoMeasure()
-      setMeasuredDimension(
-        measuredWidth,
-        icon.measuredHeight + notFoundText.measuredHeight + createNewIssueText.marginTop + createNewIssueText.measuredHeight
-      )
-    }
-
-    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-      icon.layout(icon.toHorizontalCenter(this), 0)
-      notFoundText.layout(notFoundText.toHorizontalCenter(this), icon.bottom)
-      createNewIssueText.layout(
-        createNewIssueText.toHorizontalCenter(this),
-        notFoundText.bottom + createNewIssueText.marginTop
-      )
-    }
   }
 }
 

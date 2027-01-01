@@ -1,11 +1,17 @@
 package com.absinthe.libchecker.domain.app.detail.ui.view
 
 import android.content.Context
+import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.AbstractComposeView
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
@@ -20,6 +26,7 @@ import com.absinthe.libchecker.utils.extensions.getResourceIdByAttr
 import com.google.android.material.R as MaterialR
 import java.text.NumberFormat
 import java.util.Locale
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 
 internal class LanguageResourcesContentView(context: Context) : AppInformationListView(context) {
   private val defaultOnlyCount = label(MaterialR.attr.textAppearanceLabelLarge).apply {
@@ -127,11 +134,27 @@ internal class LanguageResourcesContentView(context: Context) : AppInformationLi
         val d = integer.format(total)
         counts.text = "$n / $d"
         counts.contentDescription = context.getString(R.string.language_coverage_counts, n, d)
-        track.max = total
-        track.setProgressCompat(covered, false)
+        track.bind(covered, total)
       } else {
         coverage.text = if (!result.incomplete && covered == null) context.getText(R.string.language_resources_unavailable) else "—"
       }
     }
+  }
+}
+
+internal class LanguageCoverageTrack(context: Context, attrs: AttributeSet) : AbstractComposeView(context, attrs) {
+  var progress by mutableIntStateOf(0)
+    private set
+  var max by mutableIntStateOf(1)
+    private set
+
+  fun bind(covered: Int, total: Int) {
+    max = total
+    progress = covered
+  }
+
+  @Composable
+  override fun Content() {
+    LinearProgressIndicator(progress = { progress.toFloat() / max })
   }
 }

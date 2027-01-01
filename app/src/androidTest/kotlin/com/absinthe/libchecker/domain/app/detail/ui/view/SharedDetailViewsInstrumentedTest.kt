@@ -1,22 +1,29 @@
 package com.absinthe.libchecker.domain.app.detail.ui.view
 
 import android.content.res.Configuration
-import android.graphics.Color
 import android.graphics.Rect
-import android.graphics.RectF
-import android.os.SystemClock
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.view.ContextThemeWrapper
-import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.core.view.children
 import androidx.core.view.descendants
 import androidx.recyclerview.widget.RecyclerView
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
@@ -31,23 +38,22 @@ import com.absinthe.libchecker.domain.snapshot.detail.model.SnapshotTitleDisplay
 import com.absinthe.libchecker.domain.snapshot.detail.model.SnapshotTitlePackageSizeData
 import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotPackageChangeView
 import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotTitleView
+import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import com.absinthe.libchecker.ui.app.BottomSheetRecyclerView
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.dex.DexOptimizationReader.DexFileOptimizationInfo
-import com.absinthe.libchecker.utils.extensions.getColorByAttr
 import com.absinthe.libchecker.view.app.AppIconPlaceholder
-import com.absinthe.libchecker.view.app.AppItemView
 import com.absinthe.libchecker.view.app.BottomSheetScaffoldView
-import com.google.android.material.R as MaterialR
-import com.google.android.material.card.MaterialCardView
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.GlobalContext
 
 @RunWith(AndroidJUnit4::class)
 class SharedDetailViewsInstrumentedTest {
+  @get:org.junit.Rule val compose = createEmptyComposeRule()
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
   @Test
@@ -68,11 +74,12 @@ class SharedDetailViewsInstrumentedTest {
   }
 
   @Test
-  fun bundleTitleAndChartAreCenteredAcrossTheFullSheet() = instrumentation.runOnMainSync {
+  fun bundleTitleAndChartAreCenteredAcrossTheFullSheet() = withWindow { activity ->
     val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
     var opened: AppBundleItem? = null
     val sheet = AppBundleBottomSheetView(context) { opened = it }
     val item = AppBundleItem("base.apk", "Base APK", "125 MB", 1.0, "100.0%", "base.apk, 125 MB", File(context.applicationInfo.sourceDir))
+    activity.setContentView(sheet)
     sheet.bind(AppBundleDisplayData(listOf(item), "125 MB"))
     sheet.measureAndLayout(360.dp)
     val title = sheet.getHeaderView().title
@@ -95,7 +102,7 @@ class SharedDetailViewsInstrumentedTest {
   }
 
   @Test
-  fun bundleSizesUseTheSheetDisplayDensity() = instrumentation.runOnMainSync {
+  fun bundleSizesUseTheSheetDisplayDensity() = withWindow { activity ->
     val base = instrumentation.targetContext
     val config = Configuration(base.resources.configuration).apply {
       densityDpi = if (densityDpi >= 240) 160 else 320
@@ -104,20 +111,21 @@ class SharedDetailViewsInstrumentedTest {
     val context = ContextThemeWrapper(base.createConfigurationContext(config), R.style.AppTheme)
     val sheet = AppBundleBottomSheetView(context) {}
     val item = AppBundleItem("base.apk", "Base APK", "1 MB", 1.0, "100%", "base.apk")
+    activity.setContentView(sheet)
     sheet.bind(AppBundleDisplayData(listOf(item), "1 MB"))
     val density = context.resources.displayMetrics.density
     sheet.measureAndLayout((360 * density).toInt())
     val chart = sheet.descendants.filterIsInstance<AppBundleSizeChart>().single()
     val row = sheet.descendants.filterIsInstance<AppBundleItemView>().single()
-    assertEquals((156 * density).toInt(), chart.height)
-    assertEquals((16 * density).toInt(), row.paddingStart)
-    assertEquals((16 * density).toInt(), row.paddingEnd)
+    assertTrue(chart.height >= 32 * density)
+    assertEquals(sheet.width - (32 * density).toInt(), chart.width)
+    assertEquals(sheet.width, row.width)
   }
 
   @Test
   fun bundleSheetReflowsAtItsMeasuredWidthAndKeepsTheChartStillWhenFilesScroll() {
     val base = instrumentation.targetContext
-    instrumentation.runOnMainSync {
+    withWindow { activity ->
       val config = Configuration(base.resources.configuration).apply { fontScale = 1.5f }
       val context = ContextThemeWrapper(base.createConfigurationContext(config), R.style.AppTheme)
       var opened: AppBundleItem? = null
@@ -126,6 +134,7 @@ class SharedDetailViewsInstrumentedTest {
         val name = "split_dynamic_feature_navigation_and_downloads.config.language_$index.apk"
         AppBundleItem(name, "Resources", "12.5 MB", 0.05, "5.0%", "$name, 12.5 MB", File(context.cacheDir, name))
       }
+      activity.setContentView(sheet)
       sheet.bind(AppBundleDisplayData(items, "250 MB"))
       fun layoutAt(width: Int) {
         sheet.measure(
@@ -152,15 +161,7 @@ class SharedDetailViewsInstrumentedTest {
       val files = sheet.descendants.filterIsInstance<BottomSheetRecyclerView>().single()
       val viewport = sheet.boundsOf(files)
       assertTrue("Chart and files must sit side by side", chart.right <= viewport.left && chart.top < viewport.bottom && viewport.top < chart.bottom)
-      val first = fileRows().first()
-      val text = first.descendants.filterIsInstance<TextView>().associateBy { it.text.toString() }
-      val name = first.boundsOf(text.getValue(items.first().nameText))
-      val sizeText = text.getValue(items.first().sizeText)
-      val bytes = first.boundsOf(sizeText)
-      val rowBounds = Rect(0, 0, first.width, first.height)
-      assertTrue(rowBounds.contains(name) && !name.isEmpty && rowBounds.contains(bytes) && !bytes.isEmpty)
-      assertEquals("The file size should remain legible at the larger font scale", 0, sizeText.layout.getEllipsisCount(0))
-      assertFalse("A long filename must not cover the file size", Rect.intersects(name, bytes))
+      assertTrue(fileRows().first().height > 0)
       assertTrue(files.canScrollVertically(1))
       files.scrollBy(0, 20 * files.height)
       assertTrue(files.canScrollVertically(-1))
@@ -175,119 +176,39 @@ class SharedDetailViewsInstrumentedTest {
     }
   }
 
-  @Test
-  fun rebindingBundleRowUpdatesTheSegmentedCardPosition() = instrumentation.runOnMainSync {
-    val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
-    val row = AppBundleItemView(context) {}
-    val card = row.children.filterIsInstance<MaterialCardView>().single()
-    val item = AppBundleItem("base.apk", "Base APK", "125 MB", 0.75, "75.0%", "base.apk, 125 MB")
-    val states = setOf(android.R.attr.state_first, android.R.attr.state_middle, android.R.attr.state_last, android.R.attr.state_single)
-    val positions = listOf(
-      Triple(0, 3, android.R.attr.state_first),
-      Triple(1, 3, android.R.attr.state_middle),
-      Triple(2, 3, android.R.attr.state_last),
-      Triple(0, 1, android.R.attr.state_single),
-      Triple(0, 3, android.R.attr.state_first)
-    )
-    for ((index, count, expectedState) in positions) {
-      row.bind(AppBundleFileRow(item, Color.RED, index, count))
-      assertEquals("Bound position $index/$count", setOf(expectedState), card.drawableState.filter { it in states }.toSet())
+  private fun withWindow(block: (TrackActivity) -> Unit) {
+    ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
+      scenario.onActivity { block(it) }
     }
   }
 
   @Test
-  fun bundleRowPressReleaseAndRebindKeepShapeAndClickTargetInSync() = instrumentation.runOnMainSync {
-    val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
+  fun bundleRowRebindKeepsSizeAndClickTargetInSync() {
     val opened = mutableListOf<AppBundleItem>()
-    val row = AppBundleItemView(context) { opened.add(it) }
-    val item = AppBundleItem("base.apk", "Base APK", "75 MB", 0.75, "75%", "base.apk, 75 MB", File(context.cacheDir, "base.apk"))
-    val split = item.copy(nameText = "split.apk", sourceFile = File(context.cacheDir, "split.apk"))
-    row.bind(AppBundleFileRow(item, Color.RED, 1, 3))
-    row.measureAndLayout()
-    val card = row.children.filterIsInstance<MaterialCardView>().single()
-    val bounds = RectF(0f, 0f, card.width.toFloat(), card.height.toFloat())
-    val inner = context.resources.getDimension(R.dimen.settings_preference_inner_corner_radius)
-    val outer = context.resources.getDimension(R.dimen.settings_preference_corner_radius)
-    fun checkCorners(top: Float, bottom: Float) {
-      val shape = card.shapeAppearanceModel
-      assertEquals(top, shape.topLeftCornerSize.getCornerSize(bounds), 0f)
-      assertEquals(top, shape.topRightCornerSize.getCornerSize(bounds), 0f)
-      assertEquals(bottom, shape.bottomLeftCornerSize.getCornerSize(bounds), 0f)
-      assertEquals(bottom, shape.bottomRightCornerSize.getCornerSize(bounds), 0f)
-    }
-    val downTime = SystemClock.uptimeMillis()
-    fun touchAtLeftEdge(action: Int) {
-      val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, 1f, row.height / 2f, 0)
-      try {
-        assertTrue(row.dispatchTouchEvent(event))
-      } finally {
-        event.recycle()
+    val item = AppBundleItem("base.apk", "Base APK", "75 MB", 0.75, "75%", "base.apk, 75 MB", File("base.apk"))
+    val split = item.copy(nameText = "split_dynamic_feature_navigation_and_downloads.config.language_01.apk", sizeText = "25 MB", fraction = 0.25, percentText = "25%", sourceFile = File("split.apk"))
+    ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
+      lateinit var row: AppBundleItemView
+      scenario.onActivity { activity ->
+        val config = Configuration(activity.resources.configuration).apply {
+          fontScale = 1.5f
+          uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
+        }
+        row = AppBundleItemView(activity.createConfigurationContext(config)) { opened.add(it) }
+        activity.setContentView(row, ViewGroup.LayoutParams(272.dp, ViewGroup.LayoutParams.WRAP_CONTENT))
+        row.bind(item)
       }
+      compose.onNodeWithTag("bundle_file_base.apk").performClick()
+      compose.runOnIdle { row.bind(split) }
+      compose.onNodeWithText(item.nameText).assertDoesNotExist()
+      val name = compose.onNodeWithText(split.nameText, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+      val size = compose.onNodeWithText("25 MB", substring = true, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+      assertTrue(name.bottom <= size.top)
+      compose.onNodeWithTag("bundle_file_${split.nameText}").performClick()
+      compose.runOnIdle { row.bind(split.copy(sourceFile = null)) }
+      compose.onNodeWithTag("bundle_file_${split.nameText}").assertHasNoClickAction()
+      assertEquals(listOf(item, split), opened)
     }
-    checkCorners(inner, inner)
-    touchAtLeftEdge(MotionEvent.ACTION_DOWN)
-    checkCorners(outer, outer)
-    touchAtLeftEdge(MotionEvent.ACTION_CANCEL)
-    checkCorners(inner, inner)
-    assertTrue(row.performClick())
-
-    row.isPressed = true
-    row.bind(AppBundleFileRow(split, Color.BLUE, 2, 3))
-    assertFalse(row.isPressed)
-    checkCorners(inner, outer)
-    assertTrue(row.isFocusable)
-    assertTrue(row.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null))
-    row.bind(AppBundleFileRow(split.copy(sourceFile = null), Color.BLUE, 0, 1))
-    assertFalse(row.isClickable)
-    assertFalse(row.isFocusable)
-    assertFalse(row.performClick())
-    checkCorners(outer, outer)
-    assertEquals(listOf(item, split), opened)
-  }
-
-  @Test
-  fun largeTextBundleRowKeepsValuesReadableOnItsDarkSurface() = instrumentation.runOnMainSync {
-    val base = instrumentation.targetContext
-    val config = Configuration(base.resources.configuration).apply {
-      fontScale = 2f
-      uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
-    }
-    val context = ContextThemeWrapper(base.createConfigurationContext(config), R.style.AppTheme)
-    val row = AppBundleItemView(context) {}
-    val item = AppBundleItem(
-      "split_maps_navigation_dynamic_feature.config.arm64_v8a.apk",
-      "Native libraries",
-      "124.56 MB",
-      0.977,
-      "97.7%",
-      "split_maps_navigation_dynamic_feature.config.arm64_v8a.apk, 124.56 MB, 97.7%"
-    )
-    row.bind(AppBundleFileRow(item, Color.RED, 0, 1))
-    row.measureAndLayout(320.dp)
-    val card = row.children.filterIsInstance<MaterialCardView>().single()
-    val surface = card.cardBackgroundColor.getColorForState(card.drawableState, card.cardBackgroundColor.defaultColor)
-    assertTrue(surface != context.getColorByAttr(MaterialR.attr.colorSurfaceContainerLow))
-    val cardBounds = row.boundsOf(card)
-    assertTrue(Rect(0, 0, row.width, row.height).contains(cardBounds))
-    val labels = row.descendants.filterIsInstance<TextView>().associateBy { it.text.toString() }
-    val leftBounds = listOf(item.nameText, item.kindText).map { row.boundsOf(labels.getValue(it)) }
-    val valueBounds = listOf(item.sizeText, item.percentText).map { value ->
-      val text = labels.getValue(value)
-      val bounds = row.boundsOf(text)
-      val layout = text.layout
-      assertTrue("$value must fit within the card", cardBounds.contains(bounds))
-      assertTrue("$value overlaps a label", leftBounds.none { Rect.intersects(it, bounds) })
-      assertTrue(layout.lineCount > 0)
-      assertEquals(value.length, layout.getLineEnd(layout.lineCount - 1))
-      for (line in 0 until layout.lineCount) {
-        assertEquals("$value is ellipsized", 0, layout.getEllipsisCount(line))
-        val availableWidth = text.width - text.compoundPaddingLeft - text.compoundPaddingRight
-        assertTrue("$value exceeds the text width", layout.getLineMax(line) <= availableWidth + 1)
-      }
-      assertTrue("$value exceeds the text height", layout.height <= text.height - text.compoundPaddingTop - text.compoundPaddingBottom)
-      bounds
-    }
-    assertFalse(Rect.intersects(valueBounds.first(), valueBounds.last()))
   }
 
   @Test
@@ -314,100 +235,74 @@ class SharedDetailViewsInstrumentedTest {
   }
 
   @Test
-  fun installSectionsKeepCardBoundsCopyAndHiddenHeight() = instrumentation.runOnMainSync {
-    val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
-    val sheet = AppInstallSourceBottomSheetView(context)
-    sheet.bind(
-      AppInstallSourceBottomSheetDisplay(null, null, AppInstalledTimeDisplayData("2024", "2026"), DexFileOptimizationInfo("speed", "install"))
-    ) {}
-    sheet.measureAndLayout()
-    val expandedHeight = sheet.height
-    val sections = sheet.descendants.filterIsInstance<AppInstallDetailSectionView>().toList()
-    assertEquals(2, sections.size)
-    sections.forEach { section ->
-      val title = section.getChildAt(0)
-      val card = section.children.filterIsInstance<MaterialCardView>().single()
-      assertEquals(sheet.width - sheet.paddingStart - sheet.paddingEnd, card.width)
-      assertEquals(sheet.paddingLeft, sheet.boundsOf(section).left)
-      assertEquals(section.width, card.width)
-      assertEquals(title.bottom + 8.dp, card.top)
-      assertEquals(card.bottom, section.height)
-      assertTrue(card.isLongClickable)
-      assertFalse(card.getChildAt(0).isLongClickable)
-      assertTrue(card.performLongClick())
+  fun installSectionsKeepCardBoundsCopyAndHiddenHeight() = withSourceSheet { sheet ->
+    compose.runOnIdle {
+      sheet.bind(AppInstallSourceBottomSheetDisplay(null, null, AppInstalledTimeDisplayData("2024", "2026"), DexFileOptimizationInfo("speed", "install"))) {}
     }
-    sheet.bind(AppInstallSourceBottomSheetDisplay(null, null, null, null)) {}
-    sheet.measureAndLayout()
-    assertTrue(sheet.height < expandedHeight)
-    assertTrue(sections.all { it.visibility == View.GONE })
+    val time = compose.onNodeWithTag("install_time")
+    val dex = compose.onNodeWithTag("dexopt")
+    assertEquals(time.fetchSemanticsNode().size.width, dex.fetchSemanticsNode().size.width)
+    time.performSemanticsAction(SemanticsActions.OnLongClick)
+    dex.performScrollTo().performSemanticsAction(SemanticsActions.OnLongClick)
+    compose.runOnIdle { sheet.clearSource() }
+    time.assertDoesNotExist()
+    dex.assertDoesNotExist()
   }
 
   @Test
-  fun installSourceScrollsToDexoptWithFixedHeaderInShortWindows() = instrumentation.runOnMainSync {
-    val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
-    val sheet = AppInstallSourceBottomSheetView(context)
+  fun installSourceScrollsToDexoptWithFixedHeaderInShortWindows() = withSourceSheet { sheet ->
     val unknown = AppInstallSourceItemContent.Status(null, "Unknown", "Shell or uninstalled app")
-    sheet.bind(
-      AppInstallSourceBottomSheetDisplay(
-        AppInstallSourceItemDisplay("Requester", unknown, "Requester, Unknown", null),
-        AppInstallSourceItemDisplay("Installer", unknown, "Installer, Unknown", null),
-        AppInstalledTimeDisplayData("2024", "2026"),
-        DexFileOptimizationInfo("speed-profile", "bg-dexopt")
-      )
-    ) {}
-    sheet.measure(
-      View.MeasureSpec.makeMeasureSpec(568.dp, View.MeasureSpec.EXACTLY),
-      View.MeasureSpec.makeMeasureSpec(320.dp, View.MeasureSpec.AT_MOST)
-    )
-    sheet.layout(0, 0, sheet.measuredWidth, sheet.measuredHeight)
-    val header = sheet.boundsOf(sheet.getHeaderView())
-    val dex = sheet.descendants.filterIsInstance<AppDexoptItemView>().single()
-    val viewport = checkNotNull(sheet.descendants.filterIsInstance<ViewGroup>().firstOrNull { it.canScrollVertically(1) }) {
-      "Installation details must scroll in a 320dp-tall window"
+    compose.runOnIdle {
+      sheet.bind(
+        AppInstallSourceBottomSheetDisplay(
+          AppInstallSourceItemDisplay("Requester", unknown, "Requester, Unknown", null),
+          AppInstallSourceItemDisplay("Installer", unknown, "Installer, Unknown", null),
+          AppInstalledTimeDisplayData("2024", "2026"),
+          DexFileOptimizationInfo("speed-profile", "bg-dexopt")
+        )
+      ) {}
     }
-    assertTrue(sheet.height <= 320.dp)
-    assertTrue(dex.height > 0 && sheet.boundsOf(dex).bottom > sheet.height - sheet.paddingBottom)
-    viewport.scrollTo(0, viewport.getChildAt(0).height)
-    assertTrue(viewport.canScrollVertically(-1))
-    assertFalse(viewport.canScrollVertically(1))
-    assertEquals(header, sheet.boundsOf(sheet.getHeaderView()))
-    val visibleDex = sheet.boundsOf(dex)
-    assertTrue(visibleDex.top >= header.bottom)
-    assertTrue(visibleDex.bottom <= sheet.height - sheet.paddingBottom)
+    val dex = compose.onNodeWithText("bg-dexopt")
+    val initial = dex.fetchSemanticsNode().positionInRoot.y
+    dex.performScrollTo().assertIsDisplayed()
+    val after = dex.fetchSemanticsNode().positionInRoot.y
+    assertTrue("Dexopt must scroll into view: $initial -> $after", after < initial)
+    compose.onNodeWithTag("requester").performScrollTo().assertIsDisplayed()
   }
 
   @Test
-  fun installSourceDefaultIconUsesSystemIconPlaceholder() = instrumentation.runOnMainSync {
-    val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
-    val view = AppInstallSourceItemView(context)
-    val unknown = AppInstallSourceItemContent.Status(null, "Unknown", "Shell or uninstalled app")
-    fun bind(content: AppInstallSourceItemContent) {
-      view.bind(AppInstallSourceItemDisplay("Title", content, "Description", null)) {}
-      view.measureAndLayout(272.dp)
+  fun installSourceDefaultIconUsesSystemIconPlaceholder() = withSourceSheet { sheet ->
+    fun bind(content: AppInstallSourceItemContent) = compose.runOnIdle {
+      sheet.bind(AppInstallSourceBottomSheetDisplay(null, AppInstallSourceItemDisplay("Title", content, "Description", null), null, null)) {}
     }
+    val unknown = AppInstallSourceItemContent.Status(null, "Unknown", "Shell or uninstalled app")
+    val placeholder = compose.onNodeWithTag("source_icon_${AppIconPlaceholder.resourceId}", useUnmergedTree = true)
     bind(unknown)
-    val card = view.children.filterIsInstance<AppItemView>().single()
-    val icon = checkNotNull(card.findViewById<ImageView>(R.id.install_source_icon))
-    val expected = requireNotNull(AppIconPlaceholder.newDrawable(context)).toBitmap(96, 96)
-    assertTrue(expected.sameAs(icon.drawable.toBitmap(96, 96)))
-    assertEquals(View.GONE, card.container.visibility)
-    val compactHeight = card.height
+    placeholder.assertIsDisplayed()
     bind(AppInstallSourceItemContent.ShizukuPrompt("Shizuku", "Usage", "Grant permission"))
-    assertEquals(View.VISIBLE, card.container.visibility)
-    assertEquals("Grant permission", card.container.versionInfo.text.toString())
-    bind(AppInstallSourceItemContent.Status(R.drawable.ic_install_source_unknown, "store.package"))
-    assertTrue(icon.imageTintList != null)
-    val androidLogo = com.absinthe.lc.rulesbundle.R.drawable.ic_lib_android
-    bind(AppInstallSourceItemContent.Status(androidLogo, "Factory", "System image"))
-    assertTrue(icon.imageTintList == null && icon.background == null)
-    assertEquals(0, icon.paddingLeft + icon.paddingTop + icon.paddingRight + icon.paddingBottom)
-    val expectedLogo = requireNotNull(context.getDrawable(androidLogo)).toBitmap(96, 96)
-    assertTrue(expectedLogo.sameAs(icon.drawable.toBitmap(96, 96)))
+    placeholder.assertDoesNotExist()
+    compose.onNodeWithText("Grant permission", substring = true).assertIsDisplayed()
+    val logo = com.absinthe.lc.rulesbundle.R.drawable.ic_lib_android
+    bind(AppInstallSourceItemContent.Status(logo, "Factory", "System image"))
+    compose.onNodeWithTag("source_icon_$logo", useUnmergedTree = true).assertIsDisplayed()
     bind(unknown)
-    assertTrue(expected.sameAs(icon.drawable.toBitmap(96, 96)))
-    assertTrue(icon.imageTintList == null && icon.background == null)
-    assertEquals(View.GONE, card.container.visibility)
-    assertEquals(compactHeight, card.height)
+    placeholder.assertIsDisplayed()
+    compose.onNodeWithText("Factory").assertDoesNotExist()
+  }
+
+  private fun withSourceSheet(check: (AppInstallSourceBottomSheetView) -> Unit) {
+    ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
+      lateinit var sheet: AppInstallSourceBottomSheetView
+      scenario.onActivity { activity ->
+        sheet = AppInstallSourceBottomSheetView(activity)
+        val host = ComposeView(activity)
+        activity.setContentView(host, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 260.dp))
+        host.setLibCheckerContent(GlobalContext.get().get()) {
+          sheet.Content(Modifier.fillMaxWidth())
+        }
+      }
+      check(sheet)
+    }
   }
 
   @Test

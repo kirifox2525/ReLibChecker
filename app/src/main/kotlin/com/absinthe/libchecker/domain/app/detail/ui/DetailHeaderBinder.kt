@@ -1,7 +1,6 @@
 package com.absinthe.libchecker.domain.app.detail.ui
 
 import android.content.pm.ApplicationInfo
-import android.view.View
 import androidx.core.graphics.drawable.toBitmap
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.header.DetailHeaderRenderState
@@ -13,7 +12,6 @@ import timber.log.Timber
 class DetailHeaderBinder(
   private val detailsTitleView: DetailHeaderView,
   private val onTitle: (String, Any?) -> Unit,
-  blurView: View,
   appearance: AppearanceSettingsRepository,
   onAppInfoClick: (String) -> Unit,
   onPackageSizeClick: () -> Unit
@@ -23,7 +21,7 @@ class DetailHeaderBinder(
     private set
 
   init {
-    detailsTitleView.install(appearance, blurView, onAppInfoClick, onPackageSizeClick)
+    detailsTitleView.install(appearance, onAppInfoClick, onPackageSizeClick)
   }
 
   fun bind(state: DetailHeaderRenderState, applicationInfo: ApplicationInfo?) {

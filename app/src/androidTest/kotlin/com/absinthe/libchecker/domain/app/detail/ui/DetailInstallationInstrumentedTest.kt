@@ -4,20 +4,24 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
-import android.view.ViewGroup
-import android.widget.TextView
+import android.widget.ImageView
 import androidx.appcompat.app.AlertDialog
-import androidx.core.view.descendants
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.platform.view.inspector.WindowInspectorCompat
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.annotation.PERMISSION
 import com.absinthe.libchecker.domain.app.detail.feature.AppDetailFeatureAction
@@ -64,6 +68,7 @@ import org.koin.dsl.module
 
 @RunWith(AndroidJUnit4::class)
 class DetailInstallationInstrumentedTest {
+  @get:org.junit.Rule val compose = createEmptyComposeRule()
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private val context = instrumentation.targetContext
   private val name = context.packageName
@@ -196,6 +201,29 @@ class DetailInstallationInstrumentedTest {
     }
   }
 
+  @Test fun adaptiveIconLayersFitAndCopyIndependently() = withActivity { scenario ->
+    awaitModel(scenario) { it.rendered }
+    val icon = AdaptiveIconDrawable(ColorDrawable(android.graphics.Color.RED), ColorDrawable(android.graphics.Color.BLUE))
+    val copied = mutableListOf<android.graphics.Bitmap>()
+    scenario.onActivity { host ->
+      val source = ImageView(host)
+      source.layout(0, 0, 96, 96)
+      source.setDetailIconLongClick(copy = { copied.add(it) }) { icon }
+      assertTrue(source.performLongClick())
+    }
+    compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("detail_dialog")).fetchSemanticsNodes().isNotEmpty() }
+    for (label in listOf(R.string.adaptive_icon_copy_full, R.string.adaptive_icon_copy_background, R.string.adaptive_icon_copy_foreground)) {
+      compose.onNodeWithText(context.getString(label)).performScrollTo().assertIsDisplayed().performClick()
+    }
+    compose.runOnIdle {
+      assertEquals(3, copied.size)
+      assertTrue(copied.all { it.width == 96 && it.height == 96 })
+      assertEquals(android.graphics.Color.BLUE, copied[0].getPixel(48, 48))
+      assertEquals(android.graphics.Color.RED, copied[1].getPixel(48, 48))
+      assertEquals(android.graphics.Color.BLUE, copied[2].getPixel(48, 48))
+    }
+  }
+
   @Test fun replacementClosesFeatureVersionsAndIconsButNotOtherWindows() = withActivity { scenario ->
     val model = awaitModel(scenario) { it.rendered }
     val version = "fixture-1.2.3"
@@ -204,9 +232,7 @@ class DetailInstallationInstrumentedTest {
       FeatureItem(R.string.agp, FeatureItemIcon.Resource(R.drawable.ic_gradle), AppDetailFeatureAction.Agp(version)),
       FeatureItem(R.string.dialog_themed_and_alternative_app_icons, FeatureItemIcon.Drawables(listOf(ColorDrawable(-1))), AppDetailFeatureAction.AppIcons(false))
     )
-    fun featureWindow(label: String) = WindowInspectorCompat.getGlobalWindowViews().filterIsInstance<ViewGroup>().firstOrNull { root ->
-      root.descendants.filterIsInstance<TextView>().any { it.isShown && label in it.text }
-    }
+    fun showing() = compose.onAllNodes(hasTestTag("detail_dialog")).fetchSemanticsNodes().isNotEmpty()
     for ((index, item) in items.withIndex()) {
       val label = if (index == 0) version else iconTitle
       lateinit var control: AlertDialog
@@ -215,21 +241,19 @@ class DetailInstallationInstrumentedTest {
         DetailFeatureController(host, model, { model.packageInfo }, { false }, { emptyList() }, { emptyList() }).onItemClick(item)
       }
       try {
-        instrumentation.waitForIdleSync()
+        compose.waitUntil(10_000) { showing() }
+        compose.onNodeWithText(label, substring = true).assertIsDisplayed()
         scenario.onActivity { host ->
-          assertTrue("Feature dialog did not open: $label", featureWindow(label) != null)
           current = fixture(1, version = index + 2)
           host.broadcast(Intent.ACTION_PACKAGE_REPLACED)
         }
         awaitModel(scenario) { it.rendered && it.packageInfo === current }
-        instrumentation.waitForIdleSync()
+        compose.waitUntil(10_000) { !showing() }
         scenario.onActivity {
-          assertNull("Obsolete feature dialog: $label", featureWindow(label))
           assertTrue(control.isShowing)
         }
       } finally {
         scenario.onActivity {
-          featureWindow(label)?.findViewById<android.view.View>(android.R.id.button1)?.performClick()
           control.dismiss()
         }
       }

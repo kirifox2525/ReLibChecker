@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /** Render in the sheet composition so Miuix glass, scroll and theme locals reach the rows. */
-abstract class ComposeSheetBody(context: Context, @StringRes title: Int) : BottomSheetScaffoldView(context) {
+abstract class ComposeSheetBody(context: Context, @StringRes title: Int, private val scrollBody: Boolean = true) : BottomSheetScaffoldView(context) {
   init {
     header.title.setText(title)
   }
@@ -21,7 +21,7 @@ abstract class ComposeSheetBody(context: Context, @StringRes title: Int) : Botto
   @Composable
   internal fun Content(modifier: Modifier) {
     Column(
-      modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+      modifier = (if (scrollBody) modifier.verticalScroll(rememberScrollState()) else modifier).padding(horizontal = 12.dp, vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
       Body()

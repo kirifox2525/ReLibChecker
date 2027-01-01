@@ -12,7 +12,6 @@ import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import com.absinthe.libchecker.utils.apk.locale.PackagedLanguageCoverage
 import com.absinthe.libchecker.utils.apk.locale.PackagedLanguageRow
 import com.absinthe.libchecker.utils.extensions.dp
-import com.google.android.material.progressindicator.LinearProgressIndicator
 import java.text.NumberFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,7 +39,7 @@ class LanguageResourcesBottomSheetInstrumentedTest {
           sheet.layout(0, 0, sheet.measuredWidth, sheet.measuredHeight)
         }
         fun row(tag: String) = sheet.children.single { it.findViewById<TextView>(R.id.language_tag)?.text == tag }
-        fun track(tag: String) = row(tag).findViewById<LinearProgressIndicator>(R.id.track)
+        fun track(tag: String) = row(tag).findViewById<LanguageCoverageTrack>(R.id.track)
         fun value(tag: String) = row(tag).findViewById<TextView>(R.id.coverage).text.toString()
         val locale = activity.resources.configuration.locales[0]
         val integer = NumberFormat.getIntegerInstance(locale)
@@ -74,7 +73,7 @@ class LanguageResourcesBottomSheetInstrumentedTest {
         assertEquals(NumberFormat.getPercentInstance(locale).format(1), first.findViewById<TextView>(R.id.coverage).text.toString())
         assertEquals("$total / $total", first.findViewById<TextView>(R.id.counts).text.toString())
         assertTrue(first.findViewById<View>(R.id.track).isShown)
-        assertEquals(669, first.findViewById<LinearProgressIndicator>(R.id.track).progress)
+        assertEquals(669, first.findViewById<LanguageCoverageTrack>(R.id.track).progress)
         assertEquals(669, track("de").progress)
         assertEquals(669, track("pt-BR").max)
         assertEquals(409, track("pt-BR").progress)

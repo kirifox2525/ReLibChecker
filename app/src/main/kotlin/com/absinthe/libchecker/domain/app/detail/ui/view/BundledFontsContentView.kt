@@ -19,8 +19,6 @@ import com.absinthe.libchecker.utils.extensions.dp
 import com.absinthe.libchecker.utils.extensions.getColorByAttr
 import com.absinthe.libchecker.utils.extensions.getResourceIdByAttr
 import com.google.android.material.R as MaterialR
-import com.google.android.material.color.MaterialColors
-import com.google.android.material.divider.MaterialDividerItemDecoration
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -28,17 +26,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 internal class BundledFontsContentView(context: Context) : AppInformationListView(context) {
-  init {
-    addItemDecoration(
-      MaterialDividerItemDecoration(context, RecyclerView.VERTICAL).apply {
-        dividerColor = MaterialColors.compositeARGBWithAlpha(dividerColor, 0x99)
-        dividerInsetStart = paddingStart
-        dividerInsetEnd = paddingEnd
-        isLastItemDecorated = false
-      }
-    )
-  }
-
   internal fun bind(entries: List<BundledFontEntry>, scope: CoroutineScope, load: suspend (BundledFontEntry) -> BundledFontPreview) {
     adapter = BindOnlyAdapter(
       { FontRow(it, scope, load) },

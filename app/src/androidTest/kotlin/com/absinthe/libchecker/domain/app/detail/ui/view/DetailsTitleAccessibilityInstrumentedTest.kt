@@ -50,7 +50,7 @@ class DetailsTitleAccessibilityInstrumentedTest {
       scenario.onActivity { activity ->
         title = DetailHeaderView(activity)
         activity.setContentView(title)
-        binder = DetailHeaderBinder(title, { _, _ -> }, title, appearance, {}, { opened++ })
+        binder = DetailHeaderBinder(title, { _, _ -> }, appearance, {}, { opened++ })
       }
       val info = AppDetailHeaderExtraInfo("37", "32", "37", "125 MB", hasSplits = true, sharedUserId = "com.example")
       val state = DetailHeaderRenderState(

@@ -30,7 +30,7 @@ class AppStatisticAnalysisBottomSheetDialogFragment : BaseBottomSheetViewDialogF
       context = requireContext(),
       onAnalysisClick = { analysis ->
         AppStatisticRuleDetailsDialog.show(
-          requireContext(),
+          requireActivity(),
           analysis,
           viewLifecycleOwner.lifecycleScope,
           resolveStatisticIconFile
