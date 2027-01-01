@@ -50,8 +50,12 @@ def verify(serial):
 
 def verify_managed(api):
     home = Path(os.environ.get("ANDROID_USER_HOME", Path.home() / ".android"))
-    avds = Path(os.environ.get("ANDROID_AVD_HOME", home / "avd/gradle-managed"))
-    image, = avds.glob(f"dev{api}_*.ini")
+    avds = Path(os.environ.get("ANDROID_AVD_HOME", home / "avd"))
+    pattern = f"dev{api}_*.ini"
+    # AGP creates a subdirectory unless the caller already points at the managed AVDs.
+    if not any(avds.glob(pattern)):
+        avds = avds / "gradle-managed"
+    image, = avds.glob(pattern)
     emulator = Path(os.environ["ANDROID_HOME"]) / "emulator/emulator"
     serial = "emulator-5580"
     if serial in subprocess.check_output(["adb", "devices"], text=True):
@@ -87,8 +91,14 @@ def verify_managed(api):
             print(f"Could not collect emulator logs: {error}")
         raise
     finally:
-        process.terminate()
-        process.wait(timeout=30)
+        # On Windows the emulator launcher and the running QEMU guest are separate processes.
+        try:
+            if process.poll() is None:
+                subprocess.run(["adb", "-s", serial, "emu", "kill"], timeout=10, check=False)
+                process.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            process.wait(timeout=30)
 
 
 if __name__ == "__main__":

@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -36,6 +37,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.unit.Density
@@ -50,6 +52,7 @@ import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.domain.home.ui.MainActivity
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettings
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
+import com.absinthe.libchecker.domain.snapshot.list.ui.KeepPreviousSnapshotGlassDialog
 import com.absinthe.libchecker.ui.components.AppIcon
 import com.absinthe.libchecker.ui.components.ConfirmationDialog
 import com.absinthe.libchecker.ui.components.EmptyState
@@ -171,6 +174,35 @@ class MiuixInteropInstrumentedTest {
     assertEquals(original, barIcons())
     compose.runOnIdle { assertFalse(view.hasComposition) }
     compose.waitUntil(5_000) { page.settings.subscriptionCount.value == 0 }
+  }
+
+  @Test
+  fun onlySnapshotUrlCopiesTheScheme() {
+    val copied = mutableListOf<String>()
+    val link = compose.activity.getString(R.string.url)
+    val page = mount {
+      LibCheckerScaffold("Snapshots") {
+        KeepPreviousSnapshotGlassDialog(
+          bridgeUri = "fixture",
+          onDecision = { error("Unexpected snapshot decision") },
+          onCopyScheme = { copied.add(it) },
+          onDismiss = {}
+        )
+      }
+    }
+    try {
+      val tip = compose.onNodeWithText(link, substring = true, useUnmergedTree = true)
+      val results = mutableListOf<TextLayoutResult>()
+      tip.assertIsDisplayed().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+      val layout = results.single()
+      val start = layout.layoutInput.text.text.indexOf(link)
+      tip.performTouchInput { click(layout.getBoundingBox(0).center) }
+      compose.runOnIdle { assertEquals(emptyList<String>(), copied) }
+      tip.performTouchInput { click(layout.getBoundingBox(start + link.length / 2).center) }
+      compose.runOnIdle { assertEquals(listOf("fixture"), copied) }
+    } finally {
+      remove(page)
+    }
   }
 
   @Test

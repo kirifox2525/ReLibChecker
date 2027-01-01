@@ -1,7 +1,6 @@
 package com.absinthe.libchecker.domain.snapshot.list.ui
 
 import android.text.Html
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,13 +13,20 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.snapshot.list.model.SnapshotDashboardAction
@@ -149,8 +155,13 @@ internal fun KeepPreviousSnapshotGlassDialog(
       append(rawTip)
       val start = rawTip.indexOf(linkText)
       if (start >= 0) {
-        addStyle(
-          SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline),
+        addLink(
+          LinkAnnotation.Clickable(
+            tag = "copy_snapshot_scheme",
+            styles = TextLinkStyles(
+              style = SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline)
+            )
+          ) { bridgeUri?.let(onCopyScheme) },
           start,
           start + linkText.length
         )
@@ -166,14 +177,20 @@ internal fun KeepPreviousSnapshotGlassDialog(
         style = MiuixTheme.textStyles.body1,
         color = colors.onSurface
       )
-      Text(
-        text = styledTip,
-        style = MiuixTheme.textStyles.footnote1,
-        color = colors.onSurfaceVariantSummary,
-        modifier = Modifier.clickable {
-          bridgeUri?.let(onCopyScheme)
+      // A wrapped link's expanded touch target must not cover the adjacent line.
+      val configuration = LocalViewConfiguration.current
+      val inlineConfiguration = remember(configuration) {
+        object : ViewConfiguration by configuration {
+          override val minimumTouchTargetSize = DpSize.Zero
         }
-      )
+      }
+      CompositionLocalProvider(LocalViewConfiguration provides inlineConfiguration) {
+        Text(
+          text = styledTip,
+          style = MiuixTheme.textStyles.footnote1,
+          color = colors.onSurfaceVariantSummary
+        )
+      }
 
       Spacer(Modifier.height(4.dp))
 

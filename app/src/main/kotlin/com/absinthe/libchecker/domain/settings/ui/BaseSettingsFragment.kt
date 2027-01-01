@@ -11,6 +11,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -74,7 +75,7 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
   protected lateinit var prefRecyclerView: RecyclerView
   protected val settingsViewModel: SettingsViewModel by viewModel()
   private val appearance: AppearanceSettingsRepository by inject()
-  private val updateBadges = mutableSetOf<String>()
+  private val updateBadges = mutableStateSetOf<String>()
   private var navigationView: View? = null
   private var navigationLayoutChangeListener: View.OnLayoutChangeListener? = null
   protected abstract val preferencesResource: Int
@@ -221,8 +222,7 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
   }
 
   protected fun showUpdateBadge(key: String, visible: Boolean) {
-    val changed = if (visible) updateBadges.add(key) else updateBadges.remove(key)
-    if (changed) findPreference<Preference>(key)?.let(::rebindVisiblePreference)
+    if (visible) updateBadges.add(key) else updateBadges.remove(key)
   }
 
   protected fun rebindVisiblePreference(preference: Preference) {
@@ -280,8 +280,7 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
         row.setParentCompositionContext((requireView() as ThemedListHost).rowContext)
         val state = buildPreferenceItemRenderState(
           position,
-          showChevron = { it.key in NAVIGATION_PREFERENCE_KEYS },
-          badgeDescription = { if (it.key in updateBadges) getString(R.string.settings_update_available) else null }
+          showChevron = { it.key in NAVIGATION_PREFERENCE_KEYS }
         )
         val choice = item as? ListPreference
         val entries = choice?.entries?.map(CharSequence::toString).orEmpty()
@@ -289,8 +288,13 @@ abstract class BaseSettingsFragment : PreferenceFragmentCompat() {
         val label = item.title?.toString().orEmpty()
         val toggle = item as? TwoStatePreference
         row.setContent {
+          val rendered = if (state?.preferenceKey != null && state.preferenceKey in updateBadges) {
+            state.copy(badgeDescription = stringResource(R.string.settings_update_available))
+          } else {
+            state
+          }
           SettingsRow(
-            label, state, entries, selected, threshold,
+            label, rendered, entries, selected, threshold,
             onThreshold = ::selectThreshold,
             onSelect = { index ->
               if (choice != null && index != selected) {

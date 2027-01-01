@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Parcel
-import android.view.ViewGroup
 import android.widget.TextView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -90,31 +89,29 @@ class SnapshotDetailNavigationInstrumentedTest {
       initializer<DetailViewModel> { throw MissingModel() }
       initializer<LibraryInsightViewModel> { throw MissingModel() }
     }
-    suspend fun <T : FragmentActivity> verify(scenario: ActivityScenario<T>) {
+    fun <T : FragmentActivity> verify(scenario: ActivityScenario<T>) {
       languages.preferredRuleLanguage = "en"
       scenario.onActivity { host ->
         repeat(2) { host.supportFragmentManager.showLibraryDetail("libsample.so", NATIVE, "fixture") }
       }
       for (index in 0..1) {
         if (index == 1) scenario.recreate()
-        withTimeout(10_000) {
+        compose.waitUntil(10_000) {
           var ready = false
-          while (!ready) {
-            scenario.onActivity { host ->
-              val dialog = host.supportFragmentManager.fragments.filterIsInstance<LibDetailDialogFragment>().single()
-              val views = (dialog.requireView() as ViewGroup).descendants
-              val label = if (index == 0) "Fixture English" else "Fixture French"
-              if (views.filterIsInstance<TextView>().none { it.isShown && it.text.toString() == label }) return@onActivity
-              assertThrows(MissingModel::class.java) { ViewModelProvider(host, missing)[DetailViewModel::class.java] }
-              assertThrows(MissingModel::class.java) { ViewModelProvider(dialog, missing)[LibraryInsightViewModel::class.java] }
-              val tabs = views.filterIsInstance<TabLayout>().single()
-              assertEquals(index, tabs.selectedTabPosition)
-              if (index == 0) checkNotNull(tabs.getTabAt(1)).select()
-              assertEquals("fr", languages.preferredRuleLanguage)
-              ready = true
-            }
-            if (!ready) delay(20)
+          scenario.onActivity { host ->
+            val dialog = host.supportFragmentManager.fragments.filterIsInstance<LibDetailDialogFragment>().single()
+            val views = dialog.root.descendants
+            val label = if (index == 0) "Fixture English" else "Fixture French"
+            if (views.filterIsInstance<TextView>().none { it.isShown && it.text.toString() == label }) return@onActivity
+            assertThrows(MissingModel::class.java) { ViewModelProvider(host, missing)[DetailViewModel::class.java] }
+            assertThrows(MissingModel::class.java) { ViewModelProvider(dialog, missing)[LibraryInsightViewModel::class.java] }
+            val tabs = views.filterIsInstance<TabLayout>().single()
+            assertEquals(index, tabs.selectedTabPosition)
+            if (index == 0) checkNotNull(tabs.getTabAt(1)).select()
+            assertEquals("fr", languages.preferredRuleLanguage)
+            ready = true
           }
+          ready
         }
       }
     }
