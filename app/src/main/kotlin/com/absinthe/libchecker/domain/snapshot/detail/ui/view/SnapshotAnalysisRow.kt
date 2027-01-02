@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,14 +32,18 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.snapshot.detail.model.SnapshotDetailItemDisplayData
 import com.absinthe.libchecker.domain.snapshot.detail.model.SnapshotDetailRuleChipDisplayData
 import com.absinthe.libchecker.domain.snapshot.detail.ui.adapter.SnapshotDetailRow
 import com.absinthe.libchecker.ui.components.AnalysisCard
 import com.absinthe.libchecker.ui.components.toStyledAnnotatedString
 import com.absinthe.libchecker.ui.theme.LcSize
+import com.absinthe.libchecker.ui.theme.LibCheckerTheme
 import com.absinthe.libraries.utils.utils.AntiShakeUtils
+import org.koin.core.context.GlobalContext
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Icon
@@ -70,6 +75,14 @@ internal class SnapshotAnalysisRow(
   @Composable
   override fun Content() {
     val current = row ?: return
+    // RecyclerView creates an independent Compose root, outside the title's theme.
+    val repository = remember { GlobalContext.get().get<AppearanceSettingsRepository>() }
+    val appearance by repository.appearanceValues.collectAsStateWithLifecycle(repository.appearance)
+    LibCheckerTheme(appearance) { RowContent(current) }
+  }
+
+  @Composable
+  private fun RowContent(current: SnapshotDetailRow) {
     val interaction = Modifier.combinedClickable(
       role = Role.Button,
       onClick = { performClick() },

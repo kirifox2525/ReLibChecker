@@ -6,7 +6,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
+import android.view.Gravity
+import android.view.PixelCopy
 import android.view.View
 import android.widget.FrameLayout
 import androidx.appcompat.view.ContextThemeWrapper
@@ -74,7 +79,7 @@ class CoreScreenshotTest(private val variant: String, private val locale: Locale
   }
 
   @Test
-  fun detailHeader() = checkView("detail-$variant") { context ->
+  fun detailHeader() = checkView("detail-$variant", hardware = true) { context ->
     DetailHeaderView(context).apply {
       install(GlobalContext.get().get(), {}, {})
       identity = DetailHeaderView.Identity(
@@ -95,7 +100,7 @@ class CoreScreenshotTest(private val variant: String, private val locale: Locale
         flipper.animationDuration = 0
         flipper.inAnimation = null
         flipper.outAnimation = null
-        activity.addContentView(sheet, FrameLayout.LayoutParams(720, FrameLayout.LayoutParams.WRAP_CONTENT))
+        attach(activity, sheet)
         sheet.viewTreeObserver.addOnPreDrawListener {
           if (flipper.displayedChildView.let { it is androidx.compose.ui.platform.ComposeView && it.width > 0 }) {
             ready.countDown()
@@ -106,10 +111,7 @@ class CoreScreenshotTest(private val variant: String, private val locale: Locale
       }
       check(ready.await(10, TimeUnit.SECONDS)) { "Library sheet did not finish loading" }
       instrumentation.waitForIdleSync()
-      val name = "library-$variant"
-      lateinit var actual: Bitmap
-      scenario.onActivity { actual = capture(name, sheet) }
-      compare(name, actual)
+      compare("library-$variant", copyFrame(scenario, sheet))
     }
   }
 
@@ -124,7 +126,7 @@ class CoreScreenshotTest(private val variant: String, private val locale: Locale
   }
 
   @Test
-  fun snapshotRow() = checkView(variant) { context ->
+  fun snapshotRow() = checkView(variant, hardware = true) { context ->
     val row = SnapshotAnalysisRow(context, false) {}
     val library = "libexample_rendering_engine.so"
     row.bind(
@@ -154,33 +156,58 @@ class CoreScreenshotTest(private val variant: String, private val locale: Locale
     return ContextThemeWrapper(instrumentation.targetContext.createConfigurationContext(config), R.style.AppTheme)
   }
 
-  private fun checkView(name: String, height: Int? = null, create: (Context) -> View) {
-    lateinit var actual: Bitmap
+  private fun checkView(name: String, height: Int? = null, hardware: Boolean = false, create: (Context) -> View) {
     ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
+      lateinit var view: View
       scenario.onActivity { activity ->
-        val context = themedContext()
-        val view = create(context)
-        activity.setContentView(view)
-        actual = capture(name, view, height)
+        view = create(themedContext())
+        attach(activity, view, height)
+      }
+      if (hardware) {
+        compare(name, copyFrame(scenario, view))
+      } else {
+        instrumentation.waitForIdleSync()
+        lateinit var actual: Bitmap
+        scenario.onActivity {
+          actual = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+          view.draw(Canvas(actual))
+        }
+        compare(name, actual)
       }
     }
-    compare(name, actual)
   }
 
-  private fun capture(name: String, view: View, height: Int? = null): Bitmap {
-    if (name != variant) {
-      val colors = view.context.obtainStyledAttributes(intArrayOf(android.R.attr.colorBackground))
-      view.setBackgroundColor(colors.getColor(0, Color.TRANSPARENT))
-      colors.recycle()
+  private fun attach(activity: TrackActivity, view: View, height: Int? = null) {
+    val colors = view.context.obtainStyledAttributes(intArrayOf(android.R.attr.colorBackground))
+    view.setBackgroundColor(colors.getColor(0, Color.TRANSPARENT))
+    colors.recycle()
+    val container = FrameLayout(activity)
+    container.addView(view, FrameLayout.LayoutParams(720, height ?: FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+    activity.setContentView(container)
+  }
+
+  // Miuix squircle corners use RuntimeShader, which cannot draw into a software Canvas.
+  private fun copyFrame(scenario: ActivityScenario<TrackActivity>, view: View): Bitmap {
+    val committed = CountDownLatch(1)
+    scenario.onActivity {
+      view.viewTreeObserver.registerFrameCommitCallback { committed.countDown() }
+      view.invalidate()
     }
-    val widthSpec = View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
-    val heightSpec = height?.let { View.MeasureSpec.makeMeasureSpec(it, View.MeasureSpec.EXACTLY) }
-      ?: View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.AT_MOST)
-    view.measure(widthSpec, heightSpec)
-    view.layout(0, 0, view.measuredWidth, view.measuredHeight)
-    val actual = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-    view.draw(Canvas(actual))
-    return actual
+    check(committed.await(10, TimeUnit.SECONDS)) { "No frame committed" }
+    val copied = CountDownLatch(1)
+    lateinit var bitmap: Bitmap
+    var result = PixelCopy.ERROR_UNKNOWN
+    scenario.onActivity { activity ->
+      val location = IntArray(2).also(view::getLocationInWindow)
+      val bounds = Rect(0, 0, view.width, view.height).apply { offset(location[0], location[1]) }
+      bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+      PixelCopy.request(activity.window, bounds, bitmap, {
+        result = it
+        copied.countDown()
+      }, Handler(Looper.getMainLooper()))
+    }
+    check(copied.await(10, TimeUnit.SECONDS) && result == PixelCopy.SUCCESS) { "PixelCopy failed: $result" }
+    return bitmap
   }
 
   private fun compare(name: String, actual: Bitmap) {
