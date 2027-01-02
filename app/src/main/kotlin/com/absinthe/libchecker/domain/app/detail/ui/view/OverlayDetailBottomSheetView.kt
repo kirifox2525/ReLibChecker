@@ -1,7 +1,6 @@
 package com.absinthe.libchecker.domain.app.detail.ui.view
 
 import android.content.Context
-import android.widget.ImageView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,20 +8,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import coil3.load
+import androidx.core.graphics.drawable.toDrawable
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.domain.app.detail.model.OverlayDetailAction
 import com.absinthe.libchecker.domain.app.detail.model.OverlayDetailBottomSheetDisplay
 import com.absinthe.libchecker.domain.app.detail.model.OverlayTargetPackageDisplay
+import com.absinthe.libchecker.domain.app.detail.ui.CopyableIcon
 import com.absinthe.libchecker.ui.components.AppIcon
-import com.absinthe.libchecker.utils.extensions.copyToClipboard
 import com.absinthe.libchecker.view.app.ComposeSheetBody
 import me.zhanghai.android.appiconloader.AppIconLoader
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -51,22 +50,11 @@ class OverlayDetailBottomSheetView(context: Context) : ComposeSheetBody(context,
         title = display.appName ?: display.packageName,
         summary = listOf(display.packageName, display.versionInfo, extra.type).joinToString("\n"),
         startAction = {
-          AndroidView(
-            factory = {
-              ImageView(it).apply {
-                setOnLongClickListener {
-                  copyToClipboard()
-                  true
-                }
-              }
-            },
-            modifier = Modifier.size(48.dp),
-            update = { icon ->
-              val loader = AppIconLoader(resources.getDimensionPixelSize(R.dimen.lib_detail_icon_size), false, context)
-              icon.load(display.applicationInfo?.let { loader.loadIcon(it) })
-              icon.contentDescription = display.appName
-            }
-          )
+          val icon = remember(display.applicationInfo) {
+            val loader = AppIconLoader(resources.getDimensionPixelSize(R.dimen.lib_detail_icon_size), false, context)
+            display.applicationInfo?.let { loader.loadIcon(it).toDrawable(resources) }
+          }
+          CopyableIcon(icon, display.appName ?: display.packageName, Modifier.size(48.dp))
         }
       )
       BasicComponent(

@@ -9,26 +9,29 @@ import android.graphics.Color
 import android.util.Base64
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.TextView
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.descendants
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.annotation.NATIVE
+import com.absinthe.libchecker.domain.app.detail.header.AppDetailHeaderTitleData
+import com.absinthe.libchecker.domain.app.detail.header.DetailHeaderExtraInfoState
+import com.absinthe.libchecker.domain.app.detail.header.DetailHeaderRenderState
 import com.absinthe.libchecker.domain.app.detail.model.LibraryDetailBottomSheetState
 import com.absinthe.libchecker.domain.app.detail.model.LibraryDetailHeaderDisplay
-import com.absinthe.libchecker.domain.app.detail.ui.view.DetailsTitleView
+import com.absinthe.libchecker.domain.app.detail.ui.view.DetailHeaderView
 import com.absinthe.libchecker.domain.app.detail.ui.view.LibDetailBottomSheetView
 import com.absinthe.libchecker.domain.snapshot.detail.model.SnapshotDetailItemDisplayData
 import com.absinthe.libchecker.domain.snapshot.detail.model.SnapshotDetailItemStatusDisplayData
-import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotDetailItemView
+import com.absinthe.libchecker.domain.snapshot.detail.ui.adapter.SnapshotDetailRow
+import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotAnalysisRow
 import com.absinthe.libchecker.domain.snapshot.model.ADDED
 import com.absinthe.libchecker.domain.snapshot.model.SnapshotDetailItem
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import com.absinthe.libchecker.domain.statistics.reference.model.LibReference
 import com.absinthe.libchecker.domain.statistics.reference.ui.view.LibReferenceTreemapView
-import com.absinthe.libchecker.view.app.AppIdentityHeaderRenderState
 import com.absinthe.libchecker.view.app.AppItemView
 import com.absinthe.libraries.utils.view.HeightAnimatableViewFlipper
 import java.io.ByteArrayOutputStream
@@ -40,6 +43,7 @@ import kotlin.math.abs
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
+import org.koin.core.context.GlobalContext
 
 @RunWith(Parameterized::class)
 class CoreScreenshotTest(private val variant: String, private val locale: Locale, private val night: Int, private val scale: Float) {
@@ -71,9 +75,12 @@ class CoreScreenshotTest(private val variant: String, private val locale: Locale
 
   @Test
   fun detailHeader() = checkView("detail-$variant") { context ->
-    DetailsTitleView(context).apply {
-      iconView.setImageResource(R.drawable.ic_logo)
-      renderIdentity(AppIdentityHeaderRenderState(label, label, packageName, "2.5.6 (2999)"))
+    DetailHeaderView(context).apply {
+      install(GlobalContext.get().get(), {}, {})
+      identity = DetailHeaderView.Identity(
+        DetailHeaderRenderState(0, AppDetailHeaderTitleData(packageName, label, label, "2.5.6 (2999)", false), DetailHeaderExtraInfoState.Empty),
+        context.getDrawable(R.drawable.ic_logo)?.toBitmap(96, 96)
+      ) { null }
     }
   }
 
@@ -89,9 +96,8 @@ class CoreScreenshotTest(private val variant: String, private val locale: Locale
         flipper.inAnimation = null
         flipper.outAnimation = null
         activity.addContentView(sheet, FrameLayout.LayoutParams(720, FrameLayout.LayoutParams.WRAP_CONTENT))
-        val message = sheet.context.getString(R.string.not_found)
         sheet.viewTreeObserver.addOnPreDrawListener {
-          if (sheet.descendants.filterIsInstance<TextView>().any { it.text == message && it.isShown && it.width > 0 }) {
+          if (flipper.displayedChildView.let { it is androidx.compose.ui.platform.ComposeView && it.width > 0 }) {
             ready.countDown()
           }
           true
@@ -100,7 +106,10 @@ class CoreScreenshotTest(private val variant: String, private val locale: Locale
       }
       check(ready.await(10, TimeUnit.SECONDS)) { "Library sheet did not finish loading" }
       instrumentation.waitForIdleSync()
-      checkView("library-$variant") { sheet }
+      val name = "library-$variant"
+      lateinit var actual: Bitmap
+      scenario.onActivity { actual = capture(name, sheet) }
+      compare(name, actual)
     }
   }
 
@@ -116,17 +125,20 @@ class CoreScreenshotTest(private val variant: String, private val locale: Locale
 
   @Test
   fun snapshotRow() = checkView(variant) { context ->
-    val row = SnapshotDetailItemView(context)
+    val row = SnapshotAnalysisRow(context, false) {}
     val library = "libexample_rendering_engine.so"
-    row.render(
-      SnapshotDetailItemDisplayData(
-        item = SnapshotDetailItem(library, library, "", ADDED, NATIVE),
-        title = library,
-        extra = "arm64-v8a · 128 KiB",
-        status = SnapshotDetailItemStatusDisplayData(R.drawable.ic_add, R.color.snapshot_status_added, R.string.snapshot_indicator_added),
-        description = library,
-        reportText = library,
-        ruleChip = null
+    row.bind(
+      SnapshotDetailRow.Item(
+        NATIVE,
+        SnapshotDetailItemDisplayData(
+          item = SnapshotDetailItem(library, library, "", ADDED, NATIVE),
+          title = library,
+          extra = "arm64-v8a · 128 KiB",
+          status = SnapshotDetailItemStatusDisplayData(R.drawable.ic_add, R.color.snapshot_status_added, R.string.snapshot_indicator_added),
+          description = library,
+          reportText = library,
+          ruleChip = null
+        )
       )
     )
     row
@@ -144,22 +156,34 @@ class CoreScreenshotTest(private val variant: String, private val locale: Locale
 
   private fun checkView(name: String, height: Int? = null, create: (Context) -> View) {
     lateinit var actual: Bitmap
-    instrumentation.runOnMainSync {
-      val context = themedContext()
-      val view = create(context)
-      if (name != variant) {
-        val colors = context.obtainStyledAttributes(intArrayOf(android.R.attr.colorBackground))
-        view.setBackgroundColor(colors.getColor(0, Color.TRANSPARENT))
-        colors.recycle()
+    ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
+      scenario.onActivity { activity ->
+        val context = themedContext()
+        val view = create(context)
+        activity.setContentView(view)
+        actual = capture(name, view, height)
       }
-      val widthSpec = View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
-      val heightSpec = height?.let { View.MeasureSpec.makeMeasureSpec(it, View.MeasureSpec.EXACTLY) }
-        ?: View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.AT_MOST)
-      view.measure(widthSpec, heightSpec)
-      view.layout(0, 0, view.measuredWidth, view.measuredHeight)
-      actual = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-      view.draw(Canvas(actual))
     }
+    compare(name, actual)
+  }
+
+  private fun capture(name: String, view: View, height: Int? = null): Bitmap {
+    if (name != variant) {
+      val colors = view.context.obtainStyledAttributes(intArrayOf(android.R.attr.colorBackground))
+      view.setBackgroundColor(colors.getColor(0, Color.TRANSPARENT))
+      colors.recycle()
+    }
+    val widthSpec = View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
+    val heightSpec = height?.let { View.MeasureSpec.makeMeasureSpec(it, View.MeasureSpec.EXACTLY) }
+      ?: View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.AT_MOST)
+    view.measure(widthSpec, heightSpec)
+    view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+    val actual = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+    view.draw(Canvas(actual))
+    return actual
+  }
+
+  private fun compare(name: String, actual: Bitmap) {
     val expected = runCatching {
       instrumentation.context.assets.open("screenshots/$name.png").use { requireNotNull(BitmapFactory.decodeStream(it)) }
     }.getOrElse { failure ->

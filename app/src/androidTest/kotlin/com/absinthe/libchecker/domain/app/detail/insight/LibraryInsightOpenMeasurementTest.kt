@@ -1,12 +1,9 @@
 package com.absinthe.libchecker.domain.app.detail.insight
 
 import android.content.Intent
-import android.graphics.Rect
 import android.os.SystemClock
-import android.view.ViewGroup
-import android.view.ViewTreeObserver
-import android.widget.TextView
-import androidx.core.view.descendants
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -27,8 +24,6 @@ import java.net.ServerSocket
 import java.net.SocketException
 import java.security.MessageDigest
 import java.util.UUID
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import okhttp3.Cache
@@ -40,6 +35,8 @@ import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
 
 class LibraryInsightOpenMeasurementTest {
+  @get:org.junit.Rule val compose = createEmptyComposeRule()
+
   @Test
   fun measuresColdAndWarmCatalogOnFirstVisibleInsight() {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -133,31 +130,18 @@ class LibraryInsightOpenMeasurementTest {
   }
 
   private fun openAndMeasure(scenario: ActivityScenario<AppDetailActivity>, expected: String): Double {
-    val drawn = CountDownLatch(1)
     lateinit var dialog: LibDetailDialogFragment
     var start = 0L
-    var visible = 0L
     scenario.onActivity {
       dialog = LibDetailDialogFragment.newInstance("libfixture.so", NATIVE, isValidLib = true, enableLibraryInsight = true)
       start = SystemClock.elapsedRealtimeNanos()
       dialog.showNow(it.supportFragmentManager, "measurement")
-      val root = dialog.requireView() as ViewGroup
-      root.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
-        override fun onPreDraw(): Boolean {
-          if (root.descendants.filterIsInstance<TextView>().any { view ->
-              view.isShown && view.text.contains(expected) && view.getGlobalVisibleRect(Rect())
-            }
-          ) {
-            visible = SystemClock.elapsedRealtimeNanos()
-            root.viewTreeObserver.removeOnPreDrawListener(this)
-            drawn.countDown()
-          }
-          return true
-        }
-      })
     }
     try {
-      assertTrue("SDK content never became visible", drawn.await(15, TimeUnit.SECONDS))
+      compose.waitUntil(15_000) {
+        compose.onAllNodes(hasText(expected, substring = true), useUnmergedTree = true).fetchSemanticsNodes().any { !it.boundsInWindow.isEmpty }
+      }
+      val visible = SystemClock.elapsedRealtimeNanos()
       return (visible - start) / 1e6
     } finally {
       scenario.onActivity { dialog.dismissNow() }

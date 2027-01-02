@@ -1,99 +1,59 @@
 package com.absinthe.libchecker.ui.app
 
-import android.view.View
-import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.appcompat.view.ContextThemeWrapper
-import androidx.core.view.isGone
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.model.AppPropItem
-import com.absinthe.libchecker.domain.app.detail.ui.view.AppPropItemView
-import com.absinthe.libchecker.domain.app.detail.ui.view.SignatureDetailItemView
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import com.absinthe.libchecker.domain.app.detail.ui.view.AppProperties
+import com.absinthe.libchecker.domain.app.detail.ui.view.DetailFact
+import com.absinthe.libchecker.domain.app.detail.ui.view.DetailFactView
+import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.GlobalContext
 
 @RunWith(AndroidJUnit4::class)
 class ReusableItemViewInstrumentedTest {
 
+  @get:org.junit.Rule val compose = createEmptyComposeRule()
+
   @Test
-  fun signatureRowAppliesContentSpacingDuringConstruction() {
-    val instrumentation = InstrumentationRegistry.getInstrumentation()
-
-    instrumentation.runOnMainSync {
-      val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
-      val result = runCatching { SignatureDetailItemView(context) }
-
-      assertNull(result.exceptionOrNull())
-      val content = result.getOrThrow().findTextViews()[1]
-      val expectedMargin = android.util.TypedValue.applyDimension(
-        android.util.TypedValue.COMPLEX_UNIT_DIP,
-        4f,
-        context.resources.displayMetrics
-      ).toInt()
-      assertEquals(expectedMargin, (content.layoutParams as LinearLayout.LayoutParams).topMargin)
+  fun signatureRowRebindReplacesTheValue() {
+    ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
+      lateinit var row: DetailFactView
+      scenario.onActivity { activity ->
+        row = DetailFactView(activity, GlobalContext.get().get())
+        activity.setContentView(row)
+        row.bind(DetailFact("SHA-256", "first digest"))
+      }
+      compose.onNodeWithText("first digest", substring = true).assertIsDisplayed()
+      compose.runOnIdle { row.bind(DetailFact("SHA-256", "second digest")) }
+      compose.onNodeWithText("second digest", substring = true).assertIsDisplayed()
+      compose.onNodeWithText("first digest", substring = true).assertDoesNotExist()
     }
   }
 
   @Test
   fun appPropRowDoesNotReserveHeightForEmptyTextLines() {
-    val instrumentation = InstrumentationRegistry.getInstrumentation()
-
-    instrumentation.runOnMainSync {
-      val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
-      val row = AppPropItemView(context).apply {
-        bind(
-          AppPropItem(
-            key = "android:name",
-            originalDisplayValue = "Example",
-            resource = null
-          )
-        ) {}
+    ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
+      scenario.onActivity { activity ->
+        val host = ComposeView(activity)
+        activity.setContentView(host)
+        host.setLibCheckerContent(GlobalContext.get().get()) {
+          AppProperties(listOf(AppPropItem("empty", "", null), AppPropItem("full", "value", null)), rememberLazyListState()) { _, _ -> }
+        }
       }
-
-      row.measureForTest()
-      val heightWithEmptyLines = row.measuredHeight
-      row.findEmptyTextViews().forEach { it.isGone = true }
-      row.measureForTest()
-
-      assertEquals(row.measuredHeight, heightWithEmptyLines)
+      val empty = compose.onNodeWithTag("property_empty").fetchSemanticsNode()
+      val full = compose.onNodeWithTag("property_full").fetchSemanticsNode()
+      assertTrue(empty.size.height < full.size.height)
+      compose.onNodeWithTag("detail_resource_preview").assertDoesNotExist()
     }
-  }
-
-  private fun View.measureForTest() {
-    measure(
-      View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
-      View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-    )
-  }
-
-  private fun View.findEmptyTextViews(): List<TextView> {
-    val result = mutableListOf<TextView>()
-    if (this is TextView && text.isNullOrEmpty()) {
-      result += this
-    }
-    if (this is ViewGroup) {
-      for (index in 0 until childCount) {
-        result += getChildAt(index).findEmptyTextViews()
-      }
-    }
-    return result
-  }
-
-  private fun View.findTextViews(): List<TextView> {
-    val result = mutableListOf<TextView>()
-    if (this is TextView) {
-      result += this
-    }
-    if (this is ViewGroup) {
-      for (index in 0 until childCount) {
-        result += getChildAt(index).findTextViews()
-      }
-    }
-    return result
   }
 }

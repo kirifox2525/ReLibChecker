@@ -89,6 +89,7 @@ internal class HomeFloatingNavigationController(
     }
     val clamped = progress.coerceIn(0f, 1f)
     padContentStartInset = (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * clamped
+    (binding.navView as? FloatingNavigationRailView)?.sidebarWidthPx = (padContentStartInset.value * resources.displayMetrics.density).roundToInt()
     val container = blurContainer ?: binding.container
     if (container.paddingStart != 0) {
       container.setPaddingRelative(0, container.paddingTop, container.paddingEnd, container.paddingBottom)

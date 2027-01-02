@@ -5,8 +5,6 @@ import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
@@ -15,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,20 +27,23 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.action.AppInstalledTimeDisplayData
+import com.absinthe.libchecker.domain.app.detail.feature.AppDetailFeatureAction
 import com.absinthe.libchecker.domain.app.detail.model.AppBundleDisplayData
 import com.absinthe.libchecker.domain.app.detail.model.AppBundleItem
 import com.absinthe.libchecker.domain.app.detail.model.AppInstallSourceBottomSheetDisplay
 import com.absinthe.libchecker.domain.app.detail.model.AppInstallSourceItemContent
 import com.absinthe.libchecker.domain.app.detail.model.AppInstallSourceItemDisplay
+import com.absinthe.libchecker.domain.app.detail.model.FeatureItem
+import com.absinthe.libchecker.domain.app.detail.model.FeatureItemIcon
 import com.absinthe.libchecker.domain.app.detail.ui.DetailFeatureListController
 import com.absinthe.libchecker.domain.snapshot.detail.model.SnapshotTitleDisplayData
 import com.absinthe.libchecker.domain.snapshot.detail.model.SnapshotTitlePackageSizeData
-import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotPackageChangeView
-import com.absinthe.libchecker.domain.snapshot.detail.ui.view.SnapshotTitleView
+import com.absinthe.libchecker.domain.snapshot.detail.ui.SnapshotDetailHeader
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import com.absinthe.libchecker.ui.app.BottomSheetRecyclerView
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.dex.DexOptimizationReader.DexFileOptimizationInfo
+import com.absinthe.libchecker.utils.extensions.dp
 import com.absinthe.libchecker.view.app.AppIconPlaceholder
 import com.absinthe.libchecker.view.app.BottomSheetScaffoldView
 import java.io.File
@@ -212,29 +214,6 @@ class SharedDetailViewsInstrumentedTest {
   }
 
   @Test
-  fun snapshotMessagesKeepGeometryInPage() = instrumentation.runOnMainSync {
-    val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
-    listOf(
-      Pair(R.drawable.ic_yes, R.string.snapshot_detail_new_install_title),
-      Pair(R.drawable.ic_no, R.string.snapshot_detail_deleted_title)
-    ).forEach { (icon, message) ->
-      val page = FrameLayout(context).apply { addView(SnapshotPackageChangeView(context, icon, message)) }
-      page.let { parent ->
-        parent.measureAndLayout()
-        val state = parent.children.filterIsInstance<SnapshotPackageChangeView>().single()
-        val image = state.getChildAt(0)
-        val text = state.getChildAt(1) as TextView
-        assertEquals(context.getString(message), text.text)
-        assertEquals(150.dp, image.width)
-        assertEquals(state.width / 8, state.paddingTop)
-        assertEquals(state.width / 2f, image.left + image.width / 2f, 0.5f)
-        assertEquals(image.bottom + 16.dp, text.top)
-        assertEquals(text.bottom + state.paddingBottom, state.height)
-      }
-    }
-  }
-
-  @Test
   fun installSectionsKeepCardBoundsCopyAndHiddenHeight() = withSourceSheet { sheet ->
     compose.runOnIdle {
       sheet.bind(AppInstallSourceBottomSheetDisplay(null, null, AppInstalledTimeDisplayData("2024", "2026"), DexFileOptimizationInfo("speed", "install"))) {}
@@ -306,47 +285,45 @@ class SharedDetailViewsInstrumentedTest {
   }
 
   @Test
-  fun featureLabelViewUsesFitXyScaleType() = instrumentation.runOnMainSync {
-    val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
-    val view = FeatureLabelView(context)
-    assertEquals(ImageView.ScaleType.FIT_XY, view.scaleType)
+  fun featureButtonRetainsTouchTargetAndRecyclesClick() {
+    ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
+      lateinit var view: FeatureLabelView
+      var clicks = 0
+      val context = instrumentation.targetContext
+      scenario.onActivity { activity ->
+        view = FeatureLabelView(activity)
+        activity.setContentView(FrameLayout(activity).apply { addView(view) })
+        view.bind(FeatureItem(R.string.agp, FeatureItemIcon.Resource(R.drawable.ic_gradle), AppDetailFeatureAction.Agp("1"))) { clicks++ }
+      }
+      val button = compose.onNodeWithContentDescription(context.getString(R.string.agp))
+      val bounds = button.assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+      assertTrue(bounds.width >= 48.dp - 1 && bounds.height >= 48.dp - 1)
+      button.performClick()
+      compose.runOnIdle { view.recycle() }
+      button.assertDoesNotExist()
+      assertEquals(1, clicks)
+    }
   }
 
   @Test
-  fun snapshotTitleKeepsTextAccessibilityAndCopyPolicyWhenRebound() = instrumentation.runOnMainSync {
-    val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
-    val title = SnapshotTitleView(context)
-    val data = SnapshotTitleDisplayData(
-      "App",
-      "com.example.app",
-      "1 → 2",
-      SnapshotTitlePackageSizeData("10 MB → 12 MB", 5),
-      "Target: 35 → 37"
-    )
-    title.render(data)
-    title.measureAndLayout()
-    assertEquals(data.appName, title.appNameView.text.toString())
-    assertEquals(data.packageName, title.packageNameView.text.toString())
-    assertEquals(data.versionInfo, title.versionInfoView.text.toString())
-    assertEquals(data.packageSize!!.text, title.packageSizeView.text.toString())
-    assertEquals(data.apis, title.apisView.text.toString())
-    assertEquals(data.appName, title.getChildAt(0).contentDescription)
-    val primaryTextViews = listOf(title.appNameView, title.packageNameView, title.versionInfoView)
-    assertTrue(primaryTextViews.all { it.isLongClickable })
-    assertTrue(title.versionInfoView.bottom <= title.apisView.top)
-    assertTrue(title.apisView.bottom <= title.packageSizeView.top)
-    assertEquals(title.versionInfoView.left, title.apisView.left)
-    assertEquals(title.apisView.left, title.packageSizeView.left)
-    val icon = title.getChildAt(0)
-    assertTrue(kotlin.math.abs(icon.top + icon.height / 2 - (title.appNameView.top + title.packageNameView.bottom) / 2) <= 1)
-    title.render(data.copy(packageSize = null, apis = ""))
-    assertEquals(View.GONE, title.packageSizeView.visibility)
-    assertEquals(View.GONE, title.apisView.visibility)
-    title.render(data)
-    assertTrue(primaryTextViews.all { it.isLongClickable })
+  fun snapshotTitleKeepsTextAccessibilityAndCopyPolicyWhenRebound() {
+    val title = androidx.compose.runtime.mutableStateOf("com.example.app")
+    val data = SnapshotTitleDisplayData("App", "com.example.app", "1 → 2", SnapshotTitlePackageSizeData("10 MB → 12 MB", 5), "Target: 35 → 37")
+    ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
+      scenario.onActivity { activity ->
+        val host = ComposeView(activity)
+        activity.setContentView(host)
+        host.setLibCheckerContent(GlobalContext.get().get()) {
+          SnapshotDetailHeader(data.copy(packageName = title.value), null, title.value == "changed") {}
+        }
+      }
+      compose.onNodeWithText("com.example.app").assertIsDisplayed().performSemanticsAction(SemanticsActions.OnLongClick)
+      compose.runOnIdle { title.value = "changed" }
+      compose.onNodeWithText("com.example.app").assertDoesNotExist()
+      compose.onNodeWithText("changed").assertIsDisplayed()
+      compose.onNodeWithText("12 MB", substring = true).assertIsDisplayed()
+    }
   }
-
-  private val Int.dp: Int get() = (this * instrumentation.targetContext.resources.displayMetrics.density + 0.5f).toInt()
 
   private fun ViewGroup.boundsOf(child: View) = Rect(0, 0, child.width, child.height).also {
     offsetDescendantRectToMyCoords(child, it)

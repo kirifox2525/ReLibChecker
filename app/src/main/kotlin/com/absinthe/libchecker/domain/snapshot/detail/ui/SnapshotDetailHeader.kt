@@ -13,10 +13,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.snapshot.detail.model.SnapshotTitleDisplayData
-import com.absinthe.libchecker.domain.snapshot.list.ui.toStyledAnnotatedString
 import com.absinthe.libchecker.ui.components.AppIcon
 import com.absinthe.libchecker.ui.components.DetailIdentityCard
 import com.absinthe.libchecker.ui.components.copyOnHold
+import com.absinthe.libchecker.ui.components.toStyledAnnotatedString
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme

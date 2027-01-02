@@ -12,6 +12,7 @@ class FloatingNavigationRailView @JvmOverloads constructor(
   FloatingNavigationBar {
   private val drag = NavigationDragController(this, vertical = true)
   internal var sidebar = false
+  internal var sidebarWidthPx = 0
   override var isFloating = false
   override var currentFloatingProgress = 0f
     private set

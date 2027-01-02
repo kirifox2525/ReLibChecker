@@ -6,8 +6,6 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.WindowManager
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.activity.ComponentDialog
 import androidx.activity.addCallback
 import androidx.compose.foundation.layout.Arrangement
@@ -25,19 +23,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import coil3.compose.AsyncImage
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.ui.base.LocalThemedListBackdrop
 import com.absinthe.libchecker.ui.base.LocalThemedListPopupTracker
 import com.absinthe.libchecker.ui.base.RootOverlayHostView
+import com.absinthe.libchecker.ui.components.toStyledAnnotatedString
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.LocalAppearance
 import com.absinthe.libchecker.ui.theme.isDarkTheme
@@ -130,16 +128,10 @@ internal fun FragmentActivity.detailMessage(
   extra: @Composable () -> Unit = {}
 ): Dialog = detailDialog(title) { close ->
   if (icon != null) {
-    AndroidView(factory = { ImageView(it).apply { setImageDrawable(icon) } }, modifier = Modifier.size(LcSize.listIcon))
+    AsyncImage(icon, null, Modifier.size(LcSize.listIcon))
   }
   if (message.isNotEmpty()) {
-    // Preserve HTML, bold labels and inline image spans from the feature analysis.
-    val color = MiuixTheme.colorScheme.onSurface.toArgb()
-    AndroidView(
-      factory = { TextView(it).apply { text = message } },
-      update = { it.setTextColor(color) },
-      modifier = Modifier.fillMaxWidth()
-    )
+    Text(message.toStyledAnnotatedString(), modifier = Modifier.fillMaxWidth(), style = MiuixTheme.textStyles.body1)
   }
   extra()
   Row(horizontalArrangement = Arrangement.spacedBy(LcSize.groupGap)) {

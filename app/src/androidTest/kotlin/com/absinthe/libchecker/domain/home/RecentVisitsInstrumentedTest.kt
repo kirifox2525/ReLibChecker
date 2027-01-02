@@ -196,7 +196,13 @@ class RecentVisitsInstrumentedTest {
         popup = RecentVisitsPopup(activity.binding.root, nav, tab, false, { clicked = it }, {}, {})
         popup.show(RecentVisitGroup(pinned = listOf(cached)))
       }
-      assertTrue(waitUntil { popup.field("progress") == 1f })
+      assertTrue(
+        waitUntil {
+          val rows = popup.field("rows") as ViewGroup
+          val target = rows.getChildAt(1)
+          popup.field("progress") == 1f && target != null && target.width > 0 && target.height > 0 && !rows.isLayoutRequested
+        }
+      )
       inst.runOnMainSync {
         val rows = popup.field("rows") as ViewGroup
         val target = rows.getChildAt(1)

@@ -15,7 +15,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.database.entity.LCItem
 import com.absinthe.libchecker.domain.app.detail.ui.view.AppBundleBottomSheetView
-import com.absinthe.libchecker.domain.app.detail.ui.view.AppPropsContentView
 import com.absinthe.libchecker.domain.app.detail.ui.view.LibDetailBottomSheetView
 import com.absinthe.libchecker.domain.home.ui.MainActivity
 import com.absinthe.libchecker.domain.statistics.chart.model.AndroidVersionLabelDisplayData
@@ -165,7 +164,6 @@ class BottomSheetRecyclerViewInstrumentedTest {
       val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
       val hosts = listOf(
         AppBundleBottomSheetView(context) {},
-        AppPropsContentView(context) {},
         LibDetailBottomSheetView(context),
         ClassifyDialogView(context)
       )

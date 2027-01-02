@@ -112,7 +112,7 @@ internal fun ImageView.loadStatisticIcon(
   }
 }
 
-private val StatisticDrawableIcon.drawableRes: Int
+internal val StatisticDrawableIcon.drawableRes: Int
   get() = when (this) {
     StatisticDrawableIcon.ABI -> R.drawable.ic_logo
     StatisticDrawableIcon.KOTLIN -> com.absinthe.lc.rulesbundle.R.drawable.ic_lib_kotlin

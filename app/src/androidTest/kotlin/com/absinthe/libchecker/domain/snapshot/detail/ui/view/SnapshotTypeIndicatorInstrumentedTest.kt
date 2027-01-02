@@ -1,34 +1,34 @@
 package com.absinthe.libchecker.domain.snapshot.detail.ui.view
 
 import android.graphics.Color
-import android.graphics.Outline
-import android.view.View
-import androidx.appcompat.view.ContextThemeWrapper
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import com.absinthe.libchecker.R
+import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SnapshotTypeIndicatorInstrumentedTest {
+  @get:org.junit.Rule val compose = createEmptyComposeRule()
+
   @Test
-  fun thinColorLabelUsesHalfHeightForItsRoundedOutline() {
-    val instrumentation = InstrumentationRegistry.getInstrumentation()
-    instrumentation.runOnMainSync {
-      val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
-      val indicator = SnapshotTypeIndicatorView(context)
-      indicator.setIndicatorInfo("Added", null, Color.GREEN)
-      indicator.measure(
-        View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.AT_MOST),
-        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-      )
-      indicator.layout(0, 0, indicator.measuredWidth, indicator.measuredHeight)
-      val label = indicator.getChildAt(2)
-      val outline = Outline()
-      label.outlineProvider.getOutline(label, outline)
-      assertEquals(label.height / 2f, outline.radius, 0.01f)
+  fun indicatorRebindUpdatesTheVisibleAndSpokenStatus() {
+    ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
+      lateinit var indicator: SnapshotTypeIndicatorView
+      scenario.onActivity { activity ->
+        indicator = SnapshotTypeIndicatorView(activity)
+        indicator.setIndicatorInfo("Added", null, Color.GREEN)
+        activity.setContentView(indicator)
+      }
+      compose.onNodeWithText("Added").assertIsDisplayed()
+      compose.runOnIdle { indicator.setIndicatorInfo("Removed", null, Color.RED) }
+      compose.onNodeWithText("Removed").assertIsDisplayed()
+      compose.onNodeWithText("Added").assertDoesNotExist()
+      assertEquals("Removed", indicator.contentDescription)
     }
   }
 }

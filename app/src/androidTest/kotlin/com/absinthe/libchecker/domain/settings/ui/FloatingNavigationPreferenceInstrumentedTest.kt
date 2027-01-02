@@ -184,7 +184,8 @@ class FloatingNavigationPreferenceInstrumentedTest {
       instrumentation.runOnMainSync { activity.setFloatingNavBarEnabled(false) }
       assertTrue(waitUntil(instrumentation) { (nav as FloatingNavigationBar).currentFloatingProgress == 0f })
       compose.homeTab(HomeDestination.SETTINGS).assertIsSelected()
-      compose.homeTab(HomeDestination.APP_LIST).performTouchInput { click() }
+      compose.waitUntil(10_000) { compose.homeTab(HomeDestination.APP_LIST).isDisplayed() }
+      compose.homeTab(HomeDestination.APP_LIST).assertIsDisplayed().performTouchInput { click() }
       assertTrue(waitUntil(instrumentation) { activity.currentPageIndex == 0 })
       instrumentation.runOnMainSync { activity.setFloatingNavBarEnabled(true) }
       assertTrue(waitUntil(instrumentation) { (nav as FloatingNavigationBar).currentFloatingProgress == 1f })

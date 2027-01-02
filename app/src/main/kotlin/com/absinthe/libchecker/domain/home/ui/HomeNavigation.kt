@@ -118,8 +118,7 @@ internal fun HomeNavigation(
       expanded = false,
       color = if (floating) MiuixTheme.colorScheme.surfaceContainer else MiuixTheme.colorScheme.surface,
       showDivider = !floating,
-      defaultWindowInsetsPadding = false,
-      minWidth = 0.dp
+      defaultWindowInsetsPadding = false
     ) {
       HomeDestination.entries.forEach { page ->
         key(page) {

@@ -1,6 +1,7 @@
 package com.absinthe.libchecker.domain.snapshot.list.ui
 
 import androidx.compose.ui.graphics.Color
+import com.absinthe.libchecker.ui.components.toStyledAnnotatedString
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

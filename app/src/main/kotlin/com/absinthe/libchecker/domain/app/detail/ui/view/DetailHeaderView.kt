@@ -4,31 +4,31 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
-import android.view.View
 import android.widget.FrameLayout
-import android.widget.ImageView
-import androidx.appcompat.widget.AppCompatImageView
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -38,20 +38,21 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.absinthe.libchecker.R
+import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.domain.app.detail.header.AppDetailHeaderTitleData
 import com.absinthe.libchecker.domain.app.detail.header.DetailHeaderExtraInfoState
 import com.absinthe.libchecker.domain.app.detail.header.DetailHeaderRenderState
 import com.absinthe.libchecker.domain.app.detail.ui.adapter.node.AbiLabelNode
-import com.absinthe.libchecker.domain.app.detail.ui.setDetailIconLongClick
+import com.absinthe.libchecker.domain.app.detail.ui.inspectDetailIcon
 import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.components.DetailIdentityCard
 import com.absinthe.libchecker.ui.components.copyOnHold
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.extensions.copyToClipboard
-import com.absinthe.libraries.utils.utils.AntiShakeUtils
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -116,27 +117,24 @@ private fun HeaderIdentity(identity: DetailHeaderView.Identity, onAppInfo: (Stri
   val name = title.appName?.takeIf(String::isNotBlank)
   val colors = MiuixTheme.colorScheme
   Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-    AndroidView(
-      factory = { context ->
-        AppCompatImageView(context).apply {
-          scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-      },
-      update = { image ->
-        image.setDetailIconLongClick(loadIcon = loadIcon)
-        if (bitmap == null) image.setImageResource(R.drawable.ic_icon_blueprint) else image.setImageBitmap(bitmap)
-        image.contentDescription = title.title
-        image.setOnClickListener(
-          if (title.isAppInfoAvailable) {
-            View.OnClickListener {
-              if (!AntiShakeUtils.isInvalidClick(it)) onAppInfo(title.packageName)
-            }
-          } else {
-            null
+    val context = LocalContext.current
+    val pixels = with(LocalDensity.current) { LcSize.detailIcon.roundToPx() }
+    val inspect = { context.inspectDetailIcon(pixels, bitmap, loadIcon = loadIcon) }
+    val interaction = if (title.isAppInfoAvailable) {
+      Modifier.combinedClickable(onLongClick = inspect, onClick = { onAppInfo(title.packageName) })
+    } else {
+      Modifier.pointerInput(identity) { detectTapGestures(onLongPress = { inspect() }) }
+        .semantics {
+          onLongClick {
+            inspect()
+            true
           }
-        )
-      },
-      modifier = Modifier.size(LcSize.detailIcon)
+        }
+    }
+    Image(
+      painter = if (bitmap != null) remember(bitmap) { BitmapPainter(bitmap.asImageBitmap()) } else painterResource(R.drawable.ic_icon_blueprint),
+      contentDescription = title.title,
+      modifier = Modifier.size(LcSize.detailIcon).then(interaction)
     )
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
       val heading = name ?: title.packageName.ifBlank { title.title }
@@ -230,21 +228,23 @@ private fun HeaderMetric(label: String, value: String, copyText: String, onClick
   } else {
     Modifier.testTag("detail_bundle").combinedClickable(role = Role.Button, onLongClick = { context.copyToClipboard(copyText) }, onClick = onClick)
   }
-  Row(
-    Modifier.clip(RoundedCornerShape(12.dp)).background(colors.surface).then(action)
-      .heightIn(min = if (onClick != null) 48.dp else 32.dp).padding(horizontal = 10.dp, vertical = 4.dp),
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
-    verticalAlignment = Alignment.CenterVertically
-  ) {
-    Text(text, color = if (onClick == null) colors.onSurface else colors.primary, style = MiuixTheme.textStyles.body2)
-    if (onClick != null) {
-      Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(16.dp), tint = colors.primary)
+  Card(cornerRadius = 12.dp, colors = CardDefaults.defaultColors(color = colors.surface)) {
+    Row(
+      Modifier.then(action)
+        .heightIn(min = if (onClick != null) 48.dp else 32.dp).padding(horizontal = 10.dp, vertical = 4.dp),
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      Text(text, color = if (onClick == null) colors.onSurface else colors.primary, style = MiuixTheme.textStyles.body2)
+      if (onClick != null) {
+        Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(16.dp), tint = colors.primary)
+      }
     }
   }
 }
 
 @Composable
-private fun AbiBadges(abis: List<AbiLabelNode>, tint: Boolean) {
+internal fun AbiBadges(abis: List<AbiLabelNode>, tint: Boolean) {
   val colors = MiuixTheme.colorScheme
   FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     abis.forEach { abi ->
@@ -271,4 +271,18 @@ private fun AbiBadges(abis: List<AbiLabelNode>, tint: Boolean) {
       }
     }
   }
+}
+
+internal fun detailAbiIcon(abi: Int): Int = when (abi) {
+  Constants.ARMV8 -> R.drawable.ic_abi_label_arm64_v8a
+  Constants.ARMV7 -> R.drawable.ic_abi_label_armeabi_v7a
+  Constants.ARMV5 -> R.drawable.ic_abi_label_armeabi
+  Constants.X86_64 -> R.drawable.ic_abi_label_x86_64
+  Constants.X86 -> R.drawable.ic_abi_label_x86
+  Constants.MIPS64 -> R.drawable.ic_abi_label_mips64
+  Constants.MIPS -> R.drawable.ic_abi_label_mips
+  Constants.RISCV64 -> R.drawable.ic_abi_label_riscv64
+  Constants.RISCV32 -> R.drawable.ic_abi_label_riscv32
+  Constants.MULTI_ARCH -> R.drawable.ic_abi_label_multi_arch
+  else -> throw IllegalArgumentException("wrong abi label")
 }

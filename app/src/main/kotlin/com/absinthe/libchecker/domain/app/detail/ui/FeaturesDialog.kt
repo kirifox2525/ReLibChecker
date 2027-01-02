@@ -3,22 +3,26 @@ package com.absinthe.libchecker.domain.app.detail.ui
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.text.Html
-import android.text.style.ImageSpan
-import android.widget.ImageView
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp as composeDp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.text.bold
 import androidx.core.text.buildSpannedString
-import androidx.core.text.inSpans
 import androidx.fragment.app.FragmentActivity
+import coil3.compose.AsyncImage
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.domain.app.detail.feature.FeatureDialogSpec
@@ -31,10 +35,10 @@ import com.absinthe.libchecker.domain.app.detail.ui.dialog.detailMessage
 import com.absinthe.libchecker.ui.theme.LcSize
 import com.absinthe.libchecker.utils.Telemetry
 import com.absinthe.libchecker.utils.UiUtils
-import com.absinthe.libchecker.utils.extensions.copyToClipboard
-import com.absinthe.libchecker.utils.extensions.dp
+import com.absinthe.libchecker.utils.extensions.copyBitmapToClipboard
 import com.absinthe.libchecker.utils.extensions.putArguments
 import top.yukonga.miuix.kmp.basic.Badge
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -61,24 +65,19 @@ object FeaturesDialog {
         if (isNotEmpty()) append("\n\n")
         append(Html.fromHtml(context.getString(messageRes), Html.FROM_HTML_MODE_COMPACT))
       }
-      spec.items?.forEach { item ->
-        if (isNotEmpty()) append("\n\n")
-        spec.itemIconRes?.let { res ->
-          context.getDrawable(res)?.let { itemIcon ->
-            itemIcon.setBounds(0, 0, 16.dp, 16.dp)
-            inSpans(ImageSpan(itemIcon, ImageSpan.ALIGN_BASELINE)) { append("\uFFFC") }
-            append(" ")
-          }
-        }
-        bold { append(item.label.resolve(context)) }
-        append("\n")
-        append(item.value ?: context.getString(R.string.lib_permission_description_not_provided))
-      }
     }
     val title = spec.titleEntries?.joinToString(", ") { entry ->
       "${entry.label.resolve(context)} ${entry.value.orEmpty()}"
     } ?: context.getString(spec.titleRes)
-    val dialog = context.detailMessage(title, message, icon, spec.sourceUrl)
+    val dialog = context.detailMessage(title, message, icon, spec.sourceUrl) {
+      spec.items?.forEach { item ->
+        BasicComponent(
+          title = item.label.resolve(context),
+          summary = item.value ?: context.getString(R.string.lib_permission_description_not_provided),
+          startAction = { spec.itemIconRes?.let { AsyncImage(it, null, Modifier.size(16.composeDp)) } }
+        )
+      }
+    }
     (context as? BaseAppDetailActivity)?.bindFeatureDialog(dialog)
     Telemetry.recordEvent(
       Constants.Event.FEATURE_DIALOG,
@@ -113,19 +112,7 @@ object FeaturesDialog {
       ) {
         dialogDrawables.forEachIndexed { index, drawable ->
           Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            AndroidView(
-              factory = { ctx ->
-                ImageView(ctx).apply {
-                  setImageDrawable(drawable)
-                  contentDescription = title
-                  setOnLongClickListener {
-                    copyToClipboard()
-                    true
-                  }
-                }
-              },
-              modifier = Modifier.size(LcSize.listIcon)
-            )
+            CopyableIcon(drawable, title, Modifier.size(LcSize.listIcon))
             if (isFirstMonochrome && index == 0) {
               Badge { Text(context.getString(R.string.dialog_themed), color = MiuixTheme.colorScheme.onError) }
             }
@@ -139,4 +126,31 @@ object FeaturesDialog {
       mapOf(Telemetry.Param.CONTENT to context.getString(titleRes))
     )
   }
+}
+
+@Composable
+internal fun CopyableIcon(drawable: Drawable?, label: String, modifier: Modifier) {
+  val context = LocalContext.current
+  val copy = {
+    drawable?.let { image ->
+      runCatching { image.toBitmap() }.getOrNull()?.let { context.copyBitmapToClipboard(it) }
+    }
+    Unit
+  }
+  AsyncImage(
+    model = drawable,
+    contentDescription = label,
+    modifier = if (drawable == null) {
+      modifier
+    } else {
+      modifier.pointerInput(drawable) {
+        detectTapGestures(onLongPress = { copy() })
+      }.semantics {
+        onLongClick {
+          copy()
+          true
+        }
+      }
+    }
+  )
 }

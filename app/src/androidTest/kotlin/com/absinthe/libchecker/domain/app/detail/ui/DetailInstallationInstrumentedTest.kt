@@ -9,7 +9,6 @@ import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
-import android.widget.ImageView
 import androidx.appcompat.app.AlertDialog
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -206,10 +205,7 @@ class DetailInstallationInstrumentedTest {
     val icon = AdaptiveIconDrawable(ColorDrawable(android.graphics.Color.RED), ColorDrawable(android.graphics.Color.BLUE))
     val copied = mutableListOf<android.graphics.Bitmap>()
     scenario.onActivity { host ->
-      val source = ImageView(host)
-      source.layout(0, 0, 96, 96)
-      source.setDetailIconLongClick(copy = { copied.add(it) }) { icon }
-      assertTrue(source.performLongClick())
+      host.inspectDetailIcon(size = 96, bitmap = null, copy = { copied.add(it) }) { icon }
     }
     compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("detail_dialog")).fetchSemanticsNodes().isNotEmpty() }
     for (label in listOf(R.string.adaptive_icon_copy_full, R.string.adaptive_icon_copy_background, R.string.adaptive_icon_copy_foreground)) {

@@ -1,121 +1,84 @@
 package com.absinthe.libchecker.domain.app.detail.ui.view
 
-import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.drawable.Drawable
 import android.view.ViewGroup
-import androidx.appcompat.widget.AppCompatImageButton
-import com.absinthe.libchecker.R
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.AbstractComposeView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.absinthe.libchecker.domain.app.detail.model.FeatureItem
 import com.absinthe.libchecker.domain.app.detail.model.FeatureItemIcon
-import com.absinthe.libchecker.utils.OsUtils
-import com.absinthe.libchecker.utils.UiUtils
-import com.absinthe.libchecker.utils.extensions.animatedBlurAction
-import com.absinthe.libchecker.utils.extensions.dp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import com.absinthe.libchecker.utils.extensions.dp as viewDp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-class FeatureLabelView(context: Context) : AppCompatImageButton(context) {
-
-  private var drawables: List<Drawable> = emptyList()
-  private var currentIndex = 0
-  private var iconSwitchJob: Job? = null
-  private var iconSwitchAnimator: ValueAnimator? = null
-  private val coroutineScope = CoroutineScope(Dispatchers.Main)
-  private val innerIconSize = 24.dp
+class FeatureLabelView(context: Context) : AbstractComposeView(context) {
+  private var feature by mutableStateOf<FeatureItem?>(null)
 
   init {
-    layoutParams = ViewGroup.MarginLayoutParams(48.dp, 48.dp)
-    setPadding(12.dp, 12.dp, 12.dp, 12.dp)
-    setBackgroundResource(R.drawable.ripple_feature_label_36dp)
-    scaleType = ScaleType.FIT_XY
-    clipToOutline = false
+    layoutParams = ViewGroup.MarginLayoutParams(48.viewDp, 48.viewDp)
+    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
   }
 
   fun bind(item: FeatureItem, onClick: (FeatureItem) -> Unit) {
-    recycle()
+    feature = item
     contentDescription = item.titleRes.takeIf { it != 0 }?.let(context::getString)
-    when (val icon = item.icon) {
-      is FeatureItemIcon.Resource -> icon.tint?.let {
-        setImageDrawable(UiUtils.changeDrawableColor(context, icon.res, it))
-      } ?: run {
-        setImageResource(icon.res)
-      }
-
-      is FeatureItemIcon.Drawables -> initDrawables(icon.values)
-    }
     setOnClickListener { onClick(item) }
   }
 
   fun recycle() {
-    stopIconSwitchTask()
-    drawables = emptyList()
-    currentIndex = 0
+    feature = null
     contentDescription = null
-    setImageDrawable(null)
     setOnClickListener(null)
+    isClickable = false
   }
 
-  private fun initDrawables(drawables: List<Drawable>) {
-    this.drawables = drawables.map { drawable ->
-      (drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable.mutate()).apply {
-        setBounds(0, 0, innerIconSize, innerIconSize)
-      }
-    }
-    currentIndex = 0
-    this.drawables.firstOrNull()?.let(::setImageDrawable)
-    if (isAttachedToWindow) {
-      startIconSwitchTask()
-    }
-  }
+  @Composable
+  override fun Content() {
+    val item = feature ?: return
+    val label = item.titleRes.takeIf { it != 0 }?.let { stringResource(it) }
+    IconButton(
+      onClick = { if (feature == item) performClick() },
+      modifier = Modifier.size(48.dp),
+      backgroundColor = MiuixTheme.colorScheme.secondaryContainer
+    ) {
+      when (val icon = item.icon) {
+        is FeatureItemIcon.Resource -> AsyncImage(
+          model = icon.res,
+          contentDescription = label,
+          modifier = Modifier.size(24.dp),
+          contentScale = ContentScale.FillBounds,
+          colorFilter = icon.tint?.let { ColorFilter.tint(Color(it)) }
+        )
 
-  private fun startIconSwitchTask() {
-    stopIconSwitchTask()
-    val drawableList = drawables
-    if (drawableList.isEmpty()) return
-
-    setImageDrawable(drawableList[0])
-    if (drawableList.size <= 1) return
-
-    iconSwitchJob = coroutineScope.launch {
-      while (isActive) {
-        currentIndex = (currentIndex + 1) % drawableList.size
-        iconSwitchAnimator = animatedBlurAction {
-          setImageDrawable(drawableList[currentIndex])
+        is FeatureItemIcon.Drawables -> {
+          val images = icon.values
+          var index by remember(images) { mutableIntStateOf(0) }
+          LaunchedEffect(images) {
+            while (images.size > 1) {
+              delay(3000)
+              index = (index + 1) % images.size
+            }
+          }
+          Crossfade(images.getOrNull(index), label = "feature icon") { drawable ->
+            AsyncImage(drawable, label, Modifier.size(24.dp), contentScale = ContentScale.FillBounds)
+          }
         }
-        delay(3000)
       }
     }
-  }
-
-  private fun stopIconSwitchTask() {
-    iconSwitchJob?.cancel()
-    iconSwitchJob = null
-    iconSwitchAnimator?.cancel()
-    iconSwitchAnimator = null
-    if (OsUtils.atLeastS()) {
-      setRenderEffect(null)
-    }
-    alpha = 1f
-  }
-
-  override fun onAttachedToWindow() {
-    super.onAttachedToWindow()
-    if (drawables.isNotEmpty()) {
-      (parent as? ViewGroup)?.let {
-        it.clipChildren = false
-        it.clipToPadding = false
-      }
-      startIconSwitchTask()
-    }
-  }
-
-  override fun onDetachedFromWindow() {
-    super.onDetachedFromWindow()
-    stopIconSwitchTask()
   }
 }

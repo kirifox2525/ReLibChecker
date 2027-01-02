@@ -9,7 +9,6 @@ import android.util.Base64
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.core.view.descendants
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
@@ -130,7 +129,8 @@ class LibraryInsightInstrumentedTest {
         var firstDialog: LibDetailDialogFragment? = null
         val deadline = SystemClock.elapsedRealtime() + 15_000
         do {
-          var visible = false
+          val visible = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
+            ?.findAccessibilityNodeInfosByText(version.orEmpty())?.any { it.isVisibleToUser && it.text?.toString() == version } == true
           scenario.onActivity { activity ->
             if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || activity.supportFragmentManager.isStateSaved) return@onActivity
             if (firstDialog == null && ViewModelProvider(activity)[DetailViewModel::class.java].isPackageInfoAvailable()) {
@@ -138,7 +138,6 @@ class LibraryInsightInstrumentedTest {
                 .also { it.showNow(activity.supportFragmentManager, "firstOpen") }
             }
             val root = firstDialog?.view as? ViewGroup ?: return@onActivity
-            visible = root.descendants.filterIsInstance<TextView>().any { it.text.toString() == version && it.isShown && it.getGlobalVisibleRect(Rect()) }
             if (visible) {
               assertFalse("Description spinner remained visible", root.descendants.any { it is RuleLoadingView && it.isShown })
             }

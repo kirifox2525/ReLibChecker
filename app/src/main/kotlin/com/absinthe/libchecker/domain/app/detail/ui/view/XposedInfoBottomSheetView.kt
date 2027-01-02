@@ -1,8 +1,6 @@
 package com.absinthe.libchecker.domain.app.detail.ui.view
 
 import android.content.Context
-import android.widget.ImageView
-import androidx.appcompat.widget.AppCompatImageView
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -17,10 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import coil3.load
-import coil3.request.crossfade
-import coil3.request.error as errorDrawable
+import coil3.compose.AsyncImage
 import coil3.request.placeholder
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.model.XposedInfoAction
@@ -31,6 +26,7 @@ import com.absinthe.libchecker.view.app.AppIconPlaceholder
 import com.absinthe.libchecker.view.app.ComposeSheetBody
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.TooltipBox
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
@@ -65,11 +61,7 @@ class XposedInfoBottomSheetView(context: Context) : ComposeSheetBody(context, R.
             bottomAction = {
               Row(Modifier.horizontalScroll(rememberScrollState())) {
                 item.apps.forEach { app ->
-                  AndroidView(
-                    factory = { AppCompatImageView(it) },
-                    modifier = Modifier.size(48.dp).padding(6.dp),
-                    update = { it.bindScopeIcon(app) }
-                  )
+                  ScopeIcon(app)
                 }
               }
             }
@@ -80,13 +72,16 @@ class XposedInfoBottomSheetView(context: Context) : ComposeSheetBody(context, R.
   }
 }
 
-internal fun ImageView.bindScopeIcon(app: XposedScopeAppDisplay) {
+@Composable
+internal fun ScopeIcon(app: XposedScopeAppDisplay) {
   val label = if (app.label == app.packageName) app.packageName else "${app.label}\n${app.packageName}"
-  contentDescription = label
-  tooltipText = label
-  load(app.packageInfo ?: AppIconPlaceholder.resourceId) {
-    placeholder(AppIconPlaceholder.resourceId)
-    errorDrawable(AppIconPlaceholder.resourceId)
-    crossfade(false)
+  TooltipBox(text = label) {
+    AsyncImage(
+      model = app.packageInfo ?: AppIconPlaceholder.resourceId,
+      contentDescription = label,
+      placeholder = painterResource(R.drawable.ic_icon_blueprint),
+      error = painterResource(R.drawable.ic_icon_blueprint),
+      modifier = Modifier.size(48.dp).padding(6.dp)
+    )
   }
 }

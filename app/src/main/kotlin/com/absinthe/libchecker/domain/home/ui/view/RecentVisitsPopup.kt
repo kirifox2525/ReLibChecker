@@ -407,18 +407,26 @@ class RecentVisitsPopup(
     val anchorLocation = IntArray(2).also(anchorIcon::getLocationOnScreen)
     val navLocation = IntArray(2).also(navigation::getLocationOnScreen)
     val visible = Rect().also(host::getWindowVisibleDisplayFrame)
+    // A glass rail fills the host even when only the top tabs are visible.
+    val overlayRail = (navigation as? FloatingNavigationRailView)?.takeIf { it.sidebar }
+    val railWidth = overlayRail?.sidebarWidthPx ?: navigation.width
+    val railLeft = if (overlayRail != null && overlayRail.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+      navLocation[0] + navigation.width - railWidth
+    } else {
+      navLocation[0]
+    }
     surface.tailEdge = when {
       !sideNavigation -> Gravity.BOTTOM
-      navLocation[0] + navigation.width / 2 < visible.centerX() -> Gravity.LEFT
+      railLeft + railWidth / 2 < visible.centerX() -> Gravity.LEFT
       else -> Gravity.RIGHT
     }
     val left = maxOf(
       maxOf(0, visible.left - origin[0]) + dp(16),
-      if (surface.tailEdge == Gravity.LEFT) navLocation[0] + navigation.width - origin[0] + dp(4) else 0
+      if (surface.tailEdge == Gravity.LEFT) railLeft + railWidth - origin[0] + dp(4) else 0
     )
     val right = minOf(
       minOf(overlay.width, visible.right - origin[0]) - dp(16),
-      if (surface.tailEdge == Gravity.RIGHT) navLocation[0] - origin[0] - dp(4) else overlay.width
+      if (surface.tailEdge == Gravity.RIGHT) railLeft - origin[0] - dp(4) else overlay.width
     )
     val top = maxOf(0, visible.top - origin[1]) + dp(16)
     val bottom = if (!sideNavigation) {
@@ -597,20 +605,23 @@ class RecentVisitsPopup(
       contentClip.reset()
       contentClip.addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
       val floatingProgress = (navigation as? FloatingNavigationBar)?.currentFloatingProgress ?: 0f
-      if (floatingProgress > 0f) {
-        // Match the fill path inside the translucent navigation stroke.
-        val inset = resources.displayMetrics.density * floatingProgress / 2f
-        navigationCutout.setG2Shape(
-          navX + inset,
-          navY + inset,
-          navX + navigation.width - inset,
-          navY + navigation.height - inset,
-          (navigation.height / 2f - inset) * floatingProgress,
-          cornerSmoothing = if (navigation is com.absinthe.libchecker.view.app.FloatingBottomNavigationView) 0f else null
-        )
-        contentClip.addPath(navigationCutout)
-      } else {
-        contentClip.addRect(navX, navY, navX + navigation.width, navY + navigation.height, Path.Direction.CW)
+      // The full-screen glass host is not a cutout in the scrim.
+      if (navigation !is FloatingNavigationRailView || !navigation.sidebar) {
+        if (floatingProgress > 0f) {
+          // Match the fill path inside the translucent navigation stroke.
+          val inset = resources.displayMetrics.density * floatingProgress / 2f
+          navigationCutout.setG2Shape(
+            navX + inset,
+            navY + inset,
+            navX + navigation.width - inset,
+            navY + navigation.height - inset,
+            (navigation.height / 2f - inset) * floatingProgress,
+            cornerSmoothing = if (navigation is com.absinthe.libchecker.view.app.FloatingBottomNavigationView) 0f else null
+          )
+          contentClip.addPath(navigationCutout)
+        } else {
+          contentClip.addRect(navX, navY, navX + navigation.width, navY + navigation.height, Path.Direction.CW)
+        }
       }
       val window = context.activity?.window
       if (!OsUtils.atLeastS() || !host.isHardwareAccelerated || window == null) {

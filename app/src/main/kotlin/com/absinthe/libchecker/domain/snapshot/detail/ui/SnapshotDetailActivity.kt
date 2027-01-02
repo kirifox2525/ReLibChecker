@@ -1,13 +1,14 @@
 package com.absinthe.libchecker.domain.snapshot.detail.ui
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -56,11 +57,9 @@ import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.Telemetry
 import com.absinthe.libchecker.utils.extensions.applySystemBarsPadding
 import com.absinthe.libchecker.utils.extensions.copyToClipboard
-import com.absinthe.libchecker.utils.extensions.getColorByAttr
 import com.absinthe.libchecker.utils.extensions.unsafeLazy
 import com.absinthe.libchecker.utils.showToast
 import com.absinthe.libraries.utils.utils.AntiShakeUtils
-import com.google.android.material.R as MaterialR
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -72,6 +71,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Document
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
 
 const val EXTRA_ICON = "EXTRA_ICON"
 
@@ -123,8 +124,8 @@ class SnapshotDetailActivity : CheckPackageOnResumingActivity<ActivitySnapshotDe
         diffTextStyle.copy(
           highlightColor = null,
           emphasizeDiffs = false,
-          arrowColor = Color.BLACK,
-          metricDeltaColor = Color.BLACK
+          arrowColor = diffTextStyle.arrowColor,
+          metricDeltaColor = diffTextStyle.metricDeltaColor
         )
       } else {
         diffTextStyle
@@ -261,15 +262,16 @@ class SnapshotDetailActivity : CheckPackageOnResumingActivity<ActivitySnapshotDe
   }
 
   private fun buildDiffTextStyle(): SnapshotDetailDiffTextStyle {
+    val colors = if (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) darkColorScheme() else lightColorScheme()
     return SnapshotDetailDiffTextStyle(
       highlightColor = if ((viewModel.options and SnapshotOptions.DIFF_HIGHLIGHT) > 0) {
-        getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
+        colors.primary.toArgb()
       } else {
         null
       },
       emphasizeDiffs = (viewModel.options and SnapshotOptions.DIFF_EMPHASIS) > 0,
-      arrowColor = getColorByAttr(MaterialR.attr.colorOnSurface),
-      metricDeltaColor = getColorByAttr(MaterialR.attr.colorOnSurface)
+      arrowColor = colors.onSurface.toArgb(),
+      metricDeltaColor = colors.onSurface.toArgb()
     )
   }
 

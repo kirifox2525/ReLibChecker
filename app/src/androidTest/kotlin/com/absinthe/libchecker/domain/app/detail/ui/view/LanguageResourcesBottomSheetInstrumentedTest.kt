@@ -1,122 +1,77 @@
 package com.absinthe.libchecker.domain.app.detail.ui.view
 
-import android.view.View
-import android.widget.TextView
-import androidx.core.view.children
-import androidx.core.view.descendants
-import androidx.core.view.isVisible
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.apk.locale.PackagedLanguageCoverage
 import com.absinthe.libchecker.utils.apk.locale.PackagedLanguageRow
-import com.absinthe.libchecker.utils.extensions.dp
-import java.text.NumberFormat
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.GlobalContext
 
 @RunWith(AndroidJUnit4::class)
 class LanguageResourcesBottomSheetInstrumentedTest {
+  @get:org.junit.Rule val compose = createEmptyComposeRule()
+
   @Test
   fun zeroHasAnEmptyTrackButMissingResourcesAndUncertainResultsHaveNoTrack() {
+    val data = PackagedLanguageCoverage(
+      defaultStringCount = 701,
+      defaultOnlyStringCount = 32,
+      languages = listOf(PackagedLanguageRow("de", 669), PackagedLanguageRow("pt-BR", 409), PackagedLanguageRow("fi", 0), PackagedLanguageRow("fr", null)),
+      incomplete = false,
+      declarationsIncomplete = false
+    )
+    val state = mutableStateOf<PackagedLanguageCoverage?>(null)
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
     ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
       scenario.onActivity { activity ->
-        val sheet = LanguageResourcesContentView(activity)
-        activity.setContentView(sheet)
-        val data = PackagedLanguageCoverage(
-          defaultStringCount = 701,
-          defaultOnlyStringCount = 32,
-          languages = listOf(PackagedLanguageRow("de", 669), PackagedLanguageRow("pt-BR", 409), PackagedLanguageRow("fi", 0), PackagedLanguageRow("fr", null)),
-          incomplete = false,
-          declarationsIncomplete = false
-        )
-        fun layout() {
-          sheet.measure(View.MeasureSpec.makeMeasureSpec(380.dp, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1000.dp, View.MeasureSpec.AT_MOST))
-          sheet.layout(0, 0, sheet.measuredWidth, sheet.measuredHeight)
-        }
-        fun row(tag: String) = sheet.children.single { it.findViewById<TextView>(R.id.language_tag)?.text == tag }
-        fun track(tag: String) = row(tag).findViewById<LanguageCoverageTrack>(R.id.track)
-        fun value(tag: String) = row(tag).findViewById<TextView>(R.id.coverage).text.toString()
-        val locale = activity.resources.configuration.locales[0]
-        val integer = NumberFormat.getIntegerInstance(locale)
-        fun showsExcluded(count: Int) = sheet.descendants.filterIsInstance<TextView>().any {
-          it.isShown && it.text == activity.getString(R.string.language_untranslatable_count, integer.format(count))
-        }
-        val defaultName = activity.getString(R.string.language_default_strings)
-        fun firstLanguageRow(expectedTag: String? = null): View {
-          val first = sheet.children.first { it.findViewById<TextView>(R.id.language_name)?.isShown == true }
-          assertEquals(defaultName, first.findViewById<TextView>(R.id.language_name).text)
-          val tag = first.findViewById<TextView>(R.id.language_tag)
-          assertEquals(expectedTag != null, tag.isShown)
-          assertEquals(expectedTag.orEmpty(), tag.text.toString())
-          return first
-        }
-        fun assertUnknownDefault() {
-          val first = firstLanguageRow()
-          assertFalse(first.findViewById<View>(R.id.track).isShown)
-          assertFalse(first.findViewById<View>(R.id.counts).isShown)
-          assertEquals("—", first.findViewById<TextView>(R.id.coverage).text.toString())
-        }
-
-        sheet.showLoading()
-        layout()
-        assertTrue(sheet.descendants.filterIsInstance<TextView>().any { it.text == activity.getString(R.string.loading) && it.isVisible })
-        sheet.bind(data.copy(defaultLanguageTag = "en-US"))
-        layout()
-        val first = firstLanguageRow("en-US")
-        val total = integer.format(669)
-        assertTrue(showsExcluded(32))
-        assertEquals(NumberFormat.getPercentInstance(locale).format(1), first.findViewById<TextView>(R.id.coverage).text.toString())
-        assertEquals("$total / $total", first.findViewById<TextView>(R.id.counts).text.toString())
-        assertTrue(first.findViewById<View>(R.id.track).isShown)
-        assertEquals(669, first.findViewById<LanguageCoverageTrack>(R.id.track).progress)
-        assertEquals(669, track("de").progress)
-        assertEquals(669, track("pt-BR").max)
-        assertEquals(409, track("pt-BR").progress)
-        val percent = NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 1 }
-        assertEquals(percent.format(409.0 / 669), value("pt-BR"))
-        assertEquals(
-          activity.getString(R.string.language_coverage_counts, integer.format(409), total),
-          row("pt-BR").findViewById<TextView>(R.id.counts).contentDescription
-        )
-        assertTrue(track("fi").isVisible)
-        assertEquals(0, track("fi").progress)
-        assertFalse(track("fr").isVisible)
-        assertEquals(activity.getString(R.string.language_resources_unavailable), value("fr"))
-
-        sheet.bind(data.copy(defaultStringCount = 32, languages = listOf(PackagedLanguageRow("fi", 0))))
-        layout()
-        assertUnknownDefault()
-        assertTrue(showsExcluded(32))
-        assertFalse(track("fi").isVisible)
-        assertEquals("—", value("fi"))
-        assertTrue(sheet.descendants.filterIsInstance<TextView>().any { it.text == activity.getString(R.string.language_no_default_strings) && it.isVisible })
-
-        sheet.bind(data.copy(incomplete = true))
-        layout()
-        assertUnknownDefault()
-        assertFalse(showsExcluded(32))
-        assertTrue(data.languages.all { !track(it.languageTag).isVisible && value(it.languageTag) == "—" })
-        assertTrue(sheet.descendants.filterIsInstance<TextView>().any { it.text == activity.getString(R.string.language_resources_partial) && it.isVisible })
-
-        sheet.bind(
-          data.copy(defaultStringCount = 80, defaultOnlyStringCount = 0, declarationsIncomplete = true, languages = listOf(PackagedLanguageRow("fr", 80)))
-        )
-        layout()
-        assertTrue(showsExcluded(0))
-        assertTrue(track("fr").isVisible)
-        assertEquals(80, track("fr").progress)
-        assertTrue(row("fr").findViewById<TextView>(R.id.counts).isVisible)
-
-        sheet.showLoading()
-        layout()
-        assertFalse(showsExcluded(0))
-        assertFalse(sheet.descendants.filterIsInstance<TextView>().any { it.text == defaultName && it.isShown })
+        val host = ComposeView(activity)
+        activity.setContentView(host)
+        host.setLibCheckerContent(GlobalContext.get().get()) { LanguageResources(state.value) }
       }
+      compose.onNodeWithText(context.getString(R.string.loading)).assertIsDisplayed()
+      compose.runOnIdle { state.value = data.copy(defaultLanguageTag = "en-US") }
+      fun row(index: Int) {
+        compose.onNodeWithTag("languages").performScrollToIndex(index)
+      }
+      fun progress(id: String) = compose.onNodeWithTag("coverage_$id").assertIsDisplayed().fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo].current
+      row(1)
+      compose.onNodeWithText("en-US").assertIsDisplayed()
+      assertEquals(1f, progress("default"), 0.001f)
+      row(3)
+      assertEquals(409f / 669f, progress("pt-BR"), 0.001f)
+      row(4)
+      assertEquals(0f, progress("fi"), 0.001f)
+      row(5)
+      compose.onNodeWithTag("coverage_fr").assertDoesNotExist()
+      compose.onNodeWithText(context.getString(R.string.language_resources_unavailable)).assertIsDisplayed()
+      compose.runOnIdle { state.value = data.copy(incomplete = true) }
+      row(0)
+      compose.onNodeWithText(context.getString(R.string.language_resources_partial)).assertIsDisplayed()
+      compose.onNodeWithTag("coverage_default").assertDoesNotExist()
+      row(3)
+      compose.onNodeWithTag("coverage_pt-BR").assertDoesNotExist()
+      compose.runOnIdle { state.value = data.copy(defaultStringCount = 32, languages = listOf(PackagedLanguageRow("fi", 0))) }
+      row(0)
+      compose.onNodeWithText(context.getString(R.string.language_no_default_strings)).assertIsDisplayed()
+      compose.onNodeWithTag("coverage_fi").assertDoesNotExist()
+      compose.runOnIdle { state.value = data.copy(defaultStringCount = 80, defaultOnlyStringCount = 0, declarationsIncomplete = true, languages = listOf(PackagedLanguageRow("fr", 80))) }
+      row(0)
+      compose.onNodeWithText(context.getString(R.string.language_declarations_partial)).assertIsDisplayed()
+      row(2)
+      assertEquals(1f, progress("fr"), 0.001f)
     }
   }
 }

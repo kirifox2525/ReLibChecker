@@ -20,18 +20,21 @@ import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.ViewCompat
@@ -57,7 +60,6 @@ import com.absinthe.libchecker.domain.app.detail.navigation.EXTRA_PACKAGE_NAME
 import com.absinthe.libchecker.domain.app.detail.presentation.DetailContentState
 import com.absinthe.libchecker.domain.app.detail.presentation.DetailFeatureState
 import com.absinthe.libchecker.domain.app.detail.presentation.DetailViewModel
-import com.absinthe.libchecker.domain.app.detail.ui.adapter.AppPropsAdapter
 import com.absinthe.libchecker.domain.app.detail.ui.adapter.FeatureAdapter
 import com.absinthe.libchecker.domain.app.detail.ui.adapter.LibStringAdapter
 import com.absinthe.libchecker.domain.app.detail.ui.base.BaseDetailFragment
@@ -67,7 +69,6 @@ import com.absinthe.libchecker.domain.app.detail.ui.dialog.AppInformationDialogF
 import com.absinthe.libchecker.domain.app.detail.ui.dialog.SignatureDetailBSDFragment
 import com.absinthe.libchecker.domain.app.detail.ui.dialog.XposedInfoDialogFragment
 import com.absinthe.libchecker.domain.app.detail.ui.view.AppBundleItemView
-import com.absinthe.libchecker.domain.app.detail.ui.view.AppPropItemView
 import com.absinthe.libchecker.domain.app.detail.ui.view.BundleUpLabelsView
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailActionsView
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailHeaderView
@@ -965,14 +966,10 @@ class AppDetailIntentInstrumentedTest {
       scenario.onActivity { host = it }
       awaitPackage(scenario, target)
       val sheet = openAppInformation(host)
-      lateinit var link: TextView
-      awaitUi("The properties list must show attributes and its documentation link") {
-        val root = sheet.requireView() as ViewGroup
-        val views = root.descendants
-        link = views.filterIsInstance<TextView>().firstOrNull { it.isShown && it.contentDescription == host.getString(R.string.lib_detail_app_props_tip) } ?: return@awaitUi false
-        link.layout != null && views.filterIsInstance<AppPropItemView>().any { it.isShown }
-      }
-      scenario.onActivity { assertTextCentered(link, sheet.requireView() as ViewGroup) }
+      compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("property_docs")).fetchSemanticsNodes().isNotEmpty() }
+      val link = compose.onNodeWithTag("property_docs").assertIsDisplayed().assertHasClickAction().fetchSemanticsNode().boundsInWindow
+      val bounds = compose.onNodeWithTag("properties").fetchSemanticsNode().boundsInWindow
+      assertEquals(bounds.center.x, link.center.x, 2f)
       openSectionMenu(sheet)
       instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
       compose.waitUntil(10_000) { !hasMenuEntry(sheet, R.string.language_resources) }
@@ -980,18 +977,19 @@ class AppDetailIntentInstrumentedTest {
         appInformation(host) === sheet && showsSection(sheet, R.string.lib_detail_app_props_title)
       }
       clickInformationSection(sheet, R.string.language_resources)
-      awaitUi("A real installed package must show measured coverage") { hasLocalizedCoverage(sheet) }
+      awaitCoverage()
       scenario.onActivity { assertOnlyDialog(host, sheet) }
       scenario.recreate()
       scenario.onActivity { host = it }
       lateinit var restored: AppInformationDialogFragment
       awaitUi("Recreation must restore the selected title and its coverage") {
         restored = appInformation(host) ?: return@awaitUi false
-        showsSection(restored, R.string.language_resources) && hasLocalizedCoverage(restored)
+        showsSection(restored, R.string.language_resources)
       }
+      awaitCoverage()
       clickInformationSection(restored, R.string.lib_detail_app_props_title)
       clickInformationSection(restored, R.string.language_resources)
-      awaitUi("Returning to languages must reopen coverage in the same dialog") { hasLocalizedCoverage(restored) }
+      awaitCoverage()
       scenario.onActivity { assertOnlyDialog(it, restored) }
       val next = if (target == second) first else second
       scenario.onActivity { it.startActivity(detailIntent(next)) }
@@ -1035,13 +1033,9 @@ class AppDetailIntentInstrumentedTest {
       scenario.onActivity { host = it }
       val sheet = openAppInformation(host)
       clickInformationSection(sheet, R.string.language_resources, fontsAvailable = false)
-      awaitUi("The standalone archive must show its default language and measured localized coverage") {
-        val defaultLabel = sheet.getString(R.string.language_default_strings)
-        val label = (sheet.requireView() as ViewGroup).descendants.filterIsInstance<TextView>()
-          .firstOrNull { it.id == R.id.language_name && it.text == defaultLabel && it.isShown } ?: return@awaitUi false
-        val tag = (label.parent as ViewGroup).findViewById<TextView>(R.id.language_tag)
-        tag.isShown && tag.text == "en-US" && hasLocalizedCoverage(sheet)
-      }
+      awaitCoverage()
+      compose.onNodeWithTag("languages").performScrollToIndex(1)
+      compose.onNode(hasText("en-US") and hasAnyAncestor(hasTestTag("language_default"))).assertIsDisplayed()
       instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
       awaitUi("Back from a section must close the sheet and keep the archive open") {
         appInformation(host) == null && !host.isFinishing
@@ -1057,63 +1051,37 @@ class AppDetailIntentInstrumentedTest {
       awaitPackage(scenario, second)
       val sheet = openAppInformation(host)
       awaitUi("The property sheet must be visible") { sheet.view?.isShown == true && (sheet.view?.height ?: 0) > 0 }
-      fun propertyRow(key: String, scrollIntoView: Boolean = false): AppPropItemView? {
-        val visible = (sheet.view as ViewGroup).descendants.filterIsInstance<AppPropItemView>().firstOrNull { it.isShown } ?: return null
-        val list = visible.parent as RecyclerView
-        val holder = list.getChildViewHolder(visible)
-        val rows = holder.bindingAdapter as? AppPropsAdapter ?: return null
-        val index = rows.data.indexOfFirst { it.key == key }
-        if (index < 0) return null
-        val position = index + holder.absoluteAdapterPosition - holder.bindingAdapterPosition
-        val row = list.findViewHolderForAdapterPosition(position)?.itemView as? AppPropItemView
-        if (row?.getGlobalVisibleRect(Rect()) == true) return row
-        if (scrollIntoView) (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(position, 0)
-        return null
-      }
-      fun AppPropItemView.clickPreview() = descendants.filterIsInstance<ImageButton>().single { it.isShown && it.isClickable }.performClick()
-      fun hasExpandedLabel() = propertyRow("label", scrollIntoView = true)?.descendants?.filterIsInstance<TextView>()
-        ?.any { it.text == host.getString(R.string.app_name) } == true
-      awaitUi("The app label must have a preview") { propertyRow("label", scrollIntoView = true)?.clickPreview() == true }
-      awaitUi("The resolved app label must be displayed") { hasExpandedLabel() }
-      fun RecyclerView.distanceFromEnd(): Int? {
-        val last = findViewHolderForAdapterPosition(requireNotNull(adapter).itemCount - 1)?.itemView
-        return last?.let { it.bottom - (height - paddingBottom) }
-      }
-      scenario.onActivity {
-        val list = requireNotNull(propertyRow("label")).parent as RecyclerView
-        list.scrollToPosition(requireNotNull(list.adapter).itemCount - 1)
-      }
-      var xmlRowTop = 0
-      var propertiesListHeight = 0
-      awaitUi("The network security row must be visible with the scrolled list at its end") {
-        val row = propertyRow("networkSecurityConfig") ?: return@awaitUi false
-        val list = row.parent as RecyclerView
-        if (!list.canScrollVertically(-1) || list.distanceFromEnd() != 0) return@awaitUi false
-        xmlRowTop = row.top
-        propertiesListHeight = list.height
-        true
-      }
-      fun openXmlPreview() = awaitUi("The app's network security configuration must be available for preview") {
-        propertyRow("networkSecurityConfig")?.clickPreview() == true
-      }
-      fun assertReadingStateRestored(distanceFromEnd: Int = 0) {
-        awaitUi("Returning from XML must restore the network security row and the original distance from the end ($distanceFromEnd px)") {
-          val row = propertyRow("networkSecurityConfig") ?: return@awaitUi false
-          val list = row.parent as RecyclerView
-          appInformation(host) === sheet && showsSection(sheet, R.string.lib_detail_app_props_title) &&
-            list.height == propertiesListHeight && list.distanceFromEnd() == distanceFromEnd && row.top == xmlRowTop
+      compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("properties")).fetchSemanticsNodes().isNotEmpty() }
+      val list = compose.onNodeWithTag("properties")
+      fun preview(key: String) = compose.onNode(hasTestTag("detail_resource_preview") and hasAnyAncestor(hasTestTag("property_$key")), useUnmergedTree = true)
+      fun assertLabel() {
+        list.performScrollToNode(hasTestTag("property_label"))
+        compose.waitUntil(10_000) {
+          compose.onAllNodes(hasAnyAncestor(hasTestTag("property_label")) and hasText(host.getString(R.string.app_name)), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
+      }
+      list.performScrollToNode(hasTestTag("property_label"))
+      preview("label").performClick()
+      assertLabel()
+      val state = sheet.root.propertyScroll
+      list.performScrollToIndex(compose.runOnIdle { state.layoutInfo.totalItemsCount - 1 })
+      compose.waitUntil(10_000) { !state.canScrollForward }
+      fun anchor() = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
+      var saved = compose.runOnIdle { anchor() }
+      fun openXmlPreview() {
+        preview("networkSecurityConfig").assertIsDisplayed().performClick()
+      }
+      fun assertReadingStateRestored() {
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("properties")).fetchSemanticsNodes().isNotEmpty() }
+        preview("networkSecurityConfig").assertIsDisplayed()
+        assertEquals(saved, compose.runOnIdle { anchor() })
       }
       fun awaitXmlPreview() {
         compose.waitUntil(10_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("info_xml_back")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("info_xml_back").assertIsDisplayed()
         val selector = compose.onNodeWithTag("info_section").fetchSemanticsNode().boundsInWindow
-        awaitUi("The XML must be visible below the selector once the panel fits its content") {
-          val root = sheet.requireView() as ViewGroup
-          val xml = root.descendants.filterIsInstance<TextView>().firstOrNull { it.isShown && it.text.contains("network-security-config") }
-          val textBounds = Rect()
-          xml?.getGlobalVisibleRect(textBounds) == true && selector.bottom <= textBounds.top
-        }
+        val xml = compose.onNodeWithTag("information_text").assertTextContains("network-security-config", substring = true).assertIsDisplayed()
+        assertTrue(selector.bottom <= xml.fetchSemanticsNode().boundsInWindow.top)
       }
       openXmlPreview()
       awaitXmlPreview()
@@ -1124,30 +1092,29 @@ class AppDetailIntentInstrumentedTest {
       awaitXmlPreview()
       clickInformationSection(sheet, R.string.lib_detail_app_props_title)
       assertReadingStateRestored()
-      val nearEnd = 12.dp
-      scenario.onActivity {
-        val row = requireNotNull(propertyRow("networkSecurityConfig"))
-        val list = row.parent as RecyclerView
-        list.scrollBy(0, -nearEnd)
-        assertEquals(nearEnd, list.distanceFromEnd())
-        xmlRowTop = row.top
-      }
+      compose.runOnIdle { state.dispatchRawDelta(-12.dp.toFloat()) }
+      val shifted = compose.runOnIdle { anchor() }
+      assertTrue(saved != shifted)
+      saved = shifted
       openXmlPreview()
       awaitXmlPreview()
       instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-      assertReadingStateRestored(nearEnd)
-      awaitUi("The label preview must remain expanded after returning from XML") { hasExpandedLabel() }
+      assertReadingStateRestored()
+      assertLabel()
     }
   }
 
   private fun appInformation(host: BaseAppDetailActivity) = host.supportFragmentManager.findFragmentByTag(AppInformationDialogFragment::class.java.name) as? AppInformationDialogFragment
 
-  private fun hasLocalizedCoverage(sheet: AppInformationDialogFragment): Boolean {
-    val root = sheet.view as? ViewGroup ?: return false
-    return root.descendants.any { track ->
-      if (track.id != R.id.track || !track.isShown) return@any false
-      val row = track.parent as ViewGroup
-      row.findViewById<View>(R.id.language_tag).isShown && row.findViewById<TextView>(R.id.language_name).text != sheet.getString(R.string.language_default_strings)
+  private fun awaitCoverage() {
+    compose.waitUntil(15_000) { compose.onAllNodes(hasTestTag("coverage_default")).fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithTag("languages").performScrollToIndex(2)
+    compose.waitUntil(10_000) {
+      compose.onAllNodes(
+        androidx.compose.ui.test.SemanticsMatcher("localized coverage") {
+          it.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { "" }.let { tag -> tag.startsWith("coverage_") && tag != "coverage_default" }
+        }
+      ).fetchSemanticsNodes().isNotEmpty()
     }
   }
 
@@ -1156,17 +1123,6 @@ class AppDetailIntentInstrumentedTest {
   private fun assertSectionAppearance(sheet: AppInformationDialogFragment, title: Int) {
     compose.onNodeWithTag("info_section").assertIsDisplayed().assertHasClickAction().assertTextContains(sheet.getString(title))
     compose.onNodeWithTag("info_icon_$title", useUnmergedTree = true).assertIsDisplayed()
-  }
-
-  private fun assertTextCentered(label: TextView, sheet: ViewGroup) {
-    val layout = requireNotNull(label.layout)
-    val bounds = Rect().also(label::getDrawingRect)
-    sheet.offsetDescendantRectToMyCoords(label, bounds)
-    val textOrigin = bounds.left + label.totalPaddingLeft
-    for (line in 0 until layout.lineCount) {
-      val lineCenter = textOrigin + (layout.getLineLeft(line) + layout.getLineRight(line)) / 2f
-      assertEquals("Center of '${label.text}' line $line: bounds=$bounds, left padding=${label.totalPaddingLeft}, layoutWidth=${layout.width}", sheet.width / 2f, lineCenter, 1f)
-    }
   }
 
   private fun hasMenuEntry(sheet: AppInformationDialogFragment, title: Int): Boolean = compose.onAllNodesWithText(sheet.getString(title), useUnmergedTree = true).fetchSemanticsNodes().size >
@@ -1233,24 +1189,25 @@ class AppDetailIntentInstrumentedTest {
     assumeTrue("Requires Maps with its Product Sans font", source != null && ZipFile(source).use { it.getEntry(fontPath) != null })
     ActivityScenario.launch<AppDetailActivity>(detailIntent(maps)).use { scenario ->
       lateinit var host: AppDetailActivity
-      fun hasPreview(): Boolean {
-        val root = appInformation(host)?.view as? ViewGroup ?: return false
-        val path = root.descendants.filterIsInstance<TextView>().firstOrNull { it.isShown && it.text.toString() == fontPath } ?: return false
-        val row = (path.parent as ViewGroup).children.filterIsInstance<TextView>().map { it.text.toString() }.toList()
+      fun awaitFont() {
+        compose.waitUntil(15_000) { compose.onAllNodes(hasText(fontPath)).fetchSemanticsNodes().isNotEmpty() }
         val weight = java.text.NumberFormat.getIntegerInstance(host.resources.configuration.locales[0]).format(400)
-        return "Product Sans" in row && "Aa 0123" in row && row.any { it.contains(host.getString(R.string.bundled_font_weight, weight)) }
+        compose.onNodeWithText("Product Sans").assertIsDisplayed()
+        compose.onNodeWithText("Aa 0123").assertIsDisplayed()
+        compose.onNodeWithText(host.getString(R.string.bundled_font_weight, weight), substring = true).assertIsDisplayed()
       }
       scenario.onActivity { host = it }
       awaitPackage(scenario, maps)
       val sheet = openAppInformation(host)
       clickInformationSection(sheet, R.string.string_bundled_fonts, fontsAvailable = true)
-      awaitUi("A bundled face must render its Latin sample") { hasPreview() }
+      awaitFont()
       scenario.onActivity { assertOnlyDialog(host, sheet) }
       scenario.recreate()
       scenario.onActivity { host = it }
       awaitUi("The restored sheet must render the font sample after the scan") {
-        hasPreview() && !ViewModelProvider(host)[DetailViewModel::class.java].featureState.isLoading.value
+        !ViewModelProvider(host)[DetailViewModel::class.java].featureState.isLoading.value
       }
+      awaitFont()
       scenario.onActivity {
         val model = ViewModelProvider(it)[DetailViewModel::class.java]
         model.featureState.setBundledFonts(model.packageInfo, emptyList())

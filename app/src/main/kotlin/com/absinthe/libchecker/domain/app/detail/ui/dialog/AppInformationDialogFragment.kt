@@ -2,29 +2,32 @@ package com.absinthe.libchecker.domain.app.detail.ui.dialog
 
 import android.content.pm.PackageInfo
 import android.os.Bundle
-import android.view.View
-import android.widget.TextView
-import androidx.core.widget.NestedScrollView
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.lifecycle.lifecycleScope
 import com.absinthe.libchecker.R
+import com.absinthe.libchecker.domain.app.detail.model.AppPropItem
 import com.absinthe.libchecker.domain.app.detail.model.BundledFontPreviewSession
 import com.absinthe.libchecker.domain.app.detail.resource.AppResourcePreview
 import com.absinthe.libchecker.domain.app.detail.resource.ResolveAppResourceValueUseCase
 import com.absinthe.libchecker.domain.app.detail.resource.ResolveAppResourceValueUseCase.AppResourceValue
 import com.absinthe.libchecker.domain.app.detail.ui.view.AppInformationSheetView
-import com.absinthe.libchecker.domain.app.detail.ui.view.AppPropsContentView
-import com.absinthe.libchecker.domain.app.detail.ui.view.BundledFontsContentView
-import com.absinthe.libchecker.domain.app.detail.ui.view.LanguageResourcesContentView
+import com.absinthe.libchecker.domain.app.detail.ui.view.AppProperties
+import com.absinthe.libchecker.domain.app.detail.ui.view.BundledFonts
+import com.absinthe.libchecker.domain.app.detail.ui.view.InformationText
+import com.absinthe.libchecker.domain.app.detail.ui.view.LanguageResources
 import com.absinthe.libchecker.utils.apk.locale.PackagedLanguageCoverage
-import com.absinthe.libchecker.utils.extensions.dp
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
@@ -58,9 +61,10 @@ class AppInformationDialogFragment : PackageFeatureDialogFragment<AppInformation
   }
 
   override suspend fun bindPackage(packageInfo: PackageInfo): Boolean {
-    pagesJob?.cancel()
+    pagesJob?.cancelAndJoin()
+    root.reset()
     pagesJob = viewLifecycleOwner.lifecycleScope.launch {
-      var properties: AppPropsContentView.ReadingState? = null
+      var properties: SnapshotStateList<AppPropItem>? = null
       var coverage: PackagedLanguageCoverage? = null
       try {
         val fonts = viewModel.bundledFontsFor(packageInfo).onEach { entries ->
@@ -76,64 +80,66 @@ class AppInformationDialogFragment : PackageFeatureDialogFragment<AppInformation
         }.distinctUntilChanged().collectLatest { (selected, fontEntries) ->
           val title = selected.title
           nestedBackAction = if (title == R.string.xml_detail) ::goBack else null
-          fun show(body: View, loading: Boolean = false) {
-            root.showPage(title, body, loading)
-          }
-          when {
-            title == R.string.lib_detail_app_props_title -> coroutineScope {
-              lateinit var list: AppPropsContentView
-              list = AppPropsContentView(requireContext()) { item ->
-                val ref = item.resource
-                if (item.isTransformed) {
-                  list.updateItem(item.restore())
-                } else if (ref?.type == "xml") {
-                  page.value = Page(R.string.xml_detail, ref.id)
-                } else if (ref != null) {
-                  launch {
-                    val preview = when (val value = resource(packageInfo, ref.id, ref.type)) {
-                      is AppResourceValue.Text -> AppResourcePreview.Text(value.value)
-                      is AppResourceValue.ColorPreview -> AppResourcePreview.ColorValue(value.color)
-                      is AppResourceValue.DrawablePreview -> AppResourcePreview.DrawableValue(value.drawable)
-                      else -> null
+          when (title) {
+            R.string.lib_detail_app_props_title -> coroutineScope {
+              val list = properties ?: viewModel.getAppManifestProperties(packageInfo).toMutableStateList().also { properties = it }
+              val scope = this
+              val scroll = root.propertyScroll
+              root.showPage(title) {
+                AppProperties(list, scroll) { index, item ->
+                  if (!scope.isActive || list.getOrNull(index) !== item) return@AppProperties
+                  val ref = item.resource
+                  if (item.isTransformed) {
+                    list[index] = item.restore()
+                  } else if (ref?.type == "xml") {
+                    page.value = Page(R.string.xml_detail, ref.id)
+                  } else if (ref != null) {
+                    scope.launch {
+                      val preview = when (val value = resource(packageInfo, ref.id, ref.type)) {
+                        is AppResourceValue.Text -> AppResourcePreview.Text(value.value)
+                        is AppResourceValue.ColorPreview -> AppResourcePreview.ColorValue(value.color)
+                        is AppResourceValue.DrawablePreview -> AppResourcePreview.DrawableValue(value.drawable)
+                        else -> null
+                      }
+                      if (preview != null && list[index] === item) list[index] = item.copy(preview = preview)
                     }
-                    if (preview != null) list.updateItem(item.copy(preview = preview))
                   }
                 }
               }
-              show(list, loading = true)
-              val saved = properties
-              if (saved == null) list.bind(viewModel.getAppManifestProperties(packageInfo)) else list.restore(saved)
-              root.contentReady(list)
-              try {
-                awaitCancellation()
-              } finally {
-                properties = list.saveReadingState()
+              awaitCancellation()
+            }
+
+            R.string.xml_detail -> {
+              val xml = resource(packageInfo, selected.xmlId, "xml") as? AppResourceValue.Xml
+              if (xml != null) root.showPage(title) { InformationText(xml.value.toString()) } else goBack()
+            }
+
+            R.string.language_resources -> {
+              if (viewModel.isApkPreview) {
+                val message = getString(R.string.app_info_preview_unavailable)
+                root.showPage(title) { InformationText(message) }
+              } else {
+                if (coverage == null) root.showPage(title) { LanguageResources(null) }
+                val result = coverage ?: viewModel.loadLanguageResources(packageInfo).also { coverage = it }
+                root.showPage(title) { LanguageResources(result) }
               }
             }
 
-            title == R.string.xml_detail -> {
-              val xml = resource(packageInfo, selected.xmlId, "xml") as? AppResourceValue.Xml
-              if (xml != null) show(textPage(xml.value, selectable = true)) else goBack()
-            }
-
-            viewModel.isApkPreview && title == R.string.language_resources ->
-              show(textPage(getText(R.string.app_info_preview_unavailable)))
-
-            title == R.string.language_resources -> {
-              val list = LanguageResourcesContentView(requireContext())
-              list.showLoading()
-              show(list, loading = true)
-              list.bind(coverage ?: viewModel.loadLanguageResources(packageInfo).also { coverage = it })
-              root.contentReady(list)
-            }
-
-            title == R.string.string_bundled_fonts -> {
-              val list = BundledFontsContentView(requireContext())
+            R.string.string_bundled_fonts -> {
               val session = get<BundledFontPreviewSession>()
               try {
                 coroutineScope {
-                  list.bind(fontEntries, this) { entry -> viewModel.readPackage(packageInfo) { session.load(entry) } }
-                  show(list)
+                  val owner = this
+                  root.showPage(title) {
+                    BundledFonts(fontEntries) { entry ->
+                      val work = owner.async { viewModel.readPackage(packageInfo) { session.load(entry) } }
+                      try {
+                        work.await()
+                      } finally {
+                        work.cancel()
+                      }
+                    }
+                  }
                   awaitCancellation()
                 }
               } finally {
@@ -153,16 +159,5 @@ class AppInformationDialogFragment : PackageFeatureDialogFragment<AppInformation
 
   private suspend fun resource(pkg: PackageInfo, id: Int, type: String) = viewModel.readPackage(pkg) {
     resolveResource(ResolveAppResourceValueUseCase.Request(applicationInfo = pkg.applicationInfo, resourceId = id, resourceType = type))
-  }
-
-  private fun textPage(value: CharSequence, selectable: Boolean = false) = NestedScrollView(requireContext()).apply {
-    setPadding(16.dp, 0, 16.dp, 12.dp)
-    clipToPadding = false
-    addView(
-      TextView(context).apply {
-        text = value
-        setTextIsSelectable(selectable)
-      }
-    )
   }
 }

@@ -2,7 +2,6 @@ package com.absinthe.libchecker.domain.app.detail.ui.view
 
 import android.content.Context
 import android.widget.FrameLayout
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,7 +19,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +40,8 @@ import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.extensions.copyToClipboard
 import com.absinthe.libchecker.utils.extensions.openUrlInBrowser
 import com.absinthe.libchecker.view.app.ComposeSheetBody
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
@@ -145,31 +144,32 @@ private fun DetailFactRow(fact: DetailFact) {
     Modifier
   }
   Box(Modifier.fillMaxWidth().padding(vertical = 3.dp), contentAlignment = Alignment.Center) {
-    Row(
-      Modifier.widthIn(max = 800.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
-        .background(colors.onSurface.copy(alpha = 0.05f)).then(actions).padding(12.dp),
-      horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-      fact.icon?.let { Icon(painterResource(it), null, Modifier.size(20.dp), tint = colors.onSurfaceSecondary) }
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(fact.title, color = colors.onSurfaceSecondary, style = MiuixTheme.textStyles.body2)
-        if (fact.link != null) {
-          InlineLinkText(
-            text = fact.value,
-            tag = "library_source",
-            style = MiuixTheme.textStyles.body1,
-            color = colors.onSurface
-          ) { context.openUrlInBrowser(fact.link) }
-        } else {
-          val value: @Composable () -> Unit = {
-            Text(fact.value, color = colors.onSurface, style = MiuixTheme.textStyles.body1)
+    Card(modifier = Modifier.widthIn(max = 800.dp).fillMaxWidth(), cornerRadius = 14.dp, colors = CardDefaults.defaultColors(color = colors.surfaceContainer)) {
+      Row(
+        Modifier.fillMaxWidth().then(actions).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+      ) {
+        fact.icon?.let { Icon(painterResource(it), null, Modifier.size(20.dp), tint = colors.onSurfaceSecondary) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text(fact.title, color = colors.onSurfaceSecondary, style = MiuixTheme.textStyles.body2)
+          if (fact.link != null) {
+            InlineLinkText(
+              text = fact.value,
+              tag = "library_source",
+              style = MiuixTheme.textStyles.body1,
+              color = colors.onSurface
+            ) { context.openUrlInBrowser(fact.link) }
+          } else {
+            val value: @Composable () -> Unit = {
+              Text(fact.value, color = colors.onSurface, style = MiuixTheme.textStyles.body1)
+            }
+            if (longCopy != null) value() else SelectionContainer { value() }
           }
-          if (longCopy != null) value() else SelectionContainer { value() }
         }
-      }
-      fact.copyValue?.let { value ->
-        IconButton(onClick = { context.copyToClipboard(value) }, minWidth = LcSize.minTouch, minHeight = LcSize.minTouch) {
-          Icon(painterResource(R.drawable.ic_content_copy), copy, Modifier.size(20.dp), tint = colors.onSurface)
+        fact.copyValue?.let { value ->
+          IconButton(onClick = { context.copyToClipboard(value) }, minWidth = LcSize.minTouch, minHeight = LcSize.minTouch) {
+            Icon(painterResource(R.drawable.ic_content_copy), copy, Modifier.size(20.dp), tint = colors.onSurface)
+          }
         }
       }
     }

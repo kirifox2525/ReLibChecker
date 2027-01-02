@@ -3,9 +3,11 @@ package com.absinthe.libchecker.domain.snapshot.detail.ui
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.net.Uri
-import android.widget.TextView
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.core.content.FileProvider
-import androidx.core.view.descendants
 import androidx.room3.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.os.Parcelables
@@ -33,9 +35,7 @@ import com.absinthe.libchecker.domain.snapshot.sync.SnapshotWrites
 import com.absinthe.libchecker.domain.snapshot.timenode.usecase.RefreshSnapshotRepresentativeAppsUseCase
 import com.absinthe.libchecker.domain.snapshot.timenode.usecase.SelectSnapshotRepresentativeAppsUseCase
 import java.io.File
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,6 +45,9 @@ import org.koin.core.context.GlobalContext
 
 class SnapshotRoundTripJourneyTest {
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+  @get:Rule
+  val compose = createEmptyComposeRule()
 
   @get:Rule
   val temporary = TemporaryFolder(context.cacheDir)
@@ -129,17 +132,12 @@ class SnapshotRoundTripJourneyTest {
     val id = FileSnapshotDetailPayloadRepository(directory).save(item)
     try {
       ActivityScenario.launch<SnapshotDetailActivity>(snapshotDetailIntent(context, id)).use { scenario ->
-        withTimeout(15_000) {
-          var visible = false
-          while (!visible) {
-            scenario.onActivity { activity ->
-              val text = activity.binding.root.descendants.filterIsInstance<TextView>()
-                .filter { it.isShown }.joinToString { it.text }
-              visible = activity.requirePackageName() == item.packageName && "fixture-10" in text && "fixture-20" in text
-            }
-            if (!visible) delay(50)
-          }
+        val versions = listOf("fixture-10", "fixture-20")
+        compose.waitUntil(15_000) {
+          versions.all { compose.onAllNodesWithText(it, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         }
+        scenario.onActivity { assertEquals(item.packageName, it.requirePackageName()) }
+        versions.forEach { compose.onNodeWithText(it, substring = true, useUnmergedTree = true).assertIsDisplayed() }
       }
     } finally {
       File(directory, id).delete()

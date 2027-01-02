@@ -2,7 +2,6 @@ package com.absinthe.libchecker.domain.app.detail.ui.view
 
 import android.content.Context
 import android.view.ViewGroup
-import android.widget.ImageView
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +41,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
+import coil3.compose.AsyncImage
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.model.LibStringComponentItemDisplay
 import com.absinthe.libchecker.domain.app.detail.model.LibStringItemDisplay
@@ -233,11 +232,7 @@ private fun RuleTag(rule: Rule, colorful: Boolean) {
       horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
       if (icon != null) {
-        AndroidView(
-          factory = { ImageView(it).apply { importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO } },
-          update = { it.setImageDrawable(icon) },
-          modifier = Modifier.size(15.dp)
-        )
+        AsyncImage(icon, null, Modifier.size(15.dp))
       }
       Text(rule.label, color = color, style = MiuixTheme.textStyles.body2.copy(fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -245,7 +240,7 @@ private fun RuleTag(rule: Rule, colorful: Boolean) {
 }
 
 @Composable
-private fun ResourcePreview(preview: AppResourcePreview, onClick: () -> Unit) {
+internal fun ResourcePreview(preview: AppResourcePreview, onClick: () -> Unit) {
   val description = stringResource(R.string.lib_detail_app_props_tip)
   IconButton(
     onClick = onClick,
@@ -254,11 +249,7 @@ private fun ResourcePreview(preview: AppResourcePreview, onClick: () -> Unit) {
     when (preview) {
       is AppResourcePreview.ColorValue -> Badge(modifier = Modifier.size(24.dp), containerColor = Color(preview.color))
 
-      is AppResourcePreview.DrawableValue -> AndroidView(
-        factory = { ImageView(it) },
-        update = { it.setImageDrawable(preview.drawable) },
-        modifier = Modifier.size(24.dp)
-      )
+      is AppResourcePreview.DrawableValue -> AsyncImage(preview.drawable, null, Modifier.size(24.dp))
 
       AppResourcePreview.Original,
       is AppResourcePreview.Text -> Icon(
