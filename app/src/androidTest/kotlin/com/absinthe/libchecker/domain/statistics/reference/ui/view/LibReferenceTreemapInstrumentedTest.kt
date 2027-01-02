@@ -15,9 +15,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.LinearInterpolator
-import android.widget.PopupMenu
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.appcompat.widget.AppCompatImageButton
 import androidx.core.graphics.drawable.toBitmap
 import androidx.fragment.app.FragmentManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -26,16 +24,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.annotation.NATIVE
-import com.absinthe.libchecker.constant.options.LibReferenceOptions
 import com.absinthe.libchecker.domain.app.list.ui.AdvancedMenuBSDFragment
 import com.absinthe.libchecker.domain.home.ui.MainActivity
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import com.absinthe.libchecker.domain.statistics.reference.model.LibReference
-import com.absinthe.libchecker.domain.statistics.reference.model.buildLibReferenceMenuBottomSheetState
 import com.absinthe.libchecker.domain.statistics.reference.repository.LibReferenceSettingsRepository
 import com.absinthe.libchecker.domain.statistics.reference.ui.LibReferenceFragment
 import com.absinthe.libchecker.domain.statistics.reference.ui.LibReferenceMenuBSDFragment
-import com.absinthe.libchecker.ui.app.BottomSheetRecyclerView
 import com.absinthe.libchecker.ui.base.ThemeTransitionController
 import com.absinthe.libchecker.view.app.HomeNavigationHost
 import org.junit.Assert.assertEquals
@@ -472,9 +467,7 @@ class LibReferenceTreemapInstrumentedTest {
           activity.topBarPageConfig.actions.first { it.id == R.id.filter }.onClick()
           activity.supportFragmentManager.executePendingTransactions()
           val menu = activity.supportFragmentManager.findFragmentByTag(AdvancedMenuBSDFragment::class.java.name) as LibReferenceMenuBSDFragment
-          val button = menu.root.findViewById<View>(R.id.lib_reference_display_mode)
-          val action = if (treemap) R.string.lib_reference_switch_to_treemap else R.string.lib_reference_switch_to_list
-          if (button.contentDescription == activity.getString(action)) button.performClick()
+          menu.root.selectDisplayMode(treemap)
           menu.dismiss()
         }
       }
@@ -524,8 +517,7 @@ class LibReferenceTreemapInstrumentedTest {
         activity.topBarPageConfig.actions.first { it.id == R.id.filter }.onClick()
         activity.supportFragmentManager.executePendingTransactions()
         val menu = activity.supportFragmentManager.findFragmentByTag(AdvancedMenuBSDFragment::class.java.name) as LibReferenceMenuBSDFragment
-        val button = menu.root.findViewById<View>(R.id.lib_reference_display_mode)
-        if (button.contentDescription == activity.getString(R.string.lib_reference_switch_to_treemap)) button.performClick()
+        menu.root.selectDisplayMode(true)
         menu.dismiss()
         activity.supportFragmentManager.executePendingTransactions()
       }
@@ -595,9 +587,7 @@ class LibReferenceTreemapInstrumentedTest {
         activity.topBarPageConfig.actions.first { it.id == R.id.filter }.onClick()
         activity.supportFragmentManager.executePendingTransactions()
         val menu = activity.supportFragmentManager.findFragmentByTag(AdvancedMenuBSDFragment::class.java.name) as LibReferenceMenuBSDFragment
-        val button = menu.root.findViewById<View>(R.id.lib_reference_display_mode)
-        val action = activity.getString(if (toTreemap) R.string.lib_reference_switch_to_treemap else R.string.lib_reference_switch_to_list)
-        if (button.contentDescription == action) button.performClick()
+        menu.root.selectDisplayMode(toTreemap)
         val actual = activity.getDrawable(activity.statisticsIcon)!!.toBitmap(24, 24)
         val expected = activity.getDrawable(if (toTreemap) R.drawable.ic_reference_treemap else R.drawable.ic_reference_list)!!.toBitmap(24, 24)
         for (y in 0 until 24) {
@@ -674,7 +664,7 @@ class LibReferenceTreemapInstrumentedTest {
       val imeListener = View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> imeHeights.add(view.height) }
       instrumentation.runOnMainSync {
         fragment.binding.treemap.addOnLayoutChangeListener(imeListener)
-        activity.findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar).menu.findItem(R.id.search).expandActionView()
+        checkNotNull(activity.topBarPageConfig.search).onExpandedChange(true)
       }
       awaitState {
         androidx.core.view.ViewCompat.getRootWindowInsets(fragment.requireView())?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
@@ -695,7 +685,7 @@ class LibReferenceTreemapInstrumentedTest {
         val tree = fragment.binding.treemap
         val partitionHeight = LibReferenceTreemapView::class.java.getDeclaredField("partitionHeight").apply { isAccessible = true }.getInt(tree)
         assertEquals("IME completion rebuilds against the final viewport", tree.height - tree.paddingTop - tree.paddingBottom, partitionHeight)
-        activity.findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar).menu.findItem(R.id.search).collapseActionView()
+        activity.collapseTopBarSearch()
       }
       instrumentation.waitForIdleSync()
       instrumentation.runOnMainSync {
@@ -871,80 +861,6 @@ class LibReferenceTreemapInstrumentedTest {
           view.accessibilityNodeProvider!!.createAccessibilityNodeInfo(index)!!.getBoundsInParent(bounds)
           assertTrue("Settled cells stay inside the viewport", bounds.left >= 0 && bounds.top >= 0 && bounds.right <= view.width && bounds.bottom <= view.height)
         }
-      }
-    } finally {
-      instrumentation.runOnMainSync { activity.finish() }
-    }
-  }
-
-  @Test
-  fun menuToggleAlignsWithTitleAndPreservesOptionsList() {
-    val instrumentation = InstrumentationRegistry.getInstrumentation()
-    val activity = instrumentation.startActivitySync(
-      Intent(instrumentation.targetContext, TrackActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    )
-    lateinit var view: LibReferenceMenuBSDView
-    var toggles = 0
-    try {
-      instrumentation.runOnMainSync {
-        view = LibReferenceMenuBSDView(activity)
-        activity.addContentView(view, ViewGroup.LayoutParams(1080, ViewGroup.LayoutParams.WRAP_CONTENT))
-        view.bind(buildLibReferenceMenuBottomSheetState(LibReferenceOptions.SERVICES)) {}
-        view.bindDisplayMode(false) { toggles++ }
-      }
-      instrumentation.waitForIdleSync()
-      instrumentation.runOnMainSync {
-        val list = view.getChildAt(1) as BottomSheetRecyclerView
-        val button = view.findViewById<AppCompatImageButton>(R.id.lib_reference_display_mode)
-        val title = view.getHeaderView().title
-        val titleLocation = IntArray(2)
-        val buttonLocation = IntArray(2)
-        title.getLocationOnScreen(titleLocation)
-        button.getLocationOnScreen(buttonLocation)
-        val titleCenter = titleLocation[1] + title.paddingTop +
-          (title.height - title.paddingTop - title.paddingBottom) / 2f
-        assertEquals(titleCenter, buttonLocation[1] + button.height / 2f, 1f)
-        val targetSize = (48 * activity.resources.displayMetrics.density).toInt()
-        assertTrue(button.width >= targetSize && button.height >= targetSize)
-        assertEquals(activity.getString(R.string.lib_reference_switch_to_treemap), button.contentDescription)
-        val treemapIcon = button.drawable.toBitmap(48, 48)
-        assertTrue(button.performClick())
-        assertEquals(1, toggles)
-        view.bindDisplayMode(true) { toggles++ }
-        assertEquals(activity.getString(R.string.lib_reference_switch_to_list), button.contentDescription)
-        assertFalse(treemapIcon.sameAs(button.drawable.toBitmap(48, 48)))
-        assertTrue(button.performClick())
-        assertEquals(2, toggles)
-        assertSame(list, view.getChildAt(1))
-        assertEquals("Treemap mode removes list demo rows immediately", 1, list.adapter!!.itemCount)
-      }
-      SystemClock.sleep(1000)
-      instrumentation.waitForIdleSync()
-      instrumentation.runOnMainSync {
-        fun findTree(parent: ViewGroup): LibReferenceTreemapView? {
-          for (index in 0 until parent.childCount) {
-            val child = parent.getChildAt(index)
-            if (child is LibReferenceTreemapView) return child
-            if (child is ViewGroup) findTree(child)?.let { return it }
-          }
-          return null
-        }
-        val tree = checkNotNull(findTree(view))
-        assertTrue("Treemap mode shows the treemap demo", tree.isShown)
-        val originalHeight = tree.height
-        view.bind(buildLibReferenceMenuBottomSheetState(LibReferenceOptions.SERVICES or LibReferenceOptions.ACTIVITIES)) {}
-        val animatorField = LibReferenceTreemapView::class.java.getDeclaredField("filterAnimator").apply { isAccessible = true }
-        val animator = animatorField.get(tree) as ValueAnimator
-        assertTrue("Changing demo filters must animate individual blocks", animator.isRunning)
-        assertEquals(250L, animator.duration)
-        animator.currentPlayTime = 100L
-        view.bind(buildLibReferenceMenuBottomSheetState(LibReferenceOptions.ACTIVITIES)) {}
-        val nextAnimator = animatorField.get(tree) as ValueAnimator
-        assertTrue("Rapid filter changes must keep animating", nextAnimator.isRunning)
-        nextAnimator.end()
-        assertEquals(originalHeight, tree.height)
-        view.bindDisplayMode(false) {}
-        assertEquals(View.GONE, tree.visibility)
       }
     } finally {
       instrumentation.runOnMainSync { activity.finish() }

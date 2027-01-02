@@ -16,7 +16,6 @@ import com.absinthe.libchecker.domain.app.detail.presentation.DetailViewModel
 import com.absinthe.libchecker.domain.app.detail.presentation.LibraryDetailViewModel
 import com.absinthe.libchecker.domain.app.detail.presentation.LibraryInsightViewModel
 import com.absinthe.libchecker.domain.app.detail.ui.view.LibDetailBottomSheetView
-import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.base.BaseBottomSheetViewDialogFragment
 import com.absinthe.libchecker.utils.Telemetry
 import com.absinthe.libchecker.utils.extensions.putArguments
@@ -25,7 +24,6 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
@@ -45,7 +43,6 @@ class LibDetailDialogFragment : BaseBottomSheetViewDialogFragment<LibDetailBotto
   private val isLibraryInsightEnabled by lazy {
     arguments?.getBoolean(EXTRA_ENABLE_LIBRARY_INSIGHT) == true
   }
-  private val appearance: AppearanceSettingsRepository by inject()
   private val library: LibraryDetailViewModel by viewModel()
   private val detailViewModel: DetailViewModel by activityViewModel()
   private val insightViewModel: LibraryInsightViewModel by viewModel()
@@ -57,8 +54,7 @@ class LibDetailDialogFragment : BaseBottomSheetViewDialogFragment<LibDetailBotto
   override fun initRootView(): LibDetailBottomSheetView {
     return LibDetailBottomSheetView(
       context = requireContext(),
-      onLocaleSelected = { locale -> library.selectRuleLanguage(locale) },
-      detailAppearance = appearance
+      onLocaleSelected = { locale -> library.selectRuleLanguage(locale) }
     )
   }
 

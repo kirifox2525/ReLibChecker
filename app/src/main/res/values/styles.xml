@@ -72,25 +72,6 @@
     <item name="expandedTitleTextAppearance">?attr/textAppearanceHeadlineMedium</item>
   </style>
 
-  <style name="App.Widget.M3E.LinearProgressIndicator" parent="Widget.Material3Expressive.LinearProgressIndicator">
-    <item name="trackCornerRadius">2dp</item>
-  </style>
-
-  <style name="App.Widget.M3E.LinearProgressIndicator.Wavy" parent="Widget.Material3Expressive.LinearProgressIndicator.Wavy">
-    <item name="trackThickness">8dp</item>
-    <item name="trackCornerRadius">4dp</item>
-  </style>
-
-  <style name="App.Widget.M3E.CircularProgressIndicator" parent="Widget.Material3Expressive.CircularProgressIndicator">
-    <item name="indicatorSize">44dp</item>
-    <item name="trackThickness">6dp</item>
-    <item name="trackCornerRadius">3dp</item>
-  </style>
-
-  <style name="App.Widget.M3E.LoadingIndicator.Contained" parent="Widget.Material3.LoadingIndicator.Contained">
-    <item name="containerColor">?attr/colorSurfaceContainerHighest</item>
-  </style>
-
   <style name="App.Widget.M3E.Slider" parent="Widget.Material3Expressive.Slider.Medium" />
 
   <style name="App.Widget.M3E.ToolbarCard" parent="Widget.Material3.CardView.Filled">

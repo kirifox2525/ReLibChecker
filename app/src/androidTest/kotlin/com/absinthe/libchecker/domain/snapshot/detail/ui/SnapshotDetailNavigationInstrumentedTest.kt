@@ -102,9 +102,9 @@ class SnapshotDetailNavigationInstrumentedTest {
             val dialog = host.supportFragmentManager.fragments.filterIsInstance<LibDetailDialogFragment>().single()
             assertThrows(MissingModel::class.java) { ViewModelProvider(host, missing)[DetailViewModel::class.java] }
             assertThrows(MissingModel::class.java) { ViewModelProvider(dialog, missing)[LibraryInsightViewModel::class.java] }
-            val tabs = dialog.root.miuixTabs
-            assertEquals(tabs.entries[index].key, tabs.selectedKey)
-            if (index == 0) tabs.select(tabs.entries[1].key)
+            assertEquals(host.getString(R.string.lib_detail_dialog_title), dialog.root.getHeaderView().title.text.toString())
+            assertEquals(if (index == 0) "en" else "fr", dialog.root.selectedLocale)
+            if (index == 0) dialog.root.selectLocale("fr")
             assertEquals("fr", languages.preferredRuleLanguage)
             ready = true
           }

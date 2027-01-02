@@ -11,6 +11,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 COMMON = (
+    "domain.statistics.reference.ui.LibReferenceActionBarIconInstrumentedTest",
+    "domain.statistics.reference.ui.LibReferenceInsetsInstrumentedTest",
+    "domain.statistics.reference.ui.view.LibReferenceMenuInsertionInstrumentedTest",
+    "domain.statistics.chart.ui.ChartDataRendererInstrumentedTest",
+    "ui.app.BottomSheetRecyclerViewInstrumentedTest#classifyDialogKeepsContentAcrossActivityRecreation",
+    "ui.app.BottomSheetRecyclerViewInstrumentedTest#classifyListRemeasuresAfterAsyncRowsArrive",
+    "domain.statistics.reference.ui.view.LibReferenceItemViewInstrumentedTest",
     "domain.settings.ui.CloudRulesDialogInstrumentedTest#rulesRowShowsUpdateUntilTheNewCatalogIsActive",
     "domain.snapshot.track.ui.TrackActivityInstrumentedTest#retainedSearchReflectsReplacementTrackedPackages",
     "domain.app.list.ui.AppItemMeasureParityTest",
@@ -18,6 +25,14 @@ COMMON = (
     "data.app.LocalPackageChangeObserverInstrumentedTest",
     "domain.settings.ui.FloatingNavigationPreferenceInstrumentedTest#componentMonitorEntryAndServiceRequireAndroid10",
     "domain.app.list.ui.AppListReplacementLightInstrumentedTest",
+    "domain.statistics.reference.ui.view.LibReferenceLoadingViewInstrumentedTest",
+    "view.app.LoadingIndicatorInstrumentedTest",
+    "view.app.LoadingIndicatorLifecycleInstrumentedTest",
+    "view.app.CompactLoadingIndicatorInstrumentedTest",
+    "domain.app.detail.ui.DetailFeatureListControllerInstrumentedTest#loadingFooterAnimatesAfterScrollingOutAndBackDuringIncrementalLoading",
+    "domain.app.detail.content.MissingPackageMetadataInstrumentedTest#loadingIndicatorBoundsDefaultIconMissesAndRendersOwnedHighlightBitmap",
+    "domain.app.detail.ui.PermissionProviderScanInstrumentedTest",
+    "ui.base.GlassDialogWindowInstrumentedTest",
     "domain.snapshot.backup.ui.SnapshotRestoreConfirmationInstrumentedTest",
     "domain.snapshot.backup.ui.SnapshotBackupLifecycleInstrumentedTest",
     "domain.app.list.presentation.AppListPreparationInstrumentedTest",

@@ -1,7 +1,5 @@
 package com.absinthe.libchecker.domain.statistics.reference.ui.adapter
 
-import android.view.ContextThemeWrapper
-import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.absinthe.libchecker.R
@@ -12,9 +10,7 @@ import com.absinthe.libchecker.domain.statistics.reference.model.LibReferenceAct
 import com.absinthe.libchecker.domain.statistics.reference.model.LibReferenceItemDisplay
 import com.absinthe.libchecker.domain.statistics.reference.model.LibReferenceListRenderState
 import com.absinthe.libchecker.domain.statistics.reference.model.MultipleAppsIconItemDisplay
-import com.absinthe.libchecker.domain.statistics.reference.model.canOpenDetail
 import com.absinthe.libchecker.domain.statistics.reference.ui.view.LibReferenceItemView
-import com.absinthe.libchecker.domain.statistics.reference.ui.view.MultipleAppsIconItemView
 import com.chad.library.adapter.base.BaseQuickAdapter
 import com.chad.library.adapter.base.viewholder.BaseViewHolder
 import java.text.NumberFormat
@@ -24,7 +20,6 @@ const val MULTIPLE_APPS_ICON_PROVIDER = 1
 
 class LibReferenceAdapter(
   private val allowDetailAction: Boolean = true,
-  private val onItemBound: (LibReference, View) -> Unit = { _, _ -> },
   // Full statistics replacements avoid quadratic move processing; only the small menu demo uses diffs.
   diffUpdates: Boolean = false,
   private val onAction: (LibReferenceAction) -> Unit
@@ -49,11 +44,7 @@ class LibReferenceAdapter(
   }
 
   override fun onCreateDefViewHolder(parent: ViewGroup, viewType: Int): BaseViewHolder {
-    val view = when (viewType) {
-      LIB_REFERENCE_PROVIDER -> LibReferenceItemView(context)
-      MULTIPLE_APPS_ICON_PROVIDER -> MultipleAppsIconItemView(ContextThemeWrapper(context, R.style.AppListMaterialCard))
-      else -> error("Unknown reference view type: $viewType")
-    }
+    val view = LibReferenceItemView(context)
     view.layoutParams = RecyclerView.LayoutParams(
       ViewGroup.LayoutParams.MATCH_PARENT,
       ViewGroup.LayoutParams.WRAP_CONTENT
@@ -63,8 +54,23 @@ class LibReferenceAdapter(
 
   override fun convert(holder: BaseViewHolder, item: LibReference) {
     val state = renderState
-    when (val view = holder.itemView) {
-      is LibReferenceItemView -> {
+    val view = holder.itemView as LibReferenceItemView
+    when (item.type) {
+      PACKAGE, SHARED_UID -> {
+        val sharedUid = item.iconPackages.firstNotNullOfOrNull { it.applicationInfo?.uid }
+        view.bind(
+          display = MultipleAppsIconItemDisplay.create(
+            reference = item,
+            notMarkedLabel = notMarkedLabel,
+            packageLabel = packageLabel,
+            sharedUidLabel = sharedUid?.let { "UID $it" } ?: "UID",
+            labelSuffix = state.labelSuffix
+          ),
+          highlightText = state.highlightText
+        )
+      }
+
+      else -> {
         view.bind(
           display = LibReferenceItemDisplay.create(
             reference = item,
@@ -77,30 +83,7 @@ class LibReferenceAdapter(
             labelSuffix = state.labelSuffix
           ),
           highlightText = state.highlightText
-        )
-        onItemBound(item, view)
-        if (allowDetailAction) {
-          view.findViewById<View>(android.R.id.icon).setOnClickListener {
-            if (item.canOpenDetail(allowDetailAction)) {
-              onAction(LibReferenceAction.DetailIconClicked(item))
-            }
-          }
-        }
-      }
-
-      is MultipleAppsIconItemView -> {
-        val sharedUid = item.iconPackages.firstNotNullOfOrNull { it.applicationInfo?.uid }
-        view.bind(
-          display = MultipleAppsIconItemDisplay.create(
-            reference = item,
-            notMarkedLabel = notMarkedLabel,
-            packageLabel = packageLabel,
-            sharedUidLabel = sharedUid?.let { "UID $it" } ?: "UID",
-            labelSuffix = state.labelSuffix
-          ),
-          highlightText = state.highlightText
-        )
-        onItemBound(item, view)
+        ) { onAction(LibReferenceAction.DetailIconClicked(item)) }
       }
     }
   }

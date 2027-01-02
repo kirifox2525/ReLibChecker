@@ -5,6 +5,9 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.ProviderInfo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.ViewModelStore
 import androidx.room3.Room
 import androidx.test.core.app.ActivityScenario
@@ -53,6 +56,7 @@ import org.koin.core.context.GlobalContext
 
 @RunWith(AndroidJUnit4::class)
 class LibReferenceAppsInstrumentedTest {
+  @get:org.junit.Rule val compose = createEmptyComposeRule()
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private val context = instrumentation.targetContext
 
@@ -489,11 +493,12 @@ class LibReferenceAppsInstrumentedTest {
       }
       scenario.recreate()
       scenario.onActivity {
-        assertEquals("second", it.supportActionBar?.subtitle)
         assertEquals("second", it.intent.getStringExtra(EXTRA_REFERENCE_ORIGIN))
-        assertSame(it.binding.list, it.binding.vfContainer.currentView)
         assertSame(result, it.getViewModel<LibReferenceAppsViewModel>().uiState.value)
       }
+      compose.onNodeWithText("second").assertIsDisplayed()
+      compose.onNodeWithText("first").assertDoesNotExist()
+      compose.onNodeWithText(context.getString(com.absinthe.libchecker.R.string.empty_list)).assertIsDisplayed()
     }
   }
 }

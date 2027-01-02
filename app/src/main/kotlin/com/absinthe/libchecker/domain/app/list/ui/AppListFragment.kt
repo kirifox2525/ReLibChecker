@@ -197,7 +197,7 @@ class AppListFragment : BaseListControllerFragment<FragmentAppListBinding>() {
         if (showPermission) ErrorState(stringResource(R.string.get_app_list_denied_tip), onRetry = ::requestPackageAccess)
       }
       initView.setProgress(0, false)
-      initView.loadingView.setAppIconHighlightProvider { getRandomAppIcon() }
+      initView.setAppIconHighlightProvider { getRandomAppIcon() }
     }
 
     initObserver()

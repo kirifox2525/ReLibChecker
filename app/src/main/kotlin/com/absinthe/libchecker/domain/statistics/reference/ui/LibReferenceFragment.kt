@@ -11,7 +11,7 @@ import androidx.core.view.doOnNextLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.databinding.FragmentLibReferenceBinding
@@ -128,7 +128,12 @@ class LibReferenceFragment : BaseListControllerFragment<FragmentLibReferenceBind
             RecentVisitItem(visit, label, icon, tintIcon = item.rule?.isSimpleColorIcon == true || iconRes == R.drawable.ic_question)
           ) == true
         }
-        layoutManager = LinearLayoutManager(context)
+        val grid = GridLayoutManager(context, if (resources.configuration.screenWidthDp >= 720) 2 else 1)
+        layoutManager = grid
+        addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+          val columns = if (right - left >= 720 * resources.displayMetrics.density) 2 else 1
+          if (right > left && grid.spanCount != columns) grid.spanCount = columns
+        }
         wireListScreenChrome(this)
         setRecycledViewPool(
           recycledViewPool.apply {
@@ -153,7 +158,7 @@ class LibReferenceFragment : BaseListControllerFragment<FragmentLibReferenceBind
           refAdapter.setSpaceFooterView()
         }
       }
-      loadingView.loadingView.setRuleIconHighlightProvider()
+      loadingView.setRuleIconHighlightProvider()
       (activity as? IAppBarContainer)?.prepareAppbarContentInset(treemapContainer)
       treemap.colorfulRuleIcon = libReferenceViewModel.colorfulRuleIcon
       treemap.onReferenceClick = ::openReferenceApps

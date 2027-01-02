@@ -1,85 +1,130 @@
 package com.absinthe.libchecker.domain.statistics.reference.ui.view
 
 import android.content.Context
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.text.TextUtils
-import android.util.TypedValue
-import android.view.View
-import android.view.ViewGroup
-import android.widget.ImageView
-import androidx.appcompat.widget.AppCompatImageButton
-import androidx.core.text.buildSpannedString
-import androidx.core.text.italic
-import com.absinthe.libchecker.R
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.platform.AbstractComposeView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.statistics.reference.model.LibReferenceItemDisplay
-import com.absinthe.libchecker.utils.extensions.getColorByAttr
-import com.absinthe.libchecker.utils.extensions.getDimensionPixelSize
-import com.absinthe.libchecker.utils.extensions.getResourceIdByAttr
-import com.absinthe.libchecker.utils.extensions.setOrHighlightText
-import com.absinthe.libchecker.view.app.TextColumnRowView
+import com.absinthe.libchecker.domain.statistics.reference.model.MultipleAppsIconItemDisplay
+import com.absinthe.libchecker.ui.components.AppIcon
+import com.absinthe.libchecker.ui.components.toStyledAnnotatedString
+import com.absinthe.libchecker.ui.theme.LcSize
+import com.absinthe.libchecker.ui.theme.LibCheckerTheme
+import org.koin.core.context.GlobalContext
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-class LibReferenceItemView(context: Context) : TextColumnRowView(context) {
+class LibReferenceItemView(context: Context) : AbstractComposeView(context) {
+  private var row by mutableStateOf<(@Composable () -> Unit)?>(null)
 
-  private val icon = AppCompatImageButton(context).apply {
-    id = android.R.id.icon
-    val size = context.getDimensionPixelSize(R.dimen.lib_reference_icon_size)
-    layoutParams = ViewGroup.LayoutParams(size, size)
-    scaleType = ImageView.ScaleType.CENTER_INSIDE
-    setBackgroundResource(R.drawable.bg_circle_secondary_container)
-  }
-  private val labelName = addTextLine(R.style.TextView_SansSerifMedium) {
-    setTextColor(context.getColorByAttr(com.google.android.material.R.attr.colorOnSurface))
-    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-    maxLines = 1
-    ellipsize = TextUtils.TruncateAt.MIDDLE
-  }
-  private val libName = addTextLine(R.style.TextView_SansSerif) {
-    setTextColor(context.getColorByAttr(com.google.android.material.R.attr.colorOnSurfaceVariant))
-    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-    maxLines = 1
-    ellipsize = TextUtils.TruncateAt.MIDDLE
-  }
-  private val count = createTextView(R.style.TextView_SansSerif) {
-    setTextAppearance(context.getResourceIdByAttr(com.google.android.material.R.attr.textAppearanceHeadlineMedium))
-  }
-
-  init {
-    val padding = context.getDimensionPixelSize(R.dimen.main_card_padding) + context.getDimensionPixelSize(R.dimen.main_card_margin)
-    val horizontalPadding = context.getDimensionPixelSize(R.dimen.main_list_horizontal_padding)
-    setPadding(horizontalPadding, padding, horizontalPadding, padding)
-    setBackgroundResource(context.getResourceIdByAttr(android.R.attr.selectableItemBackground))
-    setLeadingView(icon)
-    setTrailingView(count)
-  }
-
-  fun bind(display: LibReferenceItemDisplay, highlightText: String) {
-    icon.apply {
-      setImageResource(display.iconRes)
-      contentDescription = display.iconContentDescription
-      importantForAccessibility = if (display.canOpenDetail) {
-        View.IMPORTANT_FOR_ACCESSIBILITY_YES
-      } else {
-        View.IMPORTANT_FOR_ACCESSIBILITY_NO
-      }
-      isClickable = display.canOpenDetail
-      isFocusable = display.canOpenDetail
-      drawable?.mutate()?.colorFilter = if (display.desaturateIcon) {
-        ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
-      } else {
-        null
+  fun bind(display: LibReferenceItemDisplay, highlightText: String, onDetail: () -> Unit = {}) {
+    row = {
+      ReferenceRow(display.label, display.italicLabel, display.libName, display.count, display.contentDescription, highlightText) {
+        val image: @Composable () -> Unit = {
+          AsyncImage(
+            model = display.iconRes,
+            contentDescription = display.iconContentDescription.takeIf { display.canOpenDetail },
+            modifier = Modifier.size(36.dp),
+            colorFilter = if (display.desaturateIcon) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null
+          )
+        }
+        if (display.canOpenDetail) {
+          IconButton(onClick = onDetail, modifier = Modifier.size(LcSize.minTouch)) { image() }
+        } else {
+          image()
+        }
       }
     }
-    if (display.italicLabel) {
-      labelName.text = buildSpannedString {
-        italic { append(display.label) }
-        append(" ")
+  }
+
+  fun bind(display: MultipleAppsIconItemDisplay, highlightText: String) {
+    row = {
+      ReferenceRow(display.label, display.italicLabel, display.libName, display.count, display.contentDescription, highlightText) {
+        val icons = display.iconPackages.take(4)
+        if (icons.size <= 1) {
+          AppIcon(icons.firstOrNull(), size = 38.dp)
+        } else {
+          Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            icons.chunked(2).forEach { pair ->
+              Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                pair.forEach { AppIcon(it, size = 21.dp) }
+              }
+            }
+          }
+        }
       }
-    } else {
-      labelName.setOrHighlightText(display.label, highlightText)
     }
-    libName.setOrHighlightText(display.libName, highlightText)
-    count.text = display.count
-    contentDescription = display.contentDescription
+  }
+
+  @Composable
+  override fun Content() {
+    val repository = remember { GlobalContext.get().get<AppearanceSettingsRepository>() }
+    val appearance by repository.appearanceValues.collectAsStateWithLifecycle(repository.appearance)
+    LibCheckerTheme(appearance) { row?.invoke() }
+  }
+
+  @Composable
+  private fun ReferenceRow(
+    label: String,
+    italic: Boolean,
+    name: String,
+    count: String,
+    description: String,
+    query: String,
+    icon: @Composable () -> Unit
+  ) {
+    val colors = MiuixTheme.colorScheme
+    Card(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).semantics { contentDescription = description },
+      onClick = { performClick() }
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+      ) {
+        Box(Modifier.size(LcSize.minTouch), contentAlignment = Alignment.Center) { icon() }
+        Column(Modifier.weight(1f)) {
+          Text(
+            label.toStyledAnnotatedString(query, colors.primary),
+            fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+          )
+          Text(
+            name.toStyledAnnotatedString(query, colors.primary),
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurfaceSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.MiddleEllipsis
+          )
+        }
+        Text(count, color = colors.onSurfaceSecondary)
+      }
+    }
   }
 }

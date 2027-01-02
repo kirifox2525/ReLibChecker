@@ -741,11 +741,9 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
 
   private fun captureBarBackgrounds() {
     val navView = findViewById<View>(R.id.nav_view)
-    val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)
 
     findViewById<View>(R.id.appbar)?.background?.mutate()
     navView?.background?.mutate()
-    toolbar?.background?.mutate()
     originalNavElevation = navView?.elevation ?: 0f
   }
 
@@ -772,7 +770,6 @@ class BlurCoordinatorLayout @JvmOverloads constructor(
       navView.background?.alpha = blurBackgroundAlpha(navProgress)
       navView.elevation = if (floatingNavProgress <= 0.5f) originalNavElevation * (1f - navProgress) else 0f
     }
-    findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)?.background?.alpha = backgroundAlpha
   }
 
   override fun onDetachedFromWindow() {

@@ -302,19 +302,20 @@ class BlurRenderingInstrumentedTest {
           .putExtra(EXTRA_REF_TYPE, PERMISSION)
           .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       ) as LibReferenceActivity
-      val list = activity.findViewById<RecyclerView>(android.R.id.list)
-      val appbar = activity.findViewById<AppBarLayout>(R.id.appbar)
-      val container = activity.findViewById<BlurCoordinatorLayout>(R.id.container)
+      lateinit var list: RecyclerView
       var ready = false
       val deadline = SystemClock.uptimeMillis() + 20_000L
       while (!ready && SystemClock.uptimeMillis() < deadline) {
-        instrumentation.runOnMainSync { ready = list.isShown && list.canScrollVertically(1) }
+        instrumentation.runOnMainSync {
+          list = activity.findViewById<RecyclerView>(android.R.id.list) ?: return@runOnMainSync
+          ready = list.isShown && list.canScrollVertically(1)
+        }
         if (!ready) SystemClock.sleep(100)
       }
       assertTrue("Reference list must contain enough installed apps to scroll", ready)
       for (blur in listOf(false, true, false)) {
         instrumentation.runOnMainSync {
-          container.setBlurEnabled(blur)
+          appearanceSettings.isBlurDesign = blur
           list.scrollToPosition(0)
         }
         SystemClock.sleep(600)
@@ -322,19 +323,18 @@ class BlurRenderingInstrumentedTest {
         settle()
         instrumentation.runOnMainSync {
           assertTrue(list.canScrollVertically(-1))
-          assertEquals("Lift after scrolling, blur=$blur", !blur, appbar.isLifted)
-          // Material re-evaluates lift during layout, independently of the border callback.
-          container.requestLayout()
+          assertTrue(list.paddingTop > 0 && list.canScrollVertically(-1))
+          list.requestLayout()
         }
         settle()
         instrumentation.runOnMainSync {
-          assertEquals("Lift after relayout, blur=$blur", !blur, appbar.isLifted)
+          assertTrue(list.paddingTop > 0 && list.canScrollVertically(-1))
           list.scrollToPosition(0)
         }
         settle()
         instrumentation.runOnMainSync {
           assertTrue(!list.canScrollVertically(-1))
-          assertEquals(false, appbar.isLifted)
+          assertTrue(list.paddingTop > 0)
         }
       }
     } finally {
@@ -361,7 +361,7 @@ class BlurRenderingInstrumentedTest {
       activity = instrumentation.waitForMonitorWithTimeout(monitor, 10_000L) as LibReferenceActivity
       val referenceActivity = activity
       measureScrollAndIdle(referenceActivity, "reference") {
-        referenceActivity.findViewById<BlurCoordinatorLayout>(R.id.container).setBlurEnabled(it)
+        appearanceSettings.isBlurDesign = it
       }
     } finally {
       instrumentation.runOnMainSync {

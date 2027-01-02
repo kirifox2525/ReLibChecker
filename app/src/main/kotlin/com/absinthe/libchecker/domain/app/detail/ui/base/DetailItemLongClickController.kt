@@ -11,13 +11,13 @@ import com.absinthe.libchecker.domain.app.detail.model.LibStringItemChip
 import com.absinthe.libchecker.domain.app.detail.presentation.DetailDialogActions
 import com.absinthe.libchecker.domain.app.detail.ui.adapter.LibStringAdapter
 import com.absinthe.libchecker.domain.app.detail.ui.dialog.ELFDetailDialogFragment
-import com.absinthe.libchecker.domain.app.detail.ui.dialog.detailDialog
-import com.absinthe.libchecker.domain.app.detail.ui.dialog.detailLoadingDialog
 import com.absinthe.libchecker.domain.app.repository.PackageListLoadException
 import com.absinthe.libchecker.integrations.anywhere.AnywhereManager
 import com.absinthe.libchecker.integrations.blocker.BlockerManager
 import com.absinthe.libchecker.integrations.monkeyking.MonkeyKingManager
 import com.absinthe.libchecker.integrations.monkeyking.ShareCmpInfo
+import com.absinthe.libchecker.ui.components.glassDialogWindow
+import com.absinthe.libchecker.ui.components.glassLoadingDialog
 import com.absinthe.libchecker.ui.navigation.launchLibReferencePage
 import com.absinthe.libchecker.utils.extensions.copyToClipboard
 import com.absinthe.libchecker.utils.extensions.reverseStrikeThroughAnimation
@@ -54,7 +54,7 @@ class DetailItemLongClickController(
     addProviderPermissionAction(labels, actionMap, actions)
     addIntegrationActions(labels, actionMap, actions, position)
 
-    val dialog = fragment.requireActivity().detailDialog { close ->
+    val dialog = fragment.requireActivity().glassDialogWindow { close ->
       labels.forEachIndexed { index, label ->
         BasicComponent(
           title = label,
@@ -256,7 +256,7 @@ class DetailItemLongClickController(
 internal fun Fragment.showPermissionProviders(permissionName: String, resolver: DetailItemResolver) = viewLifecycleOwner.lifecycleScope.launch {
   val context = requireContext()
   val scan = coroutineContext.job
-  val loading = requireActivity().detailLoadingDialog(cancelOnBack = true).apply {
+  val loading = requireActivity().glassLoadingDialog(cancelOnBack = true).apply {
     setCancelable(true)
     setCanceledOnTouchOutside(false)
     setOnCancelListener { scan.cancel() }

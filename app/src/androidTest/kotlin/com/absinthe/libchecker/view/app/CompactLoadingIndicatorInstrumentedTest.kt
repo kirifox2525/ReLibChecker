@@ -1,6 +1,5 @@
 package com.absinthe.libchecker.view.app
 
-import android.animation.ValueAnimator
 import android.content.Intent
 import android.widget.FrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,7 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class ToolbarConnectionLoadingViewInstrumentedTest {
+class CompactLoadingIndicatorInstrumentedTest {
   @Test
   fun requestedAnimationResumesAfterReattachmentUntilExplicitlyStopped() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -23,9 +22,8 @@ class ToolbarConnectionLoadingViewInstrumentedTest {
       instrumentation.runOnMainSync {
         val parent = FrameLayout(activity)
         activity.addContentView(parent, FrameLayout.LayoutParams(600, 600))
-        val loading = ToolbarConnectionLoadingView(activity)
-        val animatorField = ToolbarConnectionLoadingView::class.java.getDeclaredField("animator").apply { isAccessible = true }
-        fun started() = (animatorField.get(loading) as? ValueAnimator)?.isStarted == true
+        val loading = LoadingIndicatorView(activity, compact = true)
+        fun started() = loading.active
 
         loading.start()
         parent.addView(loading, FrameLayout.LayoutParams(100, 100))

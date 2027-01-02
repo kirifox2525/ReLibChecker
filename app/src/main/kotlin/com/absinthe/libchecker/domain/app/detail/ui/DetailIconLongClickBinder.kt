@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.fragment.app.FragmentActivity
 import com.absinthe.libchecker.R
-import com.absinthe.libchecker.domain.app.detail.ui.dialog.detailDialog
+import com.absinthe.libchecker.ui.components.glassDialogWindow
 import com.absinthe.libchecker.utils.extensions.copyBitmapToClipboard
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
@@ -39,7 +39,7 @@ internal fun Context.inspectDetailIcon(
       R.string.adaptive_icon_copy_background to icon.background.toBitmap(size, size),
       R.string.adaptive_icon_copy_foreground to icon.foreground.toBitmap(size, size)
     )
-    val dialog = activity.detailDialog {
+    val dialog = activity.glassDialogWindow {
       layers.forEach { (label, bitmap) ->
         BasicComponent(
           title = stringResource(label),

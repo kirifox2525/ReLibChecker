@@ -12,20 +12,13 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.util.DisplayMetrics
-import android.view.ContextThemeWrapper
-import android.view.ViewGroup
 import androidx.annotation.ColorInt
-import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.withClip
-import com.absinthe.libchecker.R
 import com.absinthe.libchecker.app.SystemServices
-import com.absinthe.libchecker.ui.base.BaseAlertDialogBuilder
 import com.absinthe.libchecker.utils.extensions.dp
 import com.absinthe.libraries.utils.utils.UiUtils
-import com.google.android.material.progressindicator.LinearProgressIndicator
-import com.google.android.material.slider.Slider
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -50,22 +43,6 @@ object UiUtils {
     return SystemServices.inputMethodManager.isActive
   }
 
-  fun createLoadingDialog(context: ContextThemeWrapper): AlertDialog {
-    return BaseAlertDialogBuilder(context)
-      .setView(
-        LinearProgressIndicator(
-          ContextThemeWrapper(context, R.style.App_Widget_M3E_LinearProgressIndicator_Wavy)
-        ).apply {
-          layoutParams = ViewGroup.LayoutParams(200.dp, ViewGroup.LayoutParams.WRAP_CONTENT).also {
-            setPadding(24.dp, 24.dp, 24.dp, 24.dp)
-          }
-          isIndeterminate = true
-        }
-      )
-      .setCancelable(false)
-      .create()
-  }
-
   @Suppress("DEPRECATION")
   fun getScreenAspectRatio(): Float {
     val displayMetrics = DisplayMetrics()
@@ -87,39 +64,6 @@ object UiUtils {
     drawable.setTintMode(PorterDuff.Mode.SRC_ATOP)
     drawable.setTint(color)
     return drawable
-  }
-
-  fun createSnapshotAutoRemoveThresholdDialog(
-    context: ContextThemeWrapper,
-    initialThreshold: Int,
-    onThresholdConfirmed: ((threshold: Int) -> Unit)? = null
-  ): AlertDialog {
-    val threshold = initialThreshold.takeIf { it > 0 } ?: 5
-    val slider = Slider(ContextThemeWrapper(context, R.style.App_Widget_M3E_Slider)).apply {
-      layoutParams =
-        ViewGroup.MarginLayoutParams(200.dp, ViewGroup.LayoutParams.WRAP_CONTENT).also {
-          setPadding(24.dp, 24.dp, 24.dp, 24.dp)
-        }
-      stepSize = 1f
-      valueFrom = 2f
-      valueTo = 10f
-      value = threshold.toFloat()
-    }
-    return BaseAlertDialogBuilder(context)
-      .setTitle(R.string.album_item_management_snapshot_auto_remove_default_title)
-      .setView(slider)
-      .setMessage(
-        context.getString(
-          R.string.album_item_management_snapshot_auto_remove_desc,
-          context.getString(android.R.string.ok)
-        )
-      )
-      .setCancelable(false)
-      .setPositiveButton(android.R.string.ok) { _, _ ->
-        onThresholdConfirmed?.invoke(slider.value.toInt())
-      }
-      .setNegativeButton(android.R.string.cancel, null)
-      .create()
   }
 
   fun addCircleBackground(context: Context, drawable: Drawable, @ColorInt circleColor: Int): Drawable {

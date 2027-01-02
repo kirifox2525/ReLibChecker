@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -44,6 +45,7 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
@@ -499,7 +501,11 @@ class AppDetailIntentInstrumentedTest {
       awaitPackage(scenario, first)
       lateinit var host: AppDetailActivity
       scenario.onActivity { host = it }
-      selectTab(host, R.string.ref_category_perm)
+      val permissionTitle = host.getString(R.string.ref_category_perm)
+      val tabs = compose.onNode(hasAnyAncestor(hasTestTag("detail_tabs")).and(hasScrollToIndexAction()))
+      tabs.performScrollToNode(hasText(permissionTitle))
+      compose.onNode(hasText(permissionTitle).and(hasAnyAncestor(hasTestTag("detail_tabs")))).performClick()
+      awaitUi("Permissions tab must finish opening") { isSelectedTab(host, R.string.ref_category_perm) }
       scenario.onActivity {
         it.menuController.setSearchExpanded(true)
         it.menuController.updateQuery("INTERNET")
@@ -518,14 +524,16 @@ class AppDetailIntentInstrumentedTest {
         clickMenuItem(host.getString(R.string.tab_lib_reference_statistics))
         val reference = requireNotNull(instrumentation.waitForMonitorWithTimeout(monitor, 15_000) as? LibReferenceActivity)
         awaitUi("The scanned reference list must include $second") {
-          val list = reference.binding.list
-          val adapter = list.adapter as AppAdapter
+          val list = reference.findViewById<RecyclerView>(android.R.id.list) ?: return@awaitUi false
+          val adapter = (list.adapter as? ConcatAdapter)?.adapters?.filterIsInstance<AppAdapter>()?.singleOrNull()
+            ?: return@awaitUi false
           val index = adapter.data.indexOfFirst { it.packageName == second }
           if (index < 0) return@awaitUi false
-          val row = list.findViewHolderForAdapterPosition(index)
-          if (row == null) list.scrollToPosition(index)
-          row?.itemView?.performClick() == true
+          val position = index + 1
+          if (list.findViewHolderForAdapterPosition(position) == null) list.scrollToPosition(position)
+          list.findViewHolderForAdapterPosition(position) != null
         }
+        compose.onNodeWithText(second).performClick()
         awaitReturnedDetail(host, second)
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         awaitReturnedDetail(host, first)

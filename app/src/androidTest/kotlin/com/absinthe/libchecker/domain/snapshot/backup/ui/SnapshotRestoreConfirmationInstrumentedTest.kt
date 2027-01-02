@@ -3,12 +3,15 @@ package com.absinthe.libchecker.domain.snapshot.backup.ui
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.SystemClock
-import android.widget.Button
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.platform.view.inspector.WindowInspectorCompat
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.home.ui.MainActivity
 import java.io.File
@@ -17,6 +20,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SnapshotRestoreConfirmationInstrumentedTest {
+  @get:org.junit.Rule val compose = createEmptyComposeRule()
+
   @Test
   fun externalDatabaseRequiresConfirmationAfterRecreation() {
     checkConfirmation("SQLite format 3\u0000", R.string.album_replace_database)
@@ -66,31 +71,19 @@ class SnapshotRestoreConfirmationInstrumentedTest {
         .setData(uri)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
       ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-        awaitConfirmation(scenario, action, cancel = false)
+        awaitConfirmation(action, cancel = false)
         scenario.recreate()
-        awaitConfirmation(scenario, action, cancel = true)
+        awaitConfirmation(action, cancel = true)
       }
     } finally {
       file.delete()
     }
   }
 
-  private fun awaitConfirmation(scenario: ActivityScenario<MainActivity>, action: Int, cancel: Boolean) {
-    val deadline = SystemClock.elapsedRealtime() + 15000
-    while (SystemClock.elapsedRealtime() < deadline) {
-      var found = false
-      scenario.onActivity { activity ->
-        val window = WindowInspectorCompat.getGlobalWindowViews().firstOrNull {
-          it.isShown && it.findViewById<Button>(android.R.id.button1)?.text == activity.getString(action)
-        } ?: return@onActivity
-        found = true
-        if (cancel) {
-          check(window.findViewById<Button>(android.R.id.button2).performClick())
-        }
-      }
-      if (found) return
-      SystemClock.sleep(100)
-    }
-    error("Missing restore confirmation for resource $action")
+  private fun awaitConfirmation(action: Int, cancel: Boolean) {
+    val text = InstrumentationRegistry.getInstrumentation().targetContext.getString(action)
+    compose.waitUntil(15_000) { compose.onAllNodesWithTag("prompt_confirm").fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithTag("prompt_confirm").assertTextContains(text)
+    if (cancel) compose.onNodeWithTag("prompt_cancel").performScrollTo().performClick()
   }
 }

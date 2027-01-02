@@ -1,6 +1,7 @@
 package com.absinthe.libchecker.ui.app
 
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -11,7 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.absinthe.libchecker.domain.app.detail.model.AppPropItem
 import com.absinthe.libchecker.domain.app.detail.ui.view.AppProperties
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailFact
-import com.absinthe.libchecker.domain.app.detail.ui.view.DetailFactView
+import com.absinthe.libchecker.domain.app.detail.ui.view.DetailFactRow
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import org.junit.Assert.assertTrue
@@ -27,14 +28,14 @@ class ReusableItemViewInstrumentedTest {
   @Test
   fun signatureRowRebindReplacesTheValue() {
     ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
-      lateinit var row: DetailFactView
+      val digest = mutableStateOf("first digest")
       scenario.onActivity { activity ->
-        row = DetailFactView(activity, GlobalContext.get().get())
-        activity.setContentView(row)
-        row.bind(DetailFact("SHA-256", "first digest"))
+        val host = ComposeView(activity)
+        host.setLibCheckerContent(GlobalContext.get().get()) { DetailFactRow(DetailFact("SHA-256", digest.value)) }
+        activity.setContentView(host)
       }
       compose.onNodeWithText("first digest", substring = true).assertIsDisplayed()
-      compose.runOnIdle { row.bind(DetailFact("SHA-256", "second digest")) }
+      compose.runOnIdle { digest.value = "second digest" }
       compose.onNodeWithText("second digest", substring = true).assertIsDisplayed()
       compose.onNodeWithText("first digest", substring = true).assertDoesNotExist()
     }

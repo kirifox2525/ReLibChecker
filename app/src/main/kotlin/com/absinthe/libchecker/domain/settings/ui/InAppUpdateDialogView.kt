@@ -11,15 +11,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.viewinterop.AndroidView
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.update.AppUpdateChannel
 import com.absinthe.libchecker.domain.settings.model.InAppUpdateDialogAction
 import com.absinthe.libchecker.domain.settings.model.InAppUpdateDialogContent
 import com.absinthe.libchecker.domain.settings.model.InAppUpdateDialogState
-import com.absinthe.libchecker.view.app.AppChangeCardView
+import com.absinthe.libchecker.ui.components.AppIcon
 import com.absinthe.libchecker.view.app.ComposeSheetBody
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassCard
@@ -54,12 +54,23 @@ class InAppUpdateDialogView(context: Context) : ComposeSheetBody(context, R.stri
     }
     if (item != null) {
       GlassCard(Modifier.fillMaxWidth()) {
-        AndroidView(
-          factory = { AppChangeCardView(it) },
-          modifier = Modifier.fillMaxWidth(),
-          update = {
-            it.setPlaceholderIconResource(if (state.selectedChannel == AppUpdateChannel.STABLE) R.mipmap.ic_launcher else R.mipmap.ic_launcher_blueprint)
-            it.render(item)
+        val abi = item.abi
+        val summary = listOfNotNull(
+          item.packageName,
+          item.versionInfo,
+          item.packageSize?.text,
+          item.apiText,
+          buildString {
+            append(abi.abiDisplayData.old.text)
+            if (abi.showChangedAbi) abi.abiDisplayData.new?.let { append(" → ").append(it.text) }
+          },
+          item.stateIndicator.stateDescription
+        ).filter { it.isNotBlank() }.joinToString("\n")
+        BasicComponent(
+          title = item.appName.text.toString(),
+          summary = summary,
+          startAction = {
+            AppIcon(if (state.selectedChannel == AppUpdateChannel.STABLE) R.mipmap.ic_launcher else R.mipmap.ic_launcher_blueprint)
           }
         )
       }

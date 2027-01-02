@@ -14,6 +14,7 @@ import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.domain.app.detail.presentation.DetailOperationState
 import com.absinthe.libchecker.domain.app.detail.presentation.DetailOperationState.State
 import com.absinthe.libchecker.domain.app.repository.AppDetailSettingsRepository
+import com.absinthe.libchecker.ui.components.glassLoadingDialog
 import com.absinthe.libchecker.utils.Telemetry
 import com.absinthe.libchecker.utils.Toasty
 import kotlinx.coroutines.launch
@@ -38,7 +39,7 @@ internal class AppInfoPackageShareController(private val activity: FragmentActiv
             loading?.dismiss()
             loading = null
             when (state) {
-              is State.Preparing, State.Extracting, State.Writing -> loading = activity.detailLoadingDialog().also { it.show() }
+              is State.Preparing, State.Extracting, State.Writing -> loading = activity.glassLoadingDialog().also { it.show() }
 
               is State.Ready -> if (operations.claim(state)) launchAction(state)
 

@@ -3,12 +3,28 @@ package com.absinthe.libchecker.domain.statistics.reference.ui
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.MenuItem
-import android.view.ViewGroup
-import androidx.appcompat.content.res.AppCompatResources
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.updatePadding
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.annotation.NATIVE
 import com.absinthe.libchecker.databinding.ActivityLibReferenceBinding
@@ -17,20 +33,19 @@ import com.absinthe.libchecker.domain.home.recent.RecentVisit
 import com.absinthe.libchecker.domain.statistics.reference.presentation.LibReferenceAppsViewModel
 import com.absinthe.libchecker.domain.statistics.reference.presentation.LibReferenceAppsViewModel.Query
 import com.absinthe.libchecker.domain.statistics.reference.presentation.LibReferenceAppsViewModel.State
-import com.absinthe.libchecker.ui.adapter.AppAdapter
 import com.absinthe.libchecker.ui.base.BaseActivity
+import com.absinthe.libchecker.ui.components.LibCheckerScaffold
+import com.absinthe.libchecker.ui.components.SubpageTopBar
 import com.absinthe.libchecker.ui.navigation.launchDetailPage
-import com.absinthe.libchecker.utils.extensions.applySystemBarsPadding
-import com.absinthe.libchecker.utils.extensions.dp
+import com.absinthe.libchecker.ui.theme.LocalAppearance
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.showToast
-import com.absinthe.libchecker.view.app.BlurCoordinatorLayout
-import com.absinthe.libchecker.view.app.installAppbarBlur
 import com.absinthe.libraries.utils.utils.AntiShakeUtils
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import me.zhanghai.android.fastscroll.FastScrollerBuilder
 import org.koin.androidx.viewmodel.ext.android.viewModel
-import rikka.widget.borderview.BorderView
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 
 const val EXTRA_REF_NAME = "REF_NAME"
 const val EXTRA_REF_LABEL = "REF_LABEL"
@@ -41,27 +56,27 @@ class LibReferenceActivity : BaseActivity<ActivityLibReferenceBinding>() {
 
   override fun inflateBinding(inflater: LayoutInflater) = ActivityLibReferenceBinding.inflate(inflater)
 
-  private var blurContainer: BlurCoordinatorLayout? = null
-  private val adapter = AppAdapter()
+  private val adapter = ReferenceAppsAdapter()
+  private var scrolled by mutableStateOf(false)
+  private var referenceIcon by mutableStateOf<Int?>(null)
+  private lateinit var list: RecyclerView
   private val viewModel: LibReferenceAppsViewModel by viewModel()
   private val recentVisitsViewModel: RecentVisitsViewModel by viewModel()
   private var recordVisit = true
   private var replacementExtras: Bundle? = null
   private var displayed: State.Ready? = null
-  private var actionBarIconJob: Job? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     recordVisit = savedInstanceState?.getBoolean(RECORD_VISIT) ?: true
     replacementExtras = savedInstanceState?.getBundle(REPLACEMENT_EXTRAS)
     replacementExtras?.let { setIntent(Intent(intent).replaceExtras(it)) }
-    initView()
     // Rows contain localized ABI descriptions. Rebuild them after a language change.
     val retained = viewModel.uiState.value?.query?.takeIf {
       savedInstanceState?.getString(ROW_LOCALES) == resources.configuration.locales.toLanguageTags()
     }
-    val query = retained ?: openReference() ?: return
-    updateActionBar(query)
+    if (retained == null && openReference() == null) return
+    initView()
     lifecycleScope.launch {
       repeatOnLifecycle(Lifecycle.State.STARTED) {
         viewModel.uiState.collect { state ->
@@ -88,7 +103,8 @@ class LibReferenceActivity : BaseActivity<ActivityLibReferenceBinding>() {
     setIntent(intent)
     replacementExtras = intent.extras
     showLoading()
-    openReference()?.let(::updateActionBar)
+    list.scrollToPosition(0)
+    openReference()
   }
 
   override fun onSaveInstanceState(outState: Bundle) {
@@ -96,17 +112,6 @@ class LibReferenceActivity : BaseActivity<ActivityLibReferenceBinding>() {
     outState.putString(ROW_LOCALES, resources.configuration.locales.toLanguageTags())
     outState.putBoolean(RECORD_VISIT, recordVisit)
     outState.putBundle(REPLACEMENT_EXTRAS, replacementExtras)
-  }
-
-  override fun onBlurDesignChanged(enabled: Boolean) {
-    blurContainer?.setBlurEnabled(enabled)
-  }
-
-  override fun onOptionsItemSelected(item: MenuItem): Boolean {
-    if (item.itemId == android.R.id.home) {
-      finish()
-    }
-    return super.onOptionsItemSelected(item)
   }
 
   private fun openReference(): Query? {
@@ -123,53 +128,73 @@ class LibReferenceActivity : BaseActivity<ActivityLibReferenceBinding>() {
     ).also(viewModel::open)
   }
 
-  private fun updateActionBar(query: Query) {
-    supportActionBar?.apply {
-      title = query.label ?: getString(R.string.tab_lib_reference_statistics)
-      subtitle = query.name
-    }
-    actionBarIconJob?.cancel()
-    supportActionBar?.setIcon(null)
-    actionBarIconJob = lifecycleScope.launch {
-      val icon = AppCompatResources.getDrawable(this@LibReferenceActivity, viewModel.icon(query))
-      supportActionBar?.setIcon(icon?.boundedReferenceIcon(24.dp))
-    }
-  }
-
   private fun initView() {
-    setSupportActionBar(binding.toolbar)
-    binding.apply {
-      supportActionBar?.setDisplayHomeAsUpEnabled(true)
-      blurContainer = binding.container.installAppbarBlur(R.id.vf_container, appearanceSettings.isBlurDesign)
-      appbar.setLiftOnScrollTargetView(list)
-      (appbar.parent as ViewGroup).bringChildToFront(appbar)
-
-      list.apply {
-        adapter = this@LibReferenceActivity.adapter
-        applySystemBarsPadding(top = true, bottom = true)
-        borderVisibilityChangedListener =
-          BorderView.OnBorderVisibilityChangedListener { top: Boolean, _: Boolean, _: Boolean, _: Boolean ->
-            blurContainer?.setAppbarContentUnderlap(!top)
-            if (blurContainer?.blurEnabled != true) {
-              binding.appbar.isLifted = !top
+    val header = ComposeView(this).apply {
+      setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+      setLibCheckerContent(appearanceSettings) {
+        val state by viewModel.uiState.collectAsStateWithLifecycle()
+        state?.let { ReferenceIdentity(it.query.name, referenceIcon, it is State.Ready && it.apps.items.isEmpty()) }
+      }
+    }
+    list = RecyclerView(this).apply {
+      id = android.R.id.list
+      clipToPadding = false
+      val grid = GridLayoutManager(context, if (resources.configuration.screenWidthDp >= 720) 2 else 1)
+      grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+        override fun getSpanSize(position: Int) = if (position == 0) grid.spanCount else 1
+      }
+      layoutManager = grid
+      addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+        val columns = if (right - left >= 720 * resources.displayMetrics.density) 2 else 1
+        if (right > left && grid.spanCount != columns) grid.spanCount = columns
+      }
+      adapter = this@LibReferenceActivity.adapter
+      addOnScrollListener(object : RecyclerView.OnScrollListener() {
+        override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+          scrolled = recyclerView.canScrollVertically(-1)
+        }
+      })
+      this@LibReferenceActivity.adapter.addHeaderView(header)
+      FastScrollerBuilder(this).build()
+    }
+    binding.referenceContent.setLibCheckerContent(appearanceSettings) {
+      val state by viewModel.uiState.collectAsStateWithLifecycle()
+      val query = state?.query ?: return@setLibCheckerContent
+      val behavior = MiuixScrollBehavior()
+      val blur = LocalAppearance.current.effectiveBlurEnabled
+      var top by remember { mutableIntStateOf(0) }
+      LaunchedEffect(query) {
+        referenceIcon = null
+        referenceIcon = viewModel.icon(query)
+      }
+      LibCheckerScaffold(
+        blurEnabled = blur,
+        topBar = { backdrop ->
+          SubpageTopBar(
+            title = query.label ?: getString(R.string.tab_lib_reference_statistics),
+            showBack = true,
+            expandable = false,
+            blurActive = blur && backdrop != null,
+            isContentScrolled = scrolled,
+            backdrop = backdrop,
+            topAppBarState = behavior.state,
+            scrollBehavior = behavior,
+            onNavigateUp = { finish() },
+            modifier = Modifier.onSizeChanged { top = it.height }
+          )
+        }
+      ) {
+        Box(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.Center) {
+          AndroidView(
+            factory = { list },
+            modifier = Modifier.fillMaxSize(),
+            update = {
+              if (it.paddingTop != top) it.updatePadding(top = top)
             }
-          }
-        setHasFixedSize(true)
-        FastScrollerBuilder(this).useMd2Style().build()
+          )
+          if (state is State.Loading) CircularProgressIndicator()
+        }
       }
-      vfContainer.apply {
-        setInAnimation(
-          this@LibReferenceActivity,
-          R.anim.anim_fade_in
-        )
-        setOutAnimation(
-          this@LibReferenceActivity,
-          R.anim.anim_fade_out
-        )
-        displayedChild = LOADING_VIEW_INDEX
-        (appbar.parent as ViewGroup).bringChildToFront(appbar)
-      }
-      loading.loadingView.setRuleIconHighlightProvider()
     }
 
     adapter.setOnItemClickListener { _, view, position ->
@@ -177,6 +202,7 @@ class LibReferenceActivity : BaseActivity<ActivityLibReferenceBinding>() {
         return@setOnItemClickListener
       }
       val state = displayed ?: return@setOnItemClickListener
+      if (state !== viewModel.uiState.value) return@setOnItemClickListener
       val item = adapter.getItem(position)
       val (name, type) = state.target(item.packageName)
       launchDetailPage(item = item, refName = name, refType = type)
@@ -188,7 +214,6 @@ class LibReferenceActivity : BaseActivity<ActivityLibReferenceBinding>() {
     displayed = state
     adapter.bind(state.rows, refreshItems = true)
     adapter.setList(state.apps.items)
-    binding.vfContainer.displayedChild = LIST_VIEW_INDEX
     if (recordVisit) {
       val query = state.query
       recentVisitsViewModel.record(RecentVisit(query.name, query.type, query.label, query.packages))
@@ -198,14 +223,12 @@ class LibReferenceActivity : BaseActivity<ActivityLibReferenceBinding>() {
 
   private fun showLoading() {
     displayed = null
-    binding.vfContainer.displayedChild = LOADING_VIEW_INDEX
+    if (adapter.data.isNotEmpty()) adapter.setList(emptyList())
   }
 
   private companion object {
     const val ROW_LOCALES = "rowLocales"
     const val RECORD_VISIT = "recordVisit"
     const val REPLACEMENT_EXTRAS = "replacementExtras"
-    const val LOADING_VIEW_INDEX = 0
-    const val LIST_VIEW_INDEX = 1
   }
 }

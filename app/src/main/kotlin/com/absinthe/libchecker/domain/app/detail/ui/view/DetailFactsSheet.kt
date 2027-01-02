@@ -1,7 +1,6 @@
 package com.absinthe.libchecker.domain.app.detail.ui.view
 
 import android.content.Context
-import android.widget.FrameLayout
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -32,11 +30,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.app.detail.model.DetailInfoItemDisplay
-import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.ui.components.AppIcon
 import com.absinthe.libchecker.ui.components.InlineLinkText
 import com.absinthe.libchecker.ui.theme.LcSize
-import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.extensions.copyToClipboard
 import com.absinthe.libchecker.utils.extensions.openUrlInBrowser
 import com.absinthe.libchecker.view.app.ComposeSheetBody
@@ -88,23 +84,6 @@ class DetailFactsSheet(context: Context, titleRes: Int) : ComposeSheetBody(conte
   }
 }
 
-internal class DetailFactView(context: Context, appearance: AppearanceSettingsRepository) : FrameLayout(context) {
-
-  private var field by mutableStateOf<DetailFact?>(null)
-
-  init {
-    addView(
-      ComposeView(context).apply {
-        setLibCheckerContent(appearance) { field?.let { DetailFactRow(it) } }
-      }
-    )
-  }
-
-  fun bind(fact: DetailFact) {
-    field = fact
-  }
-}
-
 @Composable
 internal fun DetailSheetIdentity(title: String, subtitle: String?, icon: Any?) {
   Column(
@@ -127,7 +106,7 @@ internal fun DetailSheetIdentity(title: String, subtitle: String?, icon: Any?) {
 }
 
 @Composable
-private fun DetailFactRow(fact: DetailFact) {
+internal fun DetailFactRow(fact: DetailFact) {
   val context = LocalContext.current
   val colors = MiuixTheme.colorScheme
   val longCopy = fact.copyBlock

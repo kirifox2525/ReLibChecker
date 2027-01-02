@@ -16,7 +16,7 @@ import com.absinthe.libchecker.domain.app.detail.ui.adapter.FeatureAdapter
 import com.absinthe.libchecker.domain.app.detail.ui.view.DetailMaxWidth
 import com.absinthe.libchecker.ui.adapter.addSpacingDecoration
 import com.absinthe.libchecker.utils.extensions.dp
-import com.absinthe.libchecker.view.app.ToolbarConnectionLoadingView
+import com.absinthe.libchecker.view.app.LoadingIndicatorView
 
 class DetailFeatureListController(
   private val headerContentLayout: ViewGroup,
@@ -25,7 +25,7 @@ class DetailFeatureListController(
   private val adapter = FeatureAdapter(onItemClick)
   private var state = DetailFeatureListState()
   private var featureListView: RecyclerView? = null
-  private var loadingView: ToolbarConnectionLoadingView? = null
+  private var loadingView: LoadingIndicatorView? = null
   private var expansionAnimator: ValueAnimator? = null
 
   init {
@@ -115,7 +115,7 @@ class DetailFeatureListController(
 
   private fun renderLoading() {
     if (state.isLoading) {
-      val view = loadingView ?: ToolbarConnectionLoadingView(headerContentLayout.context).apply {
+      val view = loadingView ?: LoadingIndicatorView(headerContentLayout.context, compact = true).apply {
         layoutParams = RecyclerView.LayoutParams(34.dp, 36.dp)
         contentDescription = context.getString(R.string.loading)
       }.also {

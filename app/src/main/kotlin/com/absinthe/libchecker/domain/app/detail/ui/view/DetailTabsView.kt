@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,60 +56,7 @@ class DetailTabsView(context: Context, attrs: AttributeSet? = null) : FrameLayou
     addView(
       ComposeView(context).apply {
         setLibCheckerContent(appearance) {
-          val current = entries
-          if (current.isNotEmpty()) {
-            val colors = MiuixTheme.colorScheme
-            val listState = rememberLazyListState()
-            LaunchedEffect(current, selectedKey) {
-              val index = current.indexOfFirst { it.key == selectedKey }
-              if (index >= 0) {
-                val layout = listState.layoutInfo
-                val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
-                if (item == null || item.offset < layout.viewportStartOffset ||
-                  item.offset + item.size > layout.viewportEndOffset
-                ) {
-                  listState.scrollToItem(index)
-                }
-              }
-            }
-            Box(Modifier.fillMaxWidth().background(colors.surface), contentAlignment = Alignment.Center) {
-              Box(Modifier.widthIn(max = DetailMaxWidth).fillMaxWidth().testTag(tag)) {
-                LazyRow(
-                  state = listState,
-                  modifier = Modifier.fillMaxWidth().selectableGroup(),
-                  contentPadding = PaddingValues(horizontal = LcSize.pageInset, vertical = 4.dp),
-                  horizontalArrangement = Arrangement.spacedBy(6.dp),
-                  verticalAlignment = Alignment.CenterVertically
-                ) {
-                  items(current, key = { it.key }) { entry ->
-                    val selected = entry.key == selectedKey
-                    Button(
-                      onClick = { select(entry.key) },
-                      modifier = Modifier.widthIn(max = 224.dp).semantics {
-                        role = Role.Tab
-                        this.selected = selected
-                      },
-                      minWidth = 62.dp,
-                      minHeight = LcSize.minTouch,
-                      cornerRadius = 28.dp,
-                      insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                      colors = ButtonDefaults.buttonColors(
-                        color = if (selected) colors.secondaryContainer else colors.secondaryVariant
-                      )
-                    ) {
-                      Text(
-                        entry.label,
-                        color = if (selected) colors.onSurface else colors.onSurfaceSecondary,
-                        style = MiuixTheme.textStyles.body2.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                      )
-                    }
-                  }
-                }
-              }
-            }
-          }
+          DetailTabs(entries, selectedKey, tag, Modifier.background(MiuixTheme.colorScheme.surface), ::select)
         }
       }
     )
@@ -122,5 +70,68 @@ class DetailTabsView(context: Context, attrs: AttributeSet? = null) : FrameLayou
 
   internal fun select(key: String) {
     if (entries.any { it.key == key }) onSelected(key)
+  }
+}
+
+@Composable
+internal fun DetailTabs(
+  current: List<DetailTabsView.Entry>,
+  selectedKey: String?,
+  tag: String,
+  modifier: Modifier = Modifier,
+  onSelect: (String) -> Unit
+) {
+  if (current.isNotEmpty()) {
+    val colors = MiuixTheme.colorScheme
+    val listState = rememberLazyListState()
+    LaunchedEffect(current, selectedKey) {
+      val index = current.indexOfFirst { it.key == selectedKey }
+      if (index >= 0) {
+        val layout = listState.layoutInfo
+        val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
+        if (item == null || item.offset < layout.viewportStartOffset ||
+          item.offset + item.size > layout.viewportEndOffset
+        ) {
+          listState.scrollToItem(index)
+        }
+      }
+    }
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+      Box(Modifier.widthIn(max = DetailMaxWidth).fillMaxWidth().testTag(tag)) {
+        LazyRow(
+          state = listState,
+          modifier = Modifier.fillMaxWidth().selectableGroup(),
+          contentPadding = PaddingValues(horizontal = LcSize.pageInset, vertical = 4.dp),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          items(current, key = { it.key }) { entry ->
+            val selected = entry.key == selectedKey
+            Button(
+              onClick = { onSelect(entry.key) },
+              modifier = Modifier.widthIn(max = 224.dp).semantics {
+                role = Role.Tab
+                this.selected = selected
+              },
+              minWidth = 62.dp,
+              minHeight = LcSize.minTouch,
+              cornerRadius = 28.dp,
+              insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+              colors = ButtonDefaults.buttonColors(
+                color = if (selected) colors.secondaryContainer else colors.secondaryVariant
+              )
+            ) {
+              Text(
+                entry.label,
+                color = if (selected) colors.onSurface else colors.onSurfaceSecondary,
+                style = MiuixTheme.textStyles.body2.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+              )
+            }
+          }
+        }
+      }
+    }
   }
 }

@@ -8,8 +8,8 @@ import android.os.SystemClock
 import android.util.Base64
 import android.view.InputDevice
 import android.view.MotionEvent
-import android.view.ViewGroup
-import androidx.core.view.descendants
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -27,7 +27,6 @@ import com.absinthe.libchecker.domain.app.repository.LibraryDetailRepository
 import com.absinthe.libchecker.domain.statistics.reference.ui.EXTRA_REF_NAME
 import com.absinthe.libchecker.domain.statistics.reference.ui.EXTRA_REF_TYPE
 import com.absinthe.libchecker.utils.JsonUtil
-import com.absinthe.libchecker.view.app.RuleLoadingView
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -43,6 +42,8 @@ import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
 
 class LibraryInsightInstrumentedTest {
+  @get:org.junit.Rule val compose = createEmptyComposeRule()
+
   @Test
   fun showsVersionAfterOpeningNativeLibraryRow() {
     val arguments = InstrumentationRegistry.getArguments()
@@ -137,11 +138,8 @@ class LibraryInsightInstrumentedTest {
               firstDialog = LibDetailDialogFragment.newInstance(library, NATIVE, isValidLib = known, enableLibraryInsight = true)
                 .also { it.showNow(activity.supportFragmentManager, "firstOpen") }
             }
-            val root = firstDialog?.view as? ViewGroup ?: return@onActivity
-            if (visible) {
-              assertFalse("Description spinner remained visible", root.descendants.any { it is RuleLoadingView && it.isShown })
-            }
           }
+          if (visible) compose.onNodeWithTag("library_loading").assertDoesNotExist()
           if (visible) {
             assertTrue("Missing-description path was not exercised", missingRequested.get())
             return

@@ -29,7 +29,7 @@ import com.absinthe.libchecker.domain.statistics.chart.model.StatisticStringPatt
 import com.absinthe.libchecker.domain.statistics.chart.repository.StatisticArtifactQuery
 import com.absinthe.libchecker.domain.statistics.chart.usecase.BuildDetailedAbiChartDataUseCase
 import com.absinthe.libchecker.utils.elf.NativeLibraryAnalyzer
-import com.absinthe.libchecker.view.app.RingDotsView
+import com.absinthe.libchecker.view.app.LoadingIndicatorView
 import com.chad.library.adapter.base.BaseQuickAdapter
 import com.chad.library.adapter.base.viewholder.BaseViewHolder
 import java.io.ByteArrayInputStream
@@ -200,8 +200,8 @@ class MissingPackageMetadataInstrumentedTest {
   }
 
   @Test
-  fun ringDotsViewBoundsDefaultIconMissesAndRendersOwnedHighlightBitmap(): Unit = runBlocking {
-    val view = RingDotsView(ContextThemeWrapper(context, R.style.AppTheme))
+  fun loadingIndicatorBoundsDefaultIconMissesAndRendersOwnedHighlightBitmap(): Unit = runBlocking {
+    val view = LoadingIndicatorView(ContextThemeWrapper(context, R.style.AppTheme))
     val defaultIcon = context.packageManager.defaultActivityIcon
     var calls = 0
     val missedResult = withTimeout(2_000) {

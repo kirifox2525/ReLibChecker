@@ -4,19 +4,20 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.net.Uri
-import android.os.SystemClock
-import android.widget.Button
-import android.widget.TextView
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.room3.useReaderConnection
 import androidx.room3.withReadTransaction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.platform.view.inspector.WindowInspectorCompat
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.database.LCDatabase
 import com.absinthe.libchecker.database.entity.TimeStampItem
@@ -156,16 +157,16 @@ class SnapshotBackupLifecycleInstrumentedTest {
           }
         }
         scenario.moveToState(Lifecycle.State.RESUMED)
-        scenario.awaitResultDialog()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(resultMessage()).fetchSemanticsNodes().isNotEmpty() }
         scenario.onActivity {
           assertEquals(SnapshotBackupViewModel.BackupState.Idle, original.uiState.value.backup)
-          resultWindow()?.findViewById<Button>(android.R.id.button1)?.performClick()
         }
+        compose.onNodeWithTag("prompt_confirm").performClick()
         scenario.recreate()
         scenario.onActivity { activity ->
           assertSame(original, activity.backupModel())
-          assertFalse("Consumed completion was replayed", resultWindow() != null)
         }
+        compose.onNodeWithText(resultMessage()).assertDoesNotExist()
         assertEquals(1, calls.get())
       }
     }
@@ -197,7 +198,7 @@ class SnapshotBackupLifecycleInstrumentedTest {
             fragment.showNow(activity.supportFragmentManager, TAG)
           }
           compose.onNodeWithTag("snapshot_backup").performClick()
-          scenario.chooseBackup(android.R.id.button1, pickerIntents)
+          chooseBackup("prompt_confirm", pickerIntents)
           val intent = requireNotNull(pickerIntents.poll(10, TimeUnit.SECONDS))
           assertEquals("application/gzip", intent.type)
           assertTrue(intent.getStringExtra(Intent.EXTRA_TITLE).orEmpty().endsWith(".sqlite3.gz"))
@@ -218,15 +219,15 @@ class SnapshotBackupLifecycleInstrumentedTest {
 
   @Test
   fun recreatedScopeOpensSnapshotsOnlyOnceAndCancelledPickerResumesRestore() {
-    verifyCancelledBackupWithQueuedRestore(android.R.id.button3)
+    verifyCancelledBackupWithQueuedRestore("prompt_alternative")
   }
 
   @Test
   fun cancellingRecreatedScopeResumesRestoreWithoutOpeningAPicker() {
-    verifyCancelledBackupWithQueuedRestore(android.R.id.button2)
+    verifyCancelledBackupWithQueuedRestore("prompt_cancel")
   }
 
-  private fun verifyCancelledBackupWithQueuedRestore(button: Int) {
+  private fun verifyCancelledBackupWithQueuedRestore(button: String) {
     val context = instrumentation.targetContext
     val archive = File.createTempFile("pending-", ".lcss", context.cacheDir)
     val pickerIntents = LinkedBlockingQueue<Intent>()
@@ -269,8 +270,8 @@ class SnapshotBackupLifecycleInstrumentedTest {
             assertEquals(SnapshotBackupViewModel.RestoreState.Idle, model.uiState.value.restore)
             assertFalse(model.uiState.value.loading)
           }
-          scenario.chooseBackup(button, pickerIntents)
-          if (button == android.R.id.button3) {
+          chooseBackup(button, pickerIntents)
+          if (button == "prompt_alternative") {
             val intent = requireNotNull(pickerIntents.poll(10, TimeUnit.SECONDS))
             assertEquals("application/gzip", intent.type)
             assertTrue(intent.getStringExtra(Intent.EXTRA_TITLE).orEmpty().endsWith(".lcss.gz"))
@@ -321,22 +322,12 @@ class SnapshotBackupLifecycleInstrumentedTest {
     assertTrue(target() is SnapshotBackupTarget.Archive)
   }
 
-  private fun ActivityScenario<MainActivity>.chooseBackup(button: Int, intents: LinkedBlockingQueue<Intent>) {
-    val deadline = SystemClock.elapsedRealtime() + 10_000
-    while (SystemClock.elapsedRealtime() < deadline) {
-      var chosen = false
-      onActivity {
-        assertTrue("Database picker opened without a scope choice", intents.isEmpty())
-        val root = WindowInspectorCompat.getGlobalWindowViews().firstOrNull { view ->
-          val message = view.findViewById<TextView>(android.R.id.message)?.text ?: ""
-          view.isShown && ".sqlite3.gz" in message && ".lcss.gz" in message
-        }
-        if (root != null) chosen = root.findViewById<Button>(button).performClick()
-      }
-      if (chosen) return
-      SystemClock.sleep(30)
-    }
-    error("No backup scope prompt")
+  private fun chooseBackup(button: String, intents: LinkedBlockingQueue<Intent>) {
+    compose.waitUntil(10_000) { compose.onAllNodesWithTag("prompt_message").fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithTag("prompt_message").assertTextContains(".sqlite3.gz", substring = true)
+      .assertTextContains(".lcss.gz", substring = true)
+    assertTrue("Database picker opened without a scope choice", intents.isEmpty())
+    compose.onNodeWithTag(button).performScrollTo().performClick()
   }
 
   private fun withExporter(exporter: SnapshotDatabaseBackupExporter, block: () -> Unit) {
@@ -371,21 +362,7 @@ class SnapshotBackupLifecycleInstrumentedTest {
     return (supportFragmentManager.findFragmentByTag(TAG) as SnapshotBackupBottomSheetDialogFragment).getViewModel()
   }
 
-  private fun resultWindow() = WindowInspectorCompat.getGlobalWindowViews().firstOrNull { root ->
-    root.isShown && root.findViewById<TextView>(android.R.id.message)?.text ==
-      instrumentation.targetContext.getString(R.string.album_backup_database_detail)
-  }
-
-  private fun ActivityScenario<MainActivity>.awaitResultDialog() {
-    val deadline = SystemClock.elapsedRealtime() + 10_000
-    while (SystemClock.elapsedRealtime() < deadline) {
-      var shown = false
-      onActivity { shown = resultWindow() != null }
-      if (shown) return
-      SystemClock.sleep(50)
-    }
-    error("Backup completion was not displayed after recreation")
-  }
+  private fun resultMessage() = instrumentation.targetContext.getString(R.string.album_backup_database_detail)
 
   private companion object {
     const val TAG = "backupLifecycleTest"

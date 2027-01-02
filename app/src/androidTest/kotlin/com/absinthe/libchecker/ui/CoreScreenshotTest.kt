@@ -15,8 +15,11 @@ import android.view.PixelCopy
 import android.view.View
 import android.widget.FrameLayout
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.graphics.drawable.toBitmap
-import androidx.core.view.descendants
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
@@ -37,8 +40,8 @@ import com.absinthe.libchecker.domain.snapshot.model.SnapshotDetailItem
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import com.absinthe.libchecker.domain.statistics.reference.model.LibReference
 import com.absinthe.libchecker.domain.statistics.reference.ui.view.LibReferenceTreemapView
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.view.app.AppItemView
-import com.absinthe.libraries.utils.view.HeightAnimatableViewFlipper
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.util.Locale
@@ -93,25 +96,21 @@ class CoreScreenshotTest(private val variant: String, private val locale: Locale
   fun librarySheet() {
     ActivityScenario.launch(TrackActivity::class.java).use { scenario ->
       val ready = CountDownLatch(1)
-      lateinit var sheet: LibDetailBottomSheetView
+      lateinit var host: ComposeView
       scenario.onActivity { activity ->
-        sheet = LibDetailBottomSheetView(themedContext())
-        val flipper = sheet.descendants.filterIsInstance<HeightAnimatableViewFlipper>().single()
-        flipper.animationDuration = 0
-        flipper.inAnimation = null
-        flipper.outAnimation = null
-        attach(activity, sheet)
-        sheet.viewTreeObserver.addOnPreDrawListener {
-          if (flipper.displayedChildView.let { it is androidx.compose.ui.platform.ComposeView && it.width > 0 }) {
-            ready.countDown()
-          }
-          true
+        val context = themedContext()
+        val sheet = LibDetailBottomSheetView(context)
+        host = ComposeView(context)
+        host.setLibCheckerContent(GlobalContext.get().get()) {
+          sheet.Content(Modifier.fillMaxWidth())
+          SideEffect { ready.countDown() }
         }
+        attach(activity, host)
         sheet.bind(LibraryDetailBottomSheetState.NotFound("libexample.so", LibraryDetailHeaderDisplay(R.drawable.ic_logo, false)))
       }
       check(ready.await(10, TimeUnit.SECONDS)) { "Library sheet did not finish loading" }
       instrumentation.waitForIdleSync()
-      compare("library-$variant", copyFrame(scenario, sheet))
+      compare("library-$variant", copyFrame(scenario, host))
     }
   }
 

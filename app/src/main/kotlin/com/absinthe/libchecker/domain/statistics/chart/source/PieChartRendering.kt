@@ -1,6 +1,5 @@
 package com.absinthe.libchecker.domain.statistics.chart.source
 
-import com.absinthe.libchecker.utils.extensions.getColorByAttr
 import com.github.mikephil.charting.charts.PieChart
 import com.github.mikephil.charting.data.PieData
 import com.github.mikephil.charting.data.PieDataSet
@@ -15,7 +14,7 @@ internal suspend fun PieChart.showPieData(
   colors: List<Int>,
   drawEntryLabels: Boolean = true
 ) {
-  val colorOnSurface = context.getColorByAttr(com.google.android.material.R.attr.colorOnSurface)
+  val colorOnSurface = legend.textColor
   // Keep zero-sized categories for selection indices, but an all-zero pie is an empty result.
   val visibleEntries = entries.takeIf { values -> values.any { it.y > 0f } }.orEmpty()
   val dataSet = PieDataSet(visibleEntries, "").apply {

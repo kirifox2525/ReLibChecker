@@ -8,7 +8,6 @@ import com.absinthe.libchecker.domain.statistics.chart.source.OsVersionAxisForma
 import com.absinthe.libchecker.domain.statistics.chart.source.PercentageFormatter
 import com.absinthe.libchecker.domain.statistics.chart.usecase.AndroidDistributionChartData
 import com.absinthe.libchecker.utils.UiUtils
-import com.absinthe.libchecker.utils.extensions.getColorByAttr
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.data.BarData
 import com.github.mikephil.charting.data.BarDataSet
@@ -57,7 +56,7 @@ class MarketDistributionChartDataSource(
       // dataSet.setSelectionShift(0f);
       val data = BarData(dataSet).apply {
         setValueTextSize(10f)
-        setValueTextColor(context.getColorByAttr(com.google.android.material.R.attr.colorOnSurface))
+        setValueTextColor(chartView.xAxis.textColor)
       }
 
       withContext(Dispatchers.Main) {

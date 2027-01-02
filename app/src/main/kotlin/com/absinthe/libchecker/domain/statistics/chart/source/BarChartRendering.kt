@@ -1,7 +1,6 @@
 package com.absinthe.libchecker.domain.statistics.chart.source
 
 import com.absinthe.libchecker.utils.UiUtils
-import com.absinthe.libchecker.utils.extensions.getColorByAttr
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.data.BarData
 import com.github.mikephil.charting.data.BarDataSet
@@ -28,7 +27,7 @@ internal suspend fun BarChart.applySizeBarData(
   dataSet.colors = colors
   val barData = BarData(dataSet).apply {
     setValueTextSize(10f)
-    setValueTextColor(context.getColorByAttr(com.google.android.material.R.attr.colorOnSurface))
+    setValueTextColor(xAxis.textColor)
   }
   withContext(Dispatchers.Main) {
     xAxis.apply {

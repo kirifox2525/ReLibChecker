@@ -5,20 +5,20 @@ import android.content.pm.PackageManager
 import android.content.pm.ProviderInfo
 import android.os.Looper
 import android.view.KeyEvent
-import android.view.ViewGroup
-import androidx.core.view.descendants
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.fragment.app.Fragment
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.platform.view.inspector.WindowInspectorCompat
 import com.absinthe.libchecker.domain.app.detail.action.DetailItemResolver
 import com.absinthe.libchecker.domain.app.detail.action.ProviderPermissionItem
 import com.absinthe.libchecker.domain.app.detail.ui.base.showPermissionProviders
 import com.absinthe.libchecker.domain.app.repository.InstalledAppRepository
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
 import com.absinthe.libchecker.domain.statistics.reference.ui.LibReferenceActivity
-import com.google.android.material.progressindicator.LinearProgressIndicator
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -37,6 +37,7 @@ import org.koin.core.context.GlobalContext
 
 @RunWith(AndroidJUnit4::class)
 class PermissionProviderScanInstrumentedTest {
+  @get:org.junit.Rule val compose = createEmptyComposeRule()
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private val permission = "test.permission.READ"
 
@@ -73,11 +74,10 @@ class PermissionProviderScanInstrumentedTest {
           scan = fragment.showPermissionProviders(permission, resolver)
         }
         assertTrue("second lookup never started", entered.await(5, TimeUnit.SECONDS))
-        await {
-          WindowInspectorCompat.getGlobalWindowViews().filterIsInstance<ViewGroup>().any { root ->
-            root.hasWindowFocus() && root.descendants.any { it is LinearProgressIndicator && it.isShown && it.isIndeterminate }
-          }
+        compose.waitUntil(5000) {
+          compose.onAllNodesWithTag("glass_loading").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithTag("glass_loading").assertIsDisplayed()
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         await { scan.isCancelled }
         release.countDown()

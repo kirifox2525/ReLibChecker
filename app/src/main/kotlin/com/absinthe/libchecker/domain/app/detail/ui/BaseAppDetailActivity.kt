@@ -45,10 +45,10 @@ import com.absinthe.libchecker.domain.app.detail.ui.dialog.AppInfoBottomSheetDia
 import com.absinthe.libchecker.domain.app.detail.ui.dialog.AppInfoPackageShareController
 import com.absinthe.libchecker.domain.app.detail.ui.dialog.AppStatisticAnalysisBottomSheetDialogFragment
 import com.absinthe.libchecker.domain.app.detail.ui.dialog.ComponentMenuDialogFragment
-import com.absinthe.libchecker.domain.app.detail.ui.dialog.detailLoadingDialog
 import com.absinthe.libchecker.domain.app.repository.AppListSettingsRepository
 import com.absinthe.libchecker.ui.app.CheckPackageOnResumingActivity
 import com.absinthe.libchecker.ui.components.DetailPage
+import com.absinthe.libchecker.ui.components.glassLoadingDialog
 import com.absinthe.libchecker.ui.home.HomeTopBarPageConfig
 import com.absinthe.libchecker.utils.extensions.applySystemBarsPadding
 import com.absinthe.libchecker.utils.extensions.doOnMainThreadIdle
@@ -516,7 +516,7 @@ abstract class BaseAppDetailActivity : CheckPackageOnResumingActivity<ActivityAp
     loadedApkPath = null
     isPackageReady = false
     dismissLoadingDialog()
-    loadingDialog = this.detailLoadingDialog().also { it.show() }
+    loadingDialog = this.glassLoadingDialog().also { it.show() }
   }
 
   protected fun dismissLoadingDialog() {

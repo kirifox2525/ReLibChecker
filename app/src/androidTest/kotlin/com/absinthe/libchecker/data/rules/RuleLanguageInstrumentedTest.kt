@@ -51,10 +51,10 @@ class RuleLanguageInstrumentedTest {
         )
       )
       assertEquals(emptyList<String>(), choices)
-      val tabs = view.miuixTabs
-      tabs.select(tabs.entries[1].key)
-      tabs.select(tabs.entries[0].key)
-      tabs.select(tabs.entries[0].key)
+      view.selectLocale("invalid")
+      view.selectLocale("en")
+      view.selectLocale("zh-Hans")
+      view.selectLocale("zh-Hans")
       assertEquals(listOf("en", "zh-Hans", "zh-Hans"), choices)
     }
   }

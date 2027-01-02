@@ -6,20 +6,24 @@ import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
-import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import coil3.load
-import coil3.request.transformations
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.api.ApiManager
 import com.absinthe.libchecker.constant.AndroidVersions
 import com.absinthe.libchecker.constant.Constants
 import com.absinthe.libchecker.databinding.FragmentPieChartBinding
+import com.absinthe.libchecker.domain.settings.repository.AppearanceSettingsRepository
 import com.absinthe.libchecker.domain.statistics.chart.model.StatisticDashboard
-import com.absinthe.libchecker.domain.statistics.chart.presentation.ChartProgressPlan
 import com.absinthe.libchecker.domain.statistics.chart.presentation.ChartRenderRequest
 import com.absinthe.libchecker.domain.statistics.chart.presentation.ChartRenderRequestKey
 import com.absinthe.libchecker.domain.statistics.chart.presentation.ChartViewModel
@@ -30,17 +34,12 @@ import com.absinthe.libchecker.domain.statistics.chart.source.IChartDataSource
 import com.absinthe.libchecker.domain.statistics.chart.source.IntegerFormatter
 import com.absinthe.libchecker.domain.statistics.chart.source.impl.MarketDistributionChartDataSource
 import com.absinthe.libchecker.domain.statistics.chart.ui.view.AsymmetricBarChartRenderer
-import com.absinthe.libchecker.domain.statistics.chart.ui.view.ChartDetailItemView
-import com.absinthe.libchecker.domain.statistics.chart.ui.view.MarketDistributionDashboardView
 import com.absinthe.libchecker.ui.base.BaseFragment
-import com.absinthe.libchecker.ui.base.SaturationTransformation
-import com.absinthe.libchecker.ui.statistics.loadStatisticIcon
 import com.absinthe.libchecker.ui.statistics.resolve
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.utils.OsUtils
 import com.absinthe.libchecker.utils.Telemetry
-import com.absinthe.libchecker.utils.extensions.applySystemBarsPadding
 import com.absinthe.libchecker.utils.extensions.copyToClipboard
-import com.absinthe.libchecker.utils.extensions.getColorByAttr
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.charts.Chart
 import com.github.mikephil.charting.charts.HorizontalBarChart
@@ -52,8 +51,10 @@ import com.github.mikephil.charting.highlight.Highlight
 import com.github.mikephil.charting.listener.OnChartValueSelectedListener
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import timber.log.Timber
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class ChartFragment :
   BaseFragment<FragmentPieChartBinding>(),
@@ -67,103 +68,82 @@ class ChartFragment :
   private var dialog: ClassifyBottomSheetDialogFragment? = null
   private var showClassifyDialogJob: Job? = null
   private lateinit var chartDataRenderer: ChartDataRenderer
-  private lateinit var statisticSelectorController: StatisticSelectorController
-  private lateinit var dashboardVisibilityController: DashboardVisibilityController
   private var currentChartRequestKey: ChartRenderRequestKey? = null
   private var committedChartRequestKey: ChartRenderRequestKey? = null
-  private var currentProgressPlan: ChartProgressPlan? = null
+  private val appearance: AppearanceSettingsRepository by inject()
+  private var dashboard by mutableStateOf<List<DashboardEntry>>(emptyList())
+  private var barCount by mutableStateOf(0)
+  private var market by mutableStateOf(false)
+  private var foreground = Color.GRAY
+  private var muted = Color.GRAY
 
   override fun init() {
-    binding.root.applySystemBarsPadding(top = true, bottom = true)
-    chartDataRenderer = ChartDataRenderer(
-      scope = viewLifecycleOwner.lifecycleScope,
-      chartHost = binding.chartHost,
-      onLoadingProgressChanged = viewModel::setLoadingProgress
-    )
-    statisticSelectorController = StatisticSelectorController(
-      context = requireContext(),
-      container = binding.featuresContainer,
-      chartContainer = binding.chartContainer,
-      onStatisticSelected = viewModel::selectStatistic,
-      onAddStatistic = {
-        StatisticCatalogEditorBottomSheetDialogFragment().show(
-          childFragmentManager,
-          StatisticCatalogEditorBottomSheetDialogFragment::class.java.name
-        )
-      }
-    )
-    dashboardVisibilityController = DashboardVisibilityController(
-      dashboard = binding.dashboardContainer,
-      content = binding.animatedContentContainer
-    )
-
+    val host = FrameLayout(requireContext())
+    chartDataRenderer = ChartDataRenderer(viewLifecycleOwner.lifecycleScope, host, viewModel::setLoadingProgress)
     chartView = generatePieChartView()
     committedChartRequestKey = null
     chartDataRenderer.showInitialChart(chartView)
-    updateProgressIndicator()
-
-    lifecycleScope.launch {
-      lifecycle.repeatOnLifecycle(Lifecycle.State.CREATED) {
-        viewModel.statisticSelectorPlan.collect(statisticSelectorController::render)
+    binding.root.setLibCheckerContent(appearance) {
+      val selector by viewModel.statisticSelectorPlan.collectAsStateWithLifecycle()
+      val detail by viewModel.detailAbiSwitch.collectAsStateWithLifecycle()
+      val showDetail by viewModel.detailAbiSwitchVisibility.collectAsStateWithLifecycle()
+      val progress by viewModel.loadingProgress.collectAsStateWithLifecycle()
+      val time by viewModel.distributionLastUpdateTime.collectAsStateWithLifecycle()
+      val colors = MiuixTheme.colorScheme
+      LaunchedEffect(colors.onSurface, colors.onSurfaceSecondary) {
+        updateChartColors(colors.onSurface.toArgb(), colors.onSurfaceSecondary.toArgb())
       }
+      ChartPage(
+        host = host,
+        barCount = barCount,
+        selector = selector,
+        detail = detail.takeIf { showDetail },
+        progress = remember(progress) { viewModel.createProgressPlan() },
+        dashboard = dashboard,
+        distribution = if (market) time.takeIf { it.isNotEmpty() }?.let(::getDistDashboardSubtitle).orEmpty() else null,
+        onBack = { requireActivity().onBackPressedDispatcher.onBackPressed() },
+        onSelect = viewModel::selectStatistic,
+        onDetail = viewModel::setDetailAbiSwitch,
+        onClassify = ::applyItemSelect,
+        onCopy = { requireContext().copyToClipboard(ApiManager.ANDROID_VERSION_DISTRIBUTION_URL) },
+        onEdit = {
+          StatisticCatalogEditorBottomSheetDialogFragment().show(
+            childFragmentManager,
+            StatisticCatalogEditorBottomSheetDialogFragment::class.java.name
+          )
+        }
+      )
     }
-    lifecycleScope.launch {
-      lifecycle.repeatOnLifecycle(Lifecycle.State.CREATED) {
+    viewLifecycleOwner.lifecycleScope.launch {
+      viewLifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.CREATED) {
         viewModel.chartRenderRequests.collect(::renderChart)
       }
     }
-    lifecycleScope.launch {
-      lifecycle.repeatOnLifecycle(Lifecycle.State.CREATED) {
-        viewModel.loadingProgress.collect { updateProgressIndicator() }
+  }
+
+  private fun updateChartColors(text: Int, secondary: Int) {
+    foreground = text
+    muted = secondary
+    (chartView as? Chart<*>)?.apply {
+      configureEmptyState()
+      legend.textColor = text
+      data?.setValueTextColor(text)
+      if (this is PieChart) entryLabelColor = text
+      if (this is BarChart) {
+        xAxis.textColor = text
+        axisLeft.textColor = text
+        axisRight.textColor = text
       }
-    }
-    lifecycleScope.launch {
-      lifecycle.repeatOnLifecycle(Lifecycle.State.CREATED) {
-        viewModel.distributionLastUpdateTime.collect { time ->
-          (binding.dashboardContainer.getChildAt(0) as? MarketDistributionDashboardView)?.let {
-            it.subtitle.text = getDistDashboardSubtitle(time)
-          }
-        }
-      }
+      invalidate()
     }
   }
 
   override fun onDestroyView() {
     (chartView as? Chart<*>)?.stopAnimations()
-    dashboardVisibilityController.cancel()
+    dataSource = null
+    dashboard = emptyList()
+    market = false
     super.onDestroyView()
-  }
-
-  private fun updateProgressIndicator() {
-    val progressPlan = viewModel.createProgressPlan()
-    val previousPlan = currentProgressPlan
-    currentProgressPlan = progressPlan
-
-    dashboardVisibilityController.setVisible(
-      visible = !progressPlan.isVisible,
-      animate = previousPlan != null
-    )
-    binding.loadingContainer.isVisible = progressPlan.isVisible
-    binding.progressIndicator.let { indicator ->
-      if (!progressPlan.isVisible) return@let
-
-      if (previousPlan?.isIndeterminate != progressPlan.isIndeterminate) {
-        indicator.isIndeterminate = progressPlan.isIndeterminate
-      }
-      if (progressPlan.isIndeterminate) {
-        if (indicator.progress != 0) {
-          indicator.progress = 0
-        }
-      } else if (
-        previousPlan?.progress != progressPlan.progress ||
-        previousPlan.isIndeterminateOrHidden()
-      ) {
-        indicator.setProgressCompat(
-          progressPlan.progress,
-          previousPlan?.isVisible == true
-        )
-      }
-    }
   }
 
   private fun renderChart(request: ChartRenderRequest) {
@@ -246,6 +226,7 @@ class ChartFragment :
     if (source is MarketDistributionChartDataSource) {
       viewModel.setDistributionLastUpdateTime(source.lastUpdateTime)
     }
+    updateChartColors(foreground, muted)
     applyDashboardView()
   }
 
@@ -264,8 +245,7 @@ class ChartFragment :
   }
 
   private fun generatePieChartView(): PieChart {
-    val colorOnSurface =
-      requireContext().getColorByAttr(com.google.android.material.R.attr.colorOnSurface)
+    val colorOnSurface = foreground
     return PieChart(requireContext()).apply {
       layoutParams = FrameLayout.LayoutParams(
         FrameLayout.LayoutParams.MATCH_PARENT,
@@ -293,8 +273,7 @@ class ChartFragment :
   }
 
   private fun generateBarChartView(): HorizontalBarChart {
-    val colorOnSurface =
-      requireContext().getColorByAttr(com.google.android.material.R.attr.colorOnSurface)
+    val colorOnSurface = foreground
     return HorizontalBarChart(requireContext()).apply {
       renderer = AsymmetricBarChartRenderer(this)
       layoutParams = FrameLayout.LayoutParams(
@@ -338,7 +317,7 @@ class ChartFragment :
   }
 
   private fun Chart<*>.configureEmptyState() {
-    val color = context.getColorByAttr(com.google.android.material.R.attr.colorOnSurfaceVariant)
+    val color = muted
     noDataText = getString(R.string.chart_no_data)
     loadingText = getString(R.string.loading)
     noDataTextColor = color
@@ -346,61 +325,20 @@ class ChartFragment :
   }
 
   private fun applyDashboardView() {
-    binding.dashboardContainer.removeAllViews()
-    if (viewModel.currentStatistic?.dashboard == StatisticDashboard.ANDROID_DISTRIBUTION) {
-      val view = MarketDistributionDashboardView(requireContext()).apply {
-        layoutParams = ViewGroup.LayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT,
-          ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        chip.setOnClickListener {
-          context.copyToClipboard(ApiManager.ANDROID_VERSION_DISTRIBUTION_URL)
-        }
-        if (viewModel.distributionLastUpdateTime.value.isNotEmpty()) {
-          subtitle.text = getDistDashboardSubtitle(viewModel.distributionLastUpdateTime.value)
-        }
-        updateContentDescription()
+    barCount = (chartView as? BarChart)?.data?.entryCount ?: 0
+    market = viewModel.currentStatistic?.dashboard == StatisticDashboard.ANDROID_DISTRIBUTION
+    val source = dataSource as? BaseChartDataSource
+    dashboard = if (!market && source != null && chartView is PieChart) {
+      source.getChartSourceItems().map { (key, value) ->
+        DashboardEntry(key, source.getLabelByXValue(requireContext(), key), value)
       }
-      binding.dashboardContainer.addView(view)
-    } else if (dataSource is BaseChartDataSource && chartView is PieChart) {
-      (dataSource as BaseChartDataSource).let {
-        it.getChartSourceItems().forEach { (key, value) ->
-          val view = ChartDetailItemView(requireContext()).apply {
-            layoutParams = ViewGroup.LayoutParams(
-              ViewGroup.LayoutParams.MATCH_PARENT,
-              ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            container.apply {
-              if (value.statisticIcon != null) {
-                icon.loadStatisticIcon(
-                  icon = value.statisticIcon,
-                  selected = false,
-                  grayscale = value.isGrayIcon
-                )
-              } else {
-                icon.load(value.iconRes) {
-                  if (value.isGrayIcon) {
-                    transformations(SaturationTransformation(0f))
-                  }
-                }
-              }
-              labelName.text = it.getLabelByXValue(context, key)
-              // noinspection SetTextI18n
-              count.text = value.data.size.toString()
-              setOnClickListener {
-                if (value.data.isNotEmpty()) {
-                  applyItemSelect(key)
-                }
-              }
-            }
-          }
-          binding.dashboardContainer.addView(view)
-        }
-      }
+    } else {
+      emptyList()
     }
   }
 
   private fun applyItemSelect(x: Int) {
+    if (dialog != null || showClassifyDialogJob?.isActive == true || viewModel.isChartLoading) return
     if (OsUtils.atLeastR()) {
       chartView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
     }
@@ -415,10 +353,10 @@ class ChartFragment :
     }
     val subtitle = itemLabel.takeIf { !hasAndroidVersionSubtitle }
 
-    showClassifyDialogJob = lifecycleScope.launch {
+    showClassifyDialogJob = viewLifecycleOwner.lifecycleScope.launch {
       val state = viewModel.buildClassifyDialogState(source, x, title, subtitle)
       val hostActivity = activity
-      if (!isAdded || hostActivity == null || dialog != null) {
+      if (!isAdded || hostActivity == null || dialog != null || source !== dataSource || hostActivity.supportFragmentManager.isStateSaved) {
         return@launch
       }
 
@@ -446,8 +384,4 @@ class ChartFragment :
     }
     return getString(R.string.android_dist_subtitle_format, time) + System.lineSeparator() + "API ${Build.VERSION.SDK_INT} (Android $androidVersion)"
   }
-}
-
-private fun ChartProgressPlan?.isIndeterminateOrHidden(): Boolean {
-  return this == null || !isVisible || isIndeterminate
 }

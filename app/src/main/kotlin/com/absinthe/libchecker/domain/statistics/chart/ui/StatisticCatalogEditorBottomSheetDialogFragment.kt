@@ -22,8 +22,8 @@ class StatisticCatalogEditorBottomSheetDialogFragment : BaseBottomSheetViewDialo
 
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
-    lifecycleScope.launch {
-      lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+    viewLifecycleOwner.lifecycleScope.launch {
+      viewLifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
         viewModel.statisticCatalogEditorState.collect { state ->
           root.bind(state, ::handleAction)
         }

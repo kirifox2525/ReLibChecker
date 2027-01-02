@@ -17,12 +17,11 @@ import com.absinthe.libchecker.domain.app.detail.model.DetailFeatureItem
 import com.absinthe.libchecker.domain.app.detail.model.FeatureItem
 import com.absinthe.libchecker.domain.app.detail.model.FeatureItemIcon
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
-import com.absinthe.libchecker.view.app.ToolbarConnectionLoadingView
+import com.absinthe.libchecker.view.app.LoadingIndicatorView
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,9 +81,7 @@ class DetailFeatureListControllerInstrumentedTest {
     try {
       lateinit var controller: DetailFeatureListController
       lateinit var list: RecyclerView
-      lateinit var loading: ToolbarConnectionLoadingView
-      val animatorField = ToolbarConnectionLoadingView::class.java.getDeclaredField("animator").apply { isAccessible = true }
-      val progressField = ToolbarConnectionLoadingView::class.java.getDeclaredField("progress").apply { isAccessible = true }
+      lateinit var loading: LoadingIndicatorView
       instrumentation.runOnMainSync {
         val header = FrameLayout(activity)
         activity.addContentView(header, FrameLayout.LayoutParams(400, 200))
@@ -95,7 +92,7 @@ class DetailFeatureListControllerInstrumentedTest {
       }
       instrumentation.waitForIdleSync()
       instrumentation.runOnMainSync {
-        loading = list.children.filterIsInstance<ToolbarConnectionLoadingView>().single()
+        loading = list.children.filterIsInstance<LoadingIndicatorView>().single()
         repeat(20) {
           controller.addItem(
             DetailFeatureItem(FeatureItem(R.string.detail_label, FeatureItemIcon.Resource(R.drawable.ic_yes), AppDetailFeatureAction.AppInformation))
@@ -115,20 +112,14 @@ class DetailFeatureListControllerInstrumentedTest {
       instrumentation.runOnMainSync { list.scrollToPosition(0) }
       awaitCondition("Loading footer must leave the screen") { !loading.isAttachedToWindow }
       instrumentation.runOnMainSync {
-        assertFalse((animatorField.get(loading) as? ValueAnimator)?.isStarted == true)
+        assertFalse(loading.active)
         list.scrollToPosition(list.adapter!!.itemCount - 1)
       }
       awaitCondition("Loading footer must return") { loading.isAttachedToWindow }
-      var progress = 0f
+      awaitCondition("Returned footer must resume loading") { loading.active && loading.isShown && loading.width > 0 }
       instrumentation.runOnMainSync {
-        assertTrue("Returned footer must animate", (animatorField.get(loading) as? ValueAnimator)?.isStarted == true)
-        progress = progressField.getFloat(loading)
-      }
-      awaitCondition("Animation must advance frames after returning") { progressField.getFloat(loading) != progress }
-      instrumentation.runOnMainSync {
-        assertNotEquals(progress, progressField.getFloat(loading))
         controller.setLoading(false)
-        assertFalse((animatorField.get(loading) as? ValueAnimator)?.isStarted == true)
+        assertFalse(loading.active)
       }
       awaitCondition("Completed loading must remove the footer") { !loading.isAttachedToWindow }
     } finally {

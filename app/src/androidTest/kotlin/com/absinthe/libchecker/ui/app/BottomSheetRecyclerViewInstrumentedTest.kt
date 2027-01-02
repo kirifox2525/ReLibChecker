@@ -1,10 +1,16 @@
 package com.absinthe.libchecker.ui.app
 
-import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -15,19 +21,18 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.R
 import com.absinthe.libchecker.database.entity.LCItem
 import com.absinthe.libchecker.domain.app.detail.ui.view.AppBundleBottomSheetView
-import com.absinthe.libchecker.domain.app.detail.ui.view.LibDetailBottomSheetView
 import com.absinthe.libchecker.domain.home.ui.MainActivity
 import com.absinthe.libchecker.domain.statistics.chart.model.AndroidVersionLabelDisplayData
+import com.absinthe.libchecker.domain.statistics.chart.model.ClassifyDialogAction
 import com.absinthe.libchecker.domain.statistics.chart.model.ClassifyDialogState
 import com.absinthe.libchecker.domain.statistics.chart.presentation.ChartViewModel
 import com.absinthe.libchecker.domain.statistics.chart.ui.ChartActivity
 import com.absinthe.libchecker.domain.statistics.chart.ui.ClassifyBottomSheetDialogFragment
 import com.absinthe.libchecker.domain.statistics.chart.ui.ClassifyDialogView
+import com.absinthe.libchecker.ui.theme.setLibCheckerContent
 import com.absinthe.libchecker.view.app.BottomSheetScaffoldView
 import com.absinthe.libchecker.view.app.TextColumnRowView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -36,9 +41,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.androidx.viewmodel.ext.android.getViewModel
+import org.koin.core.context.GlobalContext
 
 @RunWith(AndroidJUnit4::class)
 class BottomSheetRecyclerViewInstrumentedTest {
+  @get:org.junit.Rule val compose = createEmptyComposeRule()
 
   @Test
   fun sharedItemRowConsumesAvailableWidth() {
@@ -163,9 +170,7 @@ class BottomSheetRecyclerViewInstrumentedTest {
     instrumentation.runOnMainSync {
       val context = ContextThemeWrapper(instrumentation.targetContext, R.style.AppTheme)
       val hosts = listOf(
-        AppBundleBottomSheetView(context) {},
-        LibDetailBottomSheetView(context),
-        ClassifyDialogView(context)
+        AppBundleBottomSheetView(context) {}
       )
 
       hosts.forEach { host ->
@@ -204,25 +209,14 @@ class BottomSheetRecyclerViewInstrumentedTest {
       }
       repeat(2) {
         scenario.recreate()
-        val deadline = SystemClock.uptimeMillis() + 3000
-        var rendered = false
-        while (!rendered && SystemClock.uptimeMillis() < deadline) {
-          instrumentation.waitForIdleSync()
-          scenario.onActivity { activity ->
-            val dialog = activity.supportFragmentManager.findFragmentByTag(tag) as ClassifyBottomSheetDialogFragment
-            val list = dialog.root.findBottomSheetRecyclerViews().single()
-            rendered = dialog.root.getHeaderView().title.text == state.title &&
-              list.childCount > 0 && list.height > 0
-          }
-          if (!rendered) SystemClock.sleep(50)
-        }
-        assertTrue("Recreated dialog must retain its title and render app rows", rendered)
+        compose.waitUntil(5000) { compose.onAllNodesWithText(item.label).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(item.label).assertIsDisplayed()
+        compose.onNodeWithText("Android 17").assertIsDisplayed()
+        compose.onNodeWithText("Test chip", substring = true).assertIsDisplayed()
         scenario.onActivity { activity ->
-          val dialog = activity.supportFragmentManager.findFragmentByTag(tag) as ClassifyBottomSheetDialogFragment
           assertSame(state, activity.getViewModel<ChartViewModel>().classifyDialogState)
-          val adapter = dialog.root.findBottomSheetRecyclerViews().single().adapter as
-            com.chad.library.adapter.base.BaseQuickAdapter<*, *>
-          assertEquals(state.items, adapter.items)
+          val dialog = activity.supportFragmentManager.findFragmentByTag(tag) as ClassifyBottomSheetDialogFragment
+          assertEquals(state.title, dialog.root.getHeaderView().title.text.toString())
         }
       }
       scenario.onActivity { activity ->
@@ -238,59 +232,33 @@ class BottomSheetRecyclerViewInstrumentedTest {
 
   @Test
   fun classifyListRemeasuresAfterAsyncRowsArrive() {
-    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val item = LCItem("com.example.test", "Test App", "1.0", 1L, 0L, 0L, false, 0, 0, 37, 0)
+    val empty = ClassifyDialogState("Target SDK 37", null, emptyList(), emptyMap(), androidVersion = null)
     ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-      instrumentation.waitForIdleSync()
       for ((width, height) in listOf(720 to 1200, 1200 to 720)) {
         lateinit var host: FrameLayout
+        lateinit var sheet: ComposeView
         lateinit var view: ClassifyDialogView
-        lateinit var list: BottomSheetRecyclerView
-        val committed = CountDownLatch(1)
-        var initialHeight = 0
+        var clicked: ClassifyDialogAction? = null
         scenario.onActivity { activity ->
           host = FrameLayout(activity)
           activity.addContentView(host, FrameLayout.LayoutParams(width, height))
           view = ClassifyDialogView(activity)
-          host.addView(view, FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT))
-          list = view.findBottomSheetRecyclerViews().single()
-          list.adapter!!.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
-            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
-              committed.countDown()
-            }
-          })
-          view.bind(
-            ClassifyDialogState(
-              title = "Target SDK 37",
-              subtitle = null,
-              items = listOf(LCItem("com.example.test", "Test App", "1.0", 1L, 0L, 0L, false, 0, 0, 37, 0)),
-              itemViewStates = emptyMap(),
-              androidVersion = null
-            )
-          ) {}
-          // Force the first layout before the asynchronous diff can commit on the main thread.
-          host.measure(
-            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-          )
-          host.layout(0, 0, width, height)
-          initialHeight = view.height
-          assertEquals(0, list.adapter!!.itemCount)
+          view.bind(empty) {}
+          sheet = ComposeView(activity)
+          sheet.setLibCheckerContent(GlobalContext.get().get()) { view.Content(Modifier) }
+          host.addView(sheet, FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        assertTrue("Rows must commit", committed.await(5, TimeUnit.SECONDS))
-        val deadline = SystemClock.uptimeMillis() + 3000
-        var expanded = false
-        while (!expanded && SystemClock.uptimeMillis() < deadline) {
-          instrumentation.waitForIdleSync()
-          scenario.onActivity { expanded = view.height > initialHeight && list.height > 0 && list.childCount > 0 }
-          if (!expanded) SystemClock.sleep(50)
-        }
+        compose.waitForIdle()
+        val initialHeight = compose.runOnIdle { sheet.height }
         scenario.onActivity {
-          try {
-            assertEquals(1, list.adapter!!.itemCount)
-            assertTrue("Rows must grow the sheet after its empty first layout ($width x $height)", expanded)
-          } finally {
-            (host.parent as ViewGroup).removeView(host)
-          }
+          view.bind(empty.copy(items = listOf(item, item.copy(packageName = "another.test", label = "Second App")))) { clicked = it }
+        }
+        compose.onNodeWithText(item.label).assertIsDisplayed().performClick()
+        compose.runOnIdle {
+          assertEquals(ClassifyDialogAction.OpenApp(item), clicked)
+          assertTrue("Rows must grow the sheet after its empty first layout ($width x $height)", sheet.height > initialHeight)
+          (host.parent as ViewGroup).removeView(host)
         }
       }
     }

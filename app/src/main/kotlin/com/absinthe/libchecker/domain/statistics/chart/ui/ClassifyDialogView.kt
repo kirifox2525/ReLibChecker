@@ -1,101 +1,73 @@
 package com.absinthe.libchecker.domain.statistics.chart.ui
 
 import android.content.Context
-import android.view.ViewGroup
-import androidx.appcompat.widget.AppCompatTextView
-import androidx.core.view.isVisible
-import com.absinthe.libchecker.domain.app.list.model.AppListRenderState
-import com.absinthe.libchecker.domain.statistics.chart.model.AndroidVersionLabelDisplayData
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.absinthe.libchecker.R
 import com.absinthe.libchecker.domain.statistics.chart.model.ClassifyDialogAction
 import com.absinthe.libchecker.domain.statistics.chart.model.ClassifyDialogState
-import com.absinthe.libchecker.domain.statistics.chart.ui.view.AndroidVersionLabelView
-import com.absinthe.libchecker.ui.adapter.AppAdapter
-import com.absinthe.libchecker.ui.app.BottomSheetRecyclerView
-import com.absinthe.libchecker.utils.extensions.addPaddingTop
-import com.absinthe.libchecker.utils.extensions.dp
-import com.absinthe.libchecker.utils.extensions.getResourceIdByAttr
-import com.absinthe.libchecker.view.app.BottomSheetScaffoldView
-import com.absinthe.libchecker.view.app.EmptyListView
-import me.zhanghai.android.fastscroll.FastScrollerBuilder
+import com.absinthe.libchecker.ui.components.AppIcon
+import com.absinthe.libchecker.view.app.ComposeSheetBody
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.SmallTitle
 
-class ClassifyDialogView(context: Context) : BottomSheetScaffoldView(context) {
-
+class ClassifyDialogView(context: Context) : ComposeSheetBody(context, R.string.tab_chart, scrollBody = false) {
+  private var current by mutableStateOf<ClassifyDialogState?>(null)
   private var onAction: (ClassifyDialogAction) -> Unit = {}
-  private val adapter = AppAdapter(AppAdapter.CardMode.TRANSPARENT)
 
-  private val list = BottomSheetRecyclerView(context).apply {
-    configureVerticalList()
-    layoutParams = LayoutParams(
-      LayoutParams.MATCH_PARENT,
-      LayoutParams.MATCH_PARENT,
-      1.0f
-    ).also {
-      it.topMargin = 4.dp
-    }
-    adapter = this@ClassifyDialogView.adapter
-    FastScrollerBuilder(this).useMd2Style().build()
-  }
-
-  private val subtitle = AppCompatTextView(context).apply {
-    layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-    gravity = android.view.Gravity.CENTER
-    setTextAppearance(context.getResourceIdByAttr(com.google.android.material.R.attr.textAppearanceTitleSmall))
-    setPadding(16.dp, 0, 16.dp, 4.dp)
-  }
-
-  init {
-    addPaddingTop(16.dp)
-    adapter.apply {
-      setOnItemClickListener { _, _, position ->
-        data.getOrNull(position)?.let {
-          onAction(ClassifyDialogAction.OpenApp(it))
-        }
-      }
-      stateView =
-        EmptyListView(context).apply {
-          layoutParams = ViewGroup.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
-        }
-      isStateViewEnable = true
-    }
-    addView(subtitle)
-    addView(list)
-  }
-
-  private val androidVersionView = AndroidVersionLabelView(context).apply {
-    layoutParams = LayoutParams(
-      LayoutParams.MATCH_PARENT,
-      LayoutParams.WRAP_CONTENT
-    )
-    setPadding(0, 4.dp, 0, 4.dp)
-  }
-
-  fun bind(
-    state: ClassifyDialogState,
-    onAction: (ClassifyDialogAction) -> Unit
-  ) {
+  fun bind(state: ClassifyDialogState, onAction: (ClassifyDialogAction) -> Unit) {
     this.onAction = onAction
     header.title.text = state.title
-    subtitle.text = state.subtitle
-    subtitle.isVisible = state.subtitle != null
-    bindAndroidVersion(state.androidVersion)
-    adapter.bind(
-      AppListRenderState(
-        itemViewStates = state.itemViewStates,
-        itemChips = state.itemChips
-      )
-    )
-    adapter.setList(state.items)
+    current = state
   }
 
-  private fun bindAndroidVersion(data: AndroidVersionLabelDisplayData?) {
-    if (data == null) {
-      if (androidVersionView.parent != null) {
-        removeView(androidVersionView)
+  @Composable
+  override fun ColumnScope.Body() {
+    val state = current ?: return
+    LazyColumn(Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.72f)) {
+      state.subtitle?.let { item { SmallTitle(text = it) } }
+      state.androidVersion?.let { version ->
+        item {
+          BasicComponent(
+            title = version.text,
+            startAction = {
+              AsyncImage(
+                model = version.iconRes ?: com.absinthe.lc.rulesbundle.R.drawable.ic_lib_android,
+                contentDescription = version.contentDescription,
+                modifier = Modifier.size(32.dp)
+              )
+            }
+          )
+        }
       }
-    } else {
-      androidVersionView.bind(data)
-      if (androidVersionView.parent == null) {
-        addView(androidVersionView, 2)
+      if (state.items.isEmpty()) item { BasicComponent(title = stringResource(R.string.empty_list)) }
+      items(state.items, key = { it.packageName }) { app ->
+        val info = state.itemViewStates[app.packageName]
+        val summary = listOfNotNull(
+          app.packageName,
+          info?.versionInfo ?: app.versionName,
+          info?.accessibilityAbiInfo?.toString(),
+          state.itemChips[app.packageName]?.joinToString(" · ")
+        ).filter { it.isNotBlank() }.joinToString("\n")
+        BasicComponent(
+          title = app.label,
+          summary = summary,
+          startAction = { AppIcon(model = info?.icon?.packageInfo) },
+          onClick = { onAction(ClassifyDialogAction.OpenApp(app)) }
+        )
       }
     }
   }

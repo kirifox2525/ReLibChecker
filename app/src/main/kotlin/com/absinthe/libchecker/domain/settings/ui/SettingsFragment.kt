@@ -32,9 +32,9 @@ import com.absinthe.libchecker.domain.settings.model.cloudRulesDialogState
 import com.absinthe.libchecker.domain.settings.repository.MonitorIntroPreferences
 import com.absinthe.libchecker.services.BadgeTouch
 import com.absinthe.libchecker.services.ComponentMonitorService
-import com.absinthe.libchecker.ui.base.BaseAlertDialogBuilder
 import com.absinthe.libchecker.ui.base.IAppBarContainer
 import com.absinthe.libchecker.ui.components.ConfirmationDialog
+import com.absinthe.libchecker.ui.components.glassPrompt
 import com.absinthe.libchecker.utils.OsUtils
 import com.absinthe.libchecker.utils.ShizukuManager
 import com.absinthe.libchecker.utils.Toasty
@@ -110,14 +110,13 @@ class SettingsFragment : BaseSettingsFragment() {
     when (ShizukuManager.getAvailability(minVersion = 12)) {
       ShizukuManager.Availability.NotRunning -> {
         if (ShizukuManager.isManagerMissing()) {
-          BaseAlertDialogBuilder(context)
-            .setTitle(R.string.component_monitor)
-            .setMessage(R.string.component_monitor_install_shizuku)
-            .setPositiveButton(R.string.download_shizuku) { _, _ ->
-              context.openUrlInBrowser(URLManager.SHIZUKU_DOWNLOAD)
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+          requireActivity().glassPrompt(
+            title = getString(R.string.component_monitor),
+            message = getString(R.string.component_monitor_install_shizuku),
+            positive = R.string.download_shizuku,
+            onConfirm = { context.openUrlInBrowser(URLManager.SHIZUKU_DOWNLOAD) },
+            onCancel = {}
+          ).show()
         } else {
           Toasty.showShort(context, R.string.lib_detail_app_install_source_shizuku_unavailable_detail)
         }

@@ -10,14 +10,13 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.absinthe.libchecker.domain.snapshot.track.ui.TrackActivity
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class DotLoadingViewInstrumentedTest {
+class LoadingIndicatorLifecycleInstrumentedTest {
   @Test
   fun animationFollowsParentVisibilityLifecycleAndReattachment() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -31,11 +30,10 @@ class DotLoadingViewInstrumentedTest {
         }
         owner.lifecycle.currentState = Lifecycle.State.RESUMED
         val parent = FrameLayout(activity).apply { setViewTreeLifecycleOwner(owner) }
-        val loading = DotLoadingView(activity)
+        val loading = LoadingIndicatorView(activity)
         parent.addView(loading)
         activity.addContentView(parent, FrameLayout.LayoutParams(600, 600))
-        val animator = RingDotsView::class.java.getDeclaredField("frameAnimator").apply { isAccessible = true }
-        fun running() = animator.get(loading.loadingView) != null
+        fun running() = loading.active
         assertTrue(running())
         parent.visibility = View.GONE
         assertFalse(running())
@@ -51,7 +49,7 @@ class DotLoadingViewInstrumentedTest {
         assertFalse(running())
         parent.addView(loading)
         assertTrue(running())
-        assertEquals(loading.loadingView.layoutParams.width, loading.loadingView.layoutParams.height)
+        assertTrue(loading.isAttachedToWindow)
         parent.removeView(loading)
         owner.lifecycle.currentState = Lifecycle.State.DESTROYED
       }

@@ -1,8 +1,10 @@
 package com.absinthe.libchecker.domain.snapshot.timenode.ui
 
+import android.app.Dialog
 import android.graphics.Rect
-import android.view.ContextThemeWrapper
-import androidx.appcompat.app.AlertDialog
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.Modifier
 import androidx.core.os.bundleOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -18,17 +20,20 @@ import com.absinthe.libchecker.domain.snapshot.timenode.model.TimeNodeHeaderStat
 import com.absinthe.libchecker.domain.snapshot.timenode.presentation.TimeNodeViewModel
 import com.absinthe.libchecker.domain.snapshot.timenode.ui.view.SnapshotContributionUpdatesPopup
 import com.absinthe.libchecker.domain.snapshot.timenode.ui.view.TimeNodeBottomSheetView
-import com.absinthe.libchecker.ui.base.BaseAlertDialogBuilder
 import com.absinthe.libchecker.ui.base.BaseBottomSheetViewDialogFragment
+import com.absinthe.libchecker.ui.components.glassLoadingDialog
+import com.absinthe.libchecker.ui.components.glassPrompt
 import com.absinthe.libchecker.utils.Telemetry
 import com.absinthe.libchecker.utils.Toasty
-import com.absinthe.libchecker.utils.UiUtils
 import com.absinthe.libchecker.utils.extensions.getOrElseRecoverable
 import com.absinthe.libchecker.utils.extensions.putArguments
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.Text
 
 class TimeNodeBottomSheetDialogFragment : BaseBottomSheetViewDialogFragment<TimeNodeBottomSheetView>() {
 
@@ -36,8 +41,8 @@ class TimeNodeBottomSheetDialogFragment : BaseBottomSheetViewDialogFragment<Time
   private var popupJob: Job? = null
   private var updatesPopup: SnapshotContributionUpdatesPopup? = null
   private val managementMode get() = arguments?.getBoolean("manage") == true
-  private var autoRemoveDialog: AlertDialog? = null
-  private var loadingDialog: AlertDialog? = null
+  private var autoRemoveDialog: Dialog? = null
+  private var loadingDialog: Dialog? = null
 
   override fun initRootView(): TimeNodeBottomSheetView = TimeNodeBottomSheetView(requireContext())
 
@@ -56,7 +61,7 @@ class TimeNodeBottomSheetDialogFragment : BaseBottomSheetViewDialogFragment<Time
     }
     root.bind(state, ::handleAction)
     if (state.updating && loadingDialog == null) {
-      loadingDialog = UiUtils.createLoadingDialog(requireActivity()).also { it.show() }
+      loadingDialog = requireActivity().glassLoadingDialog().also { it.show() }
     } else if (!state.updating) {
       loadingDialog?.dismiss()
       loadingDialog = null
@@ -112,20 +117,29 @@ class TimeNodeBottomSheetDialogFragment : BaseBottomSheetViewDialogFragment<Time
 
   private fun showAutoRemoveThresholdDialog() {
     val owner = viewLifecycleOwnerLiveData.value ?: return
-    val ctw = context as? ContextThemeWrapper
-    if (ctw == null) {
-      root.bind(viewModel.uiState.value, ::handleAction)
-      return
-    }
-
+    val initial = (viewModel.uiState.value.header as TimeNodeHeaderState.AutoRemove).threshold
+    val threshold = mutableIntStateOf(if (initial in 2..10) initial else 5)
     var confirmedThreshold: Int? = null
-    val dialog = UiUtils.createSnapshotAutoRemoveThresholdDialog(
-      ctw,
-      (viewModel.uiState.value.header as TimeNodeHeaderState.AutoRemove).threshold
-    ) { threshold ->
-      if (!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) return@createSnapshotAutoRemoveThresholdDialog
-      confirmedThreshold = threshold
-      recordAutoRemoveChanged(checked = true, threshold = threshold)
+    val dialog = requireActivity().glassPrompt(
+      title = getString(R.string.album_item_management_snapshot_auto_remove_default_title),
+      message = getString(R.string.album_item_management_snapshot_auto_remove_desc, getString(android.R.string.ok)),
+      dismissible = false,
+      onConfirm = {
+        if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)) {
+          confirmedThreshold = threshold.intValue
+          recordAutoRemoveChanged(checked = true, threshold = threshold.intValue)
+        }
+      },
+      onCancel = {}
+    ) {
+      Text(threshold.intValue.toString())
+      Slider(
+        value = threshold.intValue.toFloat(),
+        valueRange = 2f..10f,
+        steps = 7,
+        onValueChange = { threshold.intValue = it.roundToInt() },
+        modifier = Modifier.fillMaxWidth()
+      )
     }
     autoRemoveDialog = dialog
     dialog.setOnDismissListener {
@@ -164,14 +178,14 @@ class TimeNodeBottomSheetDialogFragment : BaseBottomSheetViewDialogFragment<Time
 
   private fun confirmDeletion(target: SnapshotDropTarget) {
     val host = requireActivity()
-    BaseAlertDialogBuilder(host)
-      .setTitle(R.string.dialog_title_confirm_to_delete)
-      .setMessage(getString(R.string.dialog_message_confirm_to_delete, viewModel.formatTimestamp(target.timestamp)))
-      .setNegativeButton(android.R.string.cancel, null)
-      .setPositiveButton(R.string.dialog_action_delete) { _, _ ->
-        viewModel.delete(target)
-      }
-      .show()
+    host.glassPrompt(
+      title = getString(R.string.dialog_title_confirm_to_delete),
+      message = getString(R.string.dialog_message_confirm_to_delete, viewModel.formatTimestamp(target.timestamp)),
+      positive = R.string.dialog_action_delete,
+      destructive = true,
+      onConfirm = { viewModel.delete(target) },
+      onCancel = {}
+    ).show()
   }
 
   private fun showContributionUpdatesPopup(
@@ -198,9 +212,9 @@ class TimeNodeBottomSheetDialogFragment : BaseBottomSheetViewDialogFragment<Time
   }
 
   private fun navigateToSnapshotDetail(app: SnapshotUpdatedAppItem) {
-    val ctw = context as? ContextThemeWrapper ?: activity ?: return
+    val ctw = activity ?: return
     viewLifecycleOwner.lifecycleScope.launch {
-      val dialog = UiUtils.createLoadingDialog(ctw)
+      val dialog = ctw.glassLoadingDialog()
       dialog.show()
       val diffItem = try {
         runCatching {

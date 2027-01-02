@@ -35,16 +35,13 @@ class LibraryInsightPresentationTest {
     )
 
     assertSame(state, state.toDeferredDisplayState())
-    assertTrue(state.shouldAnimateReveal(isCurrentlyGone = true, isContainerLaidOut = true))
+    assertTrue(state.shouldAnimateReveal())
   }
 
   @Test
   fun `unavailable result does not play version reveal animation`() {
     assertFalse(
-      LibraryInsightUiState.Unavailable.shouldAnimateReveal(
-        isCurrentlyGone = true,
-        isContainerLaidOut = true
-      )
+      LibraryInsightUiState.Unavailable.shouldAnimateReveal()
     )
   }
 }
